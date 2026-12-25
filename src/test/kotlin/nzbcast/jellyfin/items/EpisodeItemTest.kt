@@ -6,6 +6,7 @@ import nzbcast.shared.EpisodeSummary
 import nzbcast.shared.MediaType
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 
 class EpisodeItemTest {
     private val images = ItemImages()
@@ -54,5 +55,18 @@ class EpisodeItemTest {
         )
 
         assertEquals(0L, item.userData?.playbackPositionTicks)
+    }
+
+    @Test
+    fun `placeholder media source disables client-side probing`() {
+        val item = episode(
+            watchedFraction = 0.0,
+            positionSeconds = 0.0,
+        ).toJellyfinItem(
+            show = show,
+            images = images,
+        )
+
+        assertFalse(item.mediaSources?.single()?.supportsProbing ?: true)
     }
 }

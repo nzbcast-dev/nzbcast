@@ -93,4 +93,5 @@ internal fun placeholderSource(
         container = DEFAULT_CONTAINER,
     ),
     path = path,
+    supportsProbing = false,
 )
