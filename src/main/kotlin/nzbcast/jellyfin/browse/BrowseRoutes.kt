@@ -12,12 +12,9 @@ import nzbcast.jellyfin.items.images.ItemImages
 internal fun Route.browseRoutes(
     core: NzbCore,
     images: ItemImages,
+    catalog: BrowseCatalog,
+    imageFetcher: ImageFetcher,
 ) {
-    val catalog = BrowseCatalog(
-        core = core,
-        images = images,
-    )
-
     libraryRoutes(
         core = core,
         images = images,
@@ -37,6 +34,7 @@ internal fun Route.browseRoutes(
         core = core,
         catalog = catalog,
         images = images,
+        imageFetcher = imageFetcher,
     )
 }
 

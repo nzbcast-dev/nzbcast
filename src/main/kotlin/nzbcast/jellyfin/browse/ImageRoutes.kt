@@ -1,9 +1,13 @@
 package nzbcast.jellyfin.browse
 
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
+import io.ktor.server.request.httpMethod
+import io.ktor.server.request.uri
+import io.ktor.server.response.header
 import io.ktor.server.response.respond
-import io.ktor.server.response.respondRedirect
+import io.ktor.server.response.respondBytes
 import io.ktor.server.routing.Route
 import nzbcast.api.NzbCore
 import nzbcast.jellyfin.http.JellyfinPath
@@ -15,13 +19,16 @@ import nzbcast.jellyfin.http.query
 import nzbcast.jellyfin.items.images.ItemImages
 import nzbcast.jellyfin.items.images.sizedFor
 
-/** Pictures of items, as redirects to TMDB in the size asked for. */
+private const val IMAGE_CACHE_CONTROL = "public, max-age=86400"
+
+/** Pictures of items, proxied from TMDB in the size asked for so clients that drop 302 redirects still load them. */
 internal fun Route.imageRoutes(
     core: NzbCore,
     catalog: BrowseCatalog,
     images: ItemImages,
+    imageFetcher: ImageFetcher,
 ) {
-    suspend fun ApplicationCall.respondImage() {
+    suspend fun ApplicationCall.respondImage(headOnly: Boolean) {
         val itemId = parameters[JellyfinPath.PARAM_ITEM_ID].orEmpty()
         val kind = parameters[JellyfinPath.PARAM_KIND].orEmpty()
 
@@ -30,19 +37,49 @@ internal fun Route.imageRoutes(
             query = request.queryParameters,
         )
 
+        val signedIn = core.isSignedIn(token)
         val url = catalog.imageUrl(
             itemId = itemId,
             kind = kind,
-            signedIn = core.isSignedIn(token),
+            signedIn = signedIn,
             images = images,
-        ) ?: return respond(HttpStatusCode.NotFound)
+        ) ?: run {
+            println("Jellyfin image missing: ${request.httpMethod.value} ${request.uri} (signedIn=$signedIn)")
+            return respond(HttpStatusCode.NotFound)
+        }
 
         val width = (query(JellyfinQuery.MAX_WIDTH) ?: query(JellyfinQuery.FILL_WIDTH))?.toIntOrNull()
-        respondRedirect(url.sizedFor(width))
+        val result = imageFetcher.fetch(
+            url = url.sizedFor(width),
+            headOnly = headOnly,
+        )
+
+        when (result) {
+            ImageFetchResult.Missing -> respond(HttpStatusCode.NotFound)
+            ImageFetchResult.Unavailable -> respond(HttpStatusCode.BadGateway)
+            is ImageFetchResult.Found -> {
+                response.header(
+                    name = HttpHeaders.CacheControl,
+                    value = IMAGE_CACHE_CONTROL,
+                )
+                if (headOnly) {
+                    response.header(
+                        name = HttpHeaders.ContentType,
+                        value = result.contentType.toString(),
+                    )
+                    return respond(HttpStatusCode.OK)
+                }
+
+                respondBytes(
+                    bytes = result.bytes,
+                    contentType = result.contentType,
+                )
+            }
+        }
     }
 
     for (path in BrowsePath.IMAGE_PATHS) {
-        jellyfinGet(path) { call.respondImage() }
-        jellyfinHead(path) { call.respondImage() }
+        jellyfinGet(path) { call.respondImage(headOnly = false) }
+        jellyfinHead(path) { call.respondImage(headOnly = true) }
     }
 }

@@ -8,7 +8,8 @@ internal object ClientPath {
     const val INTROS = "/Items/{itemId}/Intros"
     const val ADDITIONAL_PARTS = "/Items/{itemId}/AdditionalParts"
     const val USER_VIEWS = "/UserViews"
-    const val GROUPING_OPTIONS = "/Users/{userId}/GroupingOptions"
+    val GROUPING_OPTIONS_PATHS = listOf("/UserViews/GroupingOptions", "/Users/{userId}/GroupingOptions")
+    const val VIRTUAL_FOLDERS = "/Library/VirtualFolders"
     const val ITEM_COUNTS = "/Items/Counts"
     const val THEME_MEDIA = "/Items/{itemId}/ThemeMedia"
     const val THEME_SONGS = "/Items/{itemId}/ThemeSongs"

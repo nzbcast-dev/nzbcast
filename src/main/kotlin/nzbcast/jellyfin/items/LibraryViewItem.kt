@@ -26,7 +26,7 @@ internal data class LibraryViewItem(
     override val kind: BaseItemKind get() = BaseItemKind.COLLECTION_FOLDER
 }
 
-internal fun libraryViews(): List<JellyfinItem> = listOf(showsView(), moviesView(), animeView())
+internal fun libraryViews(): List<LibraryViewItem> = listOf(showsView(), moviesView(), animeView())
 
 internal fun showsView(): LibraryViewItem = LibraryViewItem(
     id = ItemRef.ShowsView.id(),

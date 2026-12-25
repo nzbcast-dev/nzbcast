@@ -11,6 +11,7 @@ import nzbcast.jellyfin.http.jellyfinPost
 import nzbcast.jellyfin.http.respondJellyfin
 import nzbcast.jellyfin.items.JellyfinItem
 import nzbcast.jellyfin.items.JellyfinItemPage
+import nzbcast.jellyfin.items.LibraryViewItem
 import nzbcast.jellyfin.items.libraryViews
 
 private const val QUICK_CONNECT_DISABLED = "false"
@@ -28,7 +29,12 @@ internal fun Route.clientRoutes() {
     }
 
     jellyfinGet(ClientPath.USER_VIEWS) { call.respondJellyfin(JellyfinItemPage(libraryViews())) }
-    jellyfinGet(ClientPath.GROUPING_OPTIONS) { call.respondJellyfin(emptyList<String>()) }
+    ClientPath.GROUPING_OPTIONS_PATHS.forEach { path ->
+        jellyfinGet(path) { call.respondJellyfin(emptyList<String>()) }
+    }
+    jellyfinGet(ClientPath.VIRTUAL_FOLDERS) {
+        call.respondJellyfin(libraryViews().map(LibraryViewItem::toVirtualFolderInfo))
+    }
 
     jellyfinGet(ClientPath.ITEM_COUNTS) { call.respondJellyfin(ItemCounts()) }
     jellyfinGet(ClientPath.THEME_MEDIA) { call.respondJellyfin(ThemeMediaResult()) }

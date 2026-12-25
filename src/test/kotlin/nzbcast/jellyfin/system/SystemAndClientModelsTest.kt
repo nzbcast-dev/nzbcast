@@ -8,7 +8,9 @@ import nzbcast.jellyfin.client.BrandingConfiguration
 import nzbcast.jellyfin.client.DisplayPreferences
 import nzbcast.jellyfin.client.ItemCounts
 import nzbcast.jellyfin.client.ThemeMediaResult
+import nzbcast.jellyfin.client.toVirtualFolderInfo
 import nzbcast.jellyfin.http.JellyfinJson
+import nzbcast.jellyfin.items.showsView
 import nzbcast.jellyfin.items.types.BaseItemKind
 import nzbcast.jellyfin.items.UserItemDataDto
 import nzbcast.jellyfin.system.auth.AuthenticationResult
@@ -149,6 +151,25 @@ class SystemAndClientModelsTest {
         assertTrue(
             actual = """"Artists":[]""" in searchHintJson,
             message = searchHintJson,
+        )
+
+        val folderJson = JellyfinJson.encodeToString(showsView().toVirtualFolderInfo())
+
+        assertTrue(
+            actual = """"Name":"Shows"""" in folderJson,
+            message = folderJson,
+        )
+        assertTrue(
+            actual = """"CollectionType":"tvshows"""" in folderJson,
+            message = folderJson,
+        )
+        assertTrue(
+            actual = """"Locations":[]""" in folderJson,
+            message = folderJson,
+        )
+        assertTrue(
+            actual = """"ItemId":"${showsView().id}"""" in folderJson,
+            message = folderJson,
         )
     }
 }

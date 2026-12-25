@@ -33,7 +33,7 @@ What's wired up right now:
 | Swiftfin (iPhone, iPad) | Should work, untested |
 | Findroid (Android) | Works (tested on phone) |
 | Streamyfin, Jellyfin Media Player | Untested; both direct-play most formats, so they likely just need missing endpoints |
-| Infuse | Broken: fails to add the server and open series |
+| Infuse | Browsing works; playback untested on Infuse Pro (free tier paywalls HEVC/Dolby) |
 | Jellyfin Web, official Android / Android TV, Roku, smart TV apps | Broken: they need server-side transcoding (and the web app needs its frontend files served) |
 
 If you want another app supported, open an issue and include any `Jellyfin API not answered: ...` lines from
