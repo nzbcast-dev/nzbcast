@@ -7,7 +7,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.test.runTest
 import nzbcast.server.catalog.CatalogService
-import nzbcast.server.catalog.TmdbClient
+import nzbcast.server.catalog.tmdb.TmdbClient
 import nzbcast.server.library.FailedReleaseStore
 import nzbcast.server.library.MyListStore
 import nzbcast.server.library.ProgressStore

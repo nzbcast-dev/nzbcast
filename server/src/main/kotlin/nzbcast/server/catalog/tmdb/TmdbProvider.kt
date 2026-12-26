@@ -1,8 +1,8 @@
-package nzbcast.server.catalog
+package nzbcast.server.catalog.tmdb
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/** A service that offers a title; see [TrendingSource] for the ones that matter here. */
+/** A service that offers a title; see [nzbcast.server.catalog.TrendingSource] for the ones that matter here. */
 @Serializable
 data class TmdbProvider(@SerialName("provider_id") val id: Int)

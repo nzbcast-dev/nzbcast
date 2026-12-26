@@ -8,6 +8,7 @@ import io.ktor.http.headersOf
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
+import nzbcast.server.catalog.tmdb.TmdbClient
 import nzbcast.shared.MediaType
 import nzbcast.shared.TitleSummary
 import nzbcast.shared.TrendingList

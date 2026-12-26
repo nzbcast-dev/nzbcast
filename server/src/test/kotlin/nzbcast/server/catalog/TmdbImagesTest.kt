@@ -1,5 +1,7 @@
 package nzbcast.server.catalog
 
+import nzbcast.server.catalog.tmdb.TmdbImage
+import nzbcast.server.catalog.tmdb.TmdbImages
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

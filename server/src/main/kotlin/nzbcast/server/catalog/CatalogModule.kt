@@ -1,6 +1,8 @@
 package nzbcast.server.catalog
 
 import nzbcast.server.Settings
+import nzbcast.server.catalog.omdb.OmdbClient
+import nzbcast.server.catalog.tmdb.TmdbClient
 import nzbcast.server.library.PlayabilityStore
 import org.koin.core.module.Module
 import org.koin.dsl.module

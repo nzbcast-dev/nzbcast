@@ -7,7 +7,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Url
 import io.ktor.http.headersOf
-import nzbcast.server.catalog.TmdbClient
+import nzbcast.server.catalog.tmdb.TmdbClient
 import nzbcast.server.library.FailedReleaseStore
 import nzbcast.server.library.LibraryDatabase
 import nzbcast.server.library.SeriesReleaseGroupStore

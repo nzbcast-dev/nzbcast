@@ -2,7 +2,7 @@ package nzbcast.server.playback
 
 import kotlinx.coroutines.test.runTest
 import nzbcast.server.catalog.Region
-import nzbcast.server.catalog.TmdbClient
+import nzbcast.server.catalog.tmdb.TmdbClient
 import nzbcast.server.catalog.TrendingSource
 import nzbcast.server.catalog.TrendingTitles
 import nzbcast.server.library.PlayabilityStore

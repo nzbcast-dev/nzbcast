@@ -1,4 +1,4 @@
-package nzbcast.server.catalog
+package nzbcast.server.catalog.tmdb
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable

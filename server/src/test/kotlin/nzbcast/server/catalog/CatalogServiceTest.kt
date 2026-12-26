@@ -7,6 +7,10 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.test.runTest
 import nzbcast.api.Outcome
+import nzbcast.server.catalog.omdb.OmdbRating
+import nzbcast.server.catalog.omdb.OmdbResponse
+import nzbcast.server.catalog.omdb.toRatings
+import nzbcast.server.catalog.tmdb.TmdbClient
 import nzbcast.shared.AnimeFilter
 import nzbcast.shared.Genre
 import nzbcast.shared.MediaType

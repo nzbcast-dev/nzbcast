@@ -1,8 +1,8 @@
 package nzbcast.server.sources
 
-import nzbcast.server.catalog.TmdbDetail
-import nzbcast.server.catalog.TmdbSeason
-import nzbcast.server.catalog.TmdbEpisodeGroup
+import nzbcast.server.catalog.tmdb.TmdbDetail
+import nzbcast.server.catalog.tmdb.TmdbSeason
+import nzbcast.server.catalog.tmdb.TmdbEpisodeGroup
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

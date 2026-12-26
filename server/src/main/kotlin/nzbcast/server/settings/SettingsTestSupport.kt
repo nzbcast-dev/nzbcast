@@ -11,8 +11,8 @@ import kotlinx.coroutines.withTimeout
 import nzbcast.server.catalog.ConnectionCheck
 import nzbcast.server.catalog.ConnectionCheckFailed
 import nzbcast.server.catalog.ConnectionCheckOk
-import nzbcast.server.catalog.OmdbClient
-import nzbcast.server.catalog.TmdbClient
+import nzbcast.server.catalog.omdb.OmdbClient
+import nzbcast.server.catalog.tmdb.TmdbClient
 import nzbcast.server.sources.NewznabClient
 import nzbcast.shared.IndexerStatus
 import kotlin.time.Duration

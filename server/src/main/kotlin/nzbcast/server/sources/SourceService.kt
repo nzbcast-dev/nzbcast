@@ -8,8 +8,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import nzbcast.api.Outcome
 import nzbcast.server.UpstreamService
-import nzbcast.server.catalog.TmdbClient
-import nzbcast.server.catalog.TmdbDetail
+import nzbcast.server.catalog.tmdb.TmdbClient
+import nzbcast.server.catalog.tmdb.TmdbDetail
 import nzbcast.server.library.FailedReleaseStore
 import nzbcast.server.library.SeriesReleaseGroupStore
 import nzbcast.server.logs.redactedMessage

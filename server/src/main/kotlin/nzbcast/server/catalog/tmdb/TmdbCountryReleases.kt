@@ -1,10 +1,10 @@
-package nzbcast.server.catalog
+package nzbcast.server.catalog.tmdb
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class TmdbContentRating(
+data class TmdbCountryReleases(
     @SerialName("iso_3166_1") val country: String,
-    val rating: String = "",
+    @SerialName("release_dates") val releases: List<TmdbRelease> = emptyList(),
 )

@@ -5,7 +5,7 @@ import io.github.carterhudson.usenet.UsenetClient
 import io.github.carterhudson.usenet.ktor.StreamRegistry
 import kotlinx.coroutines.test.runTest
 import nzbcast.server.catalog.CatalogService
-import nzbcast.server.catalog.TmdbClient
+import nzbcast.server.catalog.tmdb.TmdbClient
 import nzbcast.server.library.FailedReleaseStore
 import nzbcast.server.library.MyListStore
 import nzbcast.server.library.ProgressStore

@@ -1,6 +1,8 @@
 package nzbcast.server.catalog
 
 import kotlinx.coroutines.test.runTest
+import nzbcast.server.catalog.tmdb.TmdbPage
+import nzbcast.server.catalog.tmdb.TmdbResult
 import nzbcast.shared.MediaType
 import nzbcast.shared.TitleList
 import java.time.Duration

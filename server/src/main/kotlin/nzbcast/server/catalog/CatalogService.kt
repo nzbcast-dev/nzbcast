@@ -5,6 +5,12 @@ import nzbcast.api.DEFAULT_TITLE_COUNT
 import nzbcast.api.Outcome
 import nzbcast.server.library.EpisodeProgress
 import nzbcast.server.UpstreamService
+import nzbcast.server.catalog.omdb.NO_RATINGS
+import nzbcast.server.catalog.omdb.OmdbClient
+import nzbcast.server.catalog.tmdb.TmdbClient
+import nzbcast.server.catalog.tmdb.TmdbDetail
+import nzbcast.server.catalog.tmdb.TmdbEpisode
+import nzbcast.server.catalog.tmdb.TmdbPage
 import nzbcast.server.library.MyListStore
 import nzbcast.server.library.UnavailableStore
 import nzbcast.server.library.ProgressStore

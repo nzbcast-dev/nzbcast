@@ -1,7 +1,7 @@
 package nzbcast.server.sources
 
-import nzbcast.server.catalog.TmdbDetail
-import nzbcast.server.catalog.TmdbEpisodeGroup
+import nzbcast.server.catalog.tmdb.TmdbDetail
+import nzbcast.server.catalog.tmdb.TmdbEpisodeGroup
 
 private const val PRODUCTION_GROUP = 6
 private const val TV_GROUP = 7

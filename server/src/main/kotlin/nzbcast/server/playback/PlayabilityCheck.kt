@@ -2,7 +2,7 @@ package nzbcast.server.playback
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
-import nzbcast.server.catalog.TmdbClient
+import nzbcast.server.catalog.tmdb.TmdbClient
 import nzbcast.server.catalog.TrendingTitles
 import nzbcast.server.library.PlayabilityStore
 import nzbcast.server.logs.redactedMessage

@@ -1,4 +1,4 @@
-package nzbcast.server.catalog
+package nzbcast.server.catalog.tmdb
 
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -23,6 +23,12 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
+import nzbcast.server.catalog.ConnectionCheck
+import nzbcast.server.catalog.ConnectionCheckFailed
+import nzbcast.server.catalog.ConnectionCheckOk
+import nzbcast.server.catalog.TMDB_MEDIA_TYPE_MOVIE
+import nzbcast.server.catalog.TMDB_MEDIA_TYPE_TV
+import nzbcast.server.catalog.bodyAsTextSafe
 import nzbcast.server.logs.redactedMessage
 import nzbcast.shared.MediaType
 import nzbcast.shared.TitleOrder
