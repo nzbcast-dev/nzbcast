@@ -5,7 +5,6 @@ import nzbcast.jellyfin.FakeCore
 import nzbcast.jellyfin.ItemRef
 import nzbcast.jellyfin.id
 import nzbcast.jellyfin.browse.BrowseCatalog
-import nzbcast.jellyfin.browse.imageUrl
 import nzbcast.jellyfin.items.images.ImageType
 import nzbcast.jellyfin.items.images.ItemImages
 import nzbcast.shared.EpisodeSummary
@@ -38,7 +37,6 @@ class ImageUrlTest {
             itemId = showId,
             kind = kind,
             signedIn = signedIn,
-            images = images,
         )
     }
 
@@ -112,7 +110,6 @@ class ImageUrlTest {
                 itemId = episodeId,
                 kind = "Primary",
                 signedIn = false,
-                images = images,
             ),
         )
         assertEquals(
@@ -121,7 +118,6 @@ class ImageUrlTest {
                 itemId = seasonId,
                 kind = "Primary",
                 signedIn = true,
-                images = images,
             ),
         )
         assertEquals(
@@ -130,7 +126,6 @@ class ImageUrlTest {
                 itemId = episodeId,
                 kind = "Primary",
                 signedIn = true,
-                images = images,
             ),
         )
     }

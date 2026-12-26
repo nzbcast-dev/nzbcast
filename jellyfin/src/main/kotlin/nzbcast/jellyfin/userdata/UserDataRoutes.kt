@@ -14,64 +14,66 @@ import nzbcast.jellyfin.http.respondJellyfin
 import nzbcast.jellyfin.itemRef
 
 /** Reading and changing the viewer's marks: favorites, played, and removing from Resume. */
-internal fun Route.userDataRoutes(marks: UserMarks) {
+internal class UserDataRoutes(private val marks: UserMarks) {
+    fun mount(route: Route) = with(route) {
+        for (path in UserDataPath.FAVORITE_ITEM_PATHS) {
+            jellyfinPost(path) {
+                call.respondMarks { ref ->
+                    marks.setFavorite(
+                        ref = ref,
+                        favorite = true,
+                    )
+                }
+            }
+            jellyfinDelete(path) {
+                call.respondMarks { ref ->
+                    marks.setFavorite(
+                        ref = ref,
+                        favorite = false,
+                    )
+                }
+            }
+        }
+
+        for (path in UserDataPath.PLAYED_ITEM_PATHS) {
+            jellyfinPost(path) {
+                call.respondMarks { ref ->
+                    marks.setPlayed(
+                        ref = ref,
+                        played = true,
+                    )
+                }
+            }
+            jellyfinDelete(path) {
+                call.respondMarks { ref ->
+                    marks.setPlayed(
+                        ref = ref,
+                        played = false,
+                    )
+                }
+            }
+        }
+
+        for (path in UserDataPath.USER_DATA_PATHS) {
+            jellyfinGet(path) { call.respondMarks() }
+            jellyfinPost(path) {
+                val update = call.receiveJellyfin<UpdateUserItemDataDto>()
+                call.respondMarks { ref ->
+                    marks.update(
+                        ref = ref,
+                        update = update,
+                    )
+                }
+            }
+        }
+    }
+
     /** Makes [change] to the item, then answers with all its marks, the ones the change left alone included. */
-    suspend fun ApplicationCall.respondMarks(change: suspend (ItemRef) -> Boolean = { true }) {
+    private suspend fun ApplicationCall.respondMarks(change: suspend (ItemRef) -> Boolean = { true }) {
         val ref = itemRef(parameters[JellyfinPath.PARAM_ITEM_ID].orEmpty()) ?: return respond(HttpStatusCode.NotFound)
         if (!change(ref)) return respond(HttpStatusCode.ServiceUnavailable)
 
         val current = marks.of(ref) ?: return respond(HttpStatusCode.ServiceUnavailable)
         respondJellyfin(current)
-    }
-
-    for (path in UserDataPath.FAVORITE_ITEM_PATHS) {
-        jellyfinPost(path) {
-            call.respondMarks { ref ->
-                marks.setFavorite(
-                    ref = ref,
-                    favorite = true,
-                )
-            }
-        }
-        jellyfinDelete(path) {
-            call.respondMarks { ref ->
-                marks.setFavorite(
-                    ref = ref,
-                    favorite = false,
-                )
-            }
-        }
-    }
-
-    for (path in UserDataPath.PLAYED_ITEM_PATHS) {
-        jellyfinPost(path) {
-            call.respondMarks { ref ->
-                marks.setPlayed(
-                    ref = ref,
-                    played = true,
-                )
-            }
-        }
-        jellyfinDelete(path) {
-            call.respondMarks { ref ->
-                marks.setPlayed(
-                    ref = ref,
-                    played = false,
-                )
-            }
-        }
-    }
-
-    for (path in UserDataPath.USER_DATA_PATHS) {
-        jellyfinGet(path) { call.respondMarks() }
-        jellyfinPost(path) {
-            val update = call.receiveJellyfin<UpdateUserItemDataDto>()
-            call.respondMarks { ref ->
-                marks.update(
-                    ref = ref,
-                    update = update,
-                )
-            }
-        }
     }
 }

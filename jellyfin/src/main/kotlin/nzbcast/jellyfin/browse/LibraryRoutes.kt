@@ -28,68 +28,72 @@ import nzbcast.shared.TrendingList
  * Listing and opening items: libraries, filters, latest, one item and its ancestors. Paths come in two forms, with and
  * without `/Users/{userId}`, since clients use both.
  */
-internal fun Route.libraryRoutes(
-    core: NzbCore,
-    images: ItemImages,
-    catalog: BrowseCatalog,
+internal class LibraryRoutes(
+    private val core: NzbCore,
+    private val images: ItemImages,
+    private val catalog: BrowseCatalog,
+    private val titles: TitleLists,
 ) {
-    for (prefix in listOf("", JellyfinPath.USERS_PREFIX)) {
-        jellyfinGet("$prefix${BrowsePath.ITEMS}") {
-            val page = itemsPage(
-                query = call.itemsQuery(),
-                core = core,
-                images = images,
-                catalog = catalog,
-            ) ?: return@jellyfinGet call.respondUnavailable()
+    fun mount(route: Route) = with(route) {
+        for (prefix in listOf("", JellyfinPath.USERS_PREFIX)) {
+            jellyfinGet("$prefix${BrowsePath.ITEMS}") {
+                val page = itemsPage(
+                    query = call.itemsQuery(),
+                    core = core,
+                    images = images,
+                    catalog = catalog,
+                    titles = titles,
+                ) ?: return@jellyfinGet call.respondUnavailable()
 
-            call.respondJellyfin(page)
-        }
-
-        jellyfinGet("$prefix${BrowsePath.LATEST_ITEMS}") {
-            val parent = call.query(JellyfinQuery.PARENT_ID)?.let(::itemRef)
-            val types = call.queryValues(JellyfinQuery.INCLUDE_ITEM_TYPES).mapNotNull(BaseItemKind::parse)
-
-            val latest = when (parent) {
-                ItemRef.MoviesView -> catalog.trending(TrendingList.MOVIES)
-                ItemRef.ShowsView -> catalog.trending(TrendingList.SHOWS)
-                ItemRef.AnimeView -> catalog.trending(TrendingList.ANIME)
-                null -> when (types) {
-                    listOf(BaseItemKind.MOVIE) -> catalog.trending(TrendingList.MOVIES)
-                    listOf(BaseItemKind.SERIES) ->
-                        catalog.trending(TrendingList.SHOWS) + catalog.trending(TrendingList.ANIME)
-                    else -> listOf(TrendingList.SHOWS, TrendingList.MOVIES, TrendingList.ANIME)
-                        .flatMap { catalog.trending(it) }
-                }
-                else -> emptyList()
+                call.respondJellyfin(page)
             }
 
-            call.respondJellyfin(catalog.withFavorites(latest.take(call.limit() ?: 16)))
-        }
+            jellyfinGet("$prefix${BrowsePath.LATEST_ITEMS}") {
+                val parent = call.query(JellyfinQuery.PARENT_ID)?.let(::itemRef)
+                val types = call.queryValues(JellyfinQuery.INCLUDE_ITEM_TYPES).mapNotNull(BaseItemKind::parse)
 
-        jellyfinGet("$prefix${BrowsePath.ITEM}") {
-            val ref = itemRef(call.parameters[JellyfinPath.PARAM_ITEM_ID].orEmpty())
-                ?: return@jellyfinGet call.respond(HttpStatusCode.NotFound)
-
-            when (val lookup = catalog.item(ref)) {
-                is ItemLookup.Found -> {
-                    // A season with no episodes is not listed, so it does not open either.
-                    if ((lookup.item as? SeasonItem)?.childCount == 0) {
-                        return@jellyfinGet call.respond(HttpStatusCode.NotFound)
+                val latest = when (parent) {
+                    ItemRef.MoviesView -> catalog.trending(TrendingList.MOVIES)
+                    ItemRef.ShowsView -> catalog.trending(TrendingList.SHOWS)
+                    ItemRef.AnimeView -> catalog.trending(TrendingList.ANIME)
+                    null -> when (types) {
+                        listOf(BaseItemKind.MOVIE) -> catalog.trending(TrendingList.MOVIES)
+                        listOf(BaseItemKind.SERIES) ->
+                            catalog.trending(TrendingList.SHOWS) + catalog.trending(TrendingList.ANIME)
+                        else -> listOf(TrendingList.SHOWS, TrendingList.MOVIES, TrendingList.ANIME)
+                            .flatMap { catalog.trending(it) }
                     }
-                    call.respondJellyfin<JellyfinItem>(lookup.item)
+                    else -> emptyList()
                 }
-                ItemLookup.Missing -> call.respond(HttpStatusCode.NotFound)
-                ItemLookup.Unavailable -> call.respondUnavailable()
+
+                call.respondJellyfin(catalog.withFavorites(latest.take(call.limit() ?: 16)))
             }
-        }
 
-        jellyfinGet("$prefix${BrowsePath.ANCESTORS}") {
-            val ref = itemRef(call.parameters[JellyfinPath.PARAM_ITEM_ID].orEmpty())
-                ?: return@jellyfinGet call.respond(HttpStatusCode.NotFound)
+            jellyfinGet("$prefix${BrowsePath.ITEM}") {
+                val ref = itemRef(call.parameters[JellyfinPath.PARAM_ITEM_ID].orEmpty())
+                    ?: return@jellyfinGet call.respond(HttpStatusCode.NotFound)
 
-            val chain = catalog.ancestors(ref) ?: return@jellyfinGet call.respondUnavailable()
+                when (val lookup = catalog.item(ref)) {
+                    is ItemLookup.Found -> {
+                        // A season with no episodes is not listed, so it does not open either.
+                        if ((lookup.item as? SeasonItem)?.childCount == 0) {
+                            return@jellyfinGet call.respond(HttpStatusCode.NotFound)
+                        }
+                        call.respondJellyfin<JellyfinItem>(lookup.item)
+                    }
+                    ItemLookup.Missing -> call.respond(HttpStatusCode.NotFound)
+                    ItemLookup.Unavailable -> call.respondUnavailable()
+                }
+            }
 
-            call.respondJellyfin(chain)
+            jellyfinGet("$prefix${BrowsePath.ANCESTORS}") {
+                val ref = itemRef(call.parameters[JellyfinPath.PARAM_ITEM_ID].orEmpty())
+                    ?: return@jellyfinGet call.respond(HttpStatusCode.NotFound)
+
+                val chain = catalog.ancestors(ref) ?: return@jellyfinGet call.respondUnavailable()
+
+                call.respondJellyfin(chain)
+            }
         }
     }
 }
@@ -100,6 +104,10 @@ internal suspend fun itemsPage(
     core: NzbCore,
     images: ItemImages,
     catalog: BrowseCatalog,
+    titles: TitleLists = TitleLists(
+        core = core,
+        images = images,
+    ),
 ): JellyfinItemPage? {
     val parent = query.parent
 
@@ -112,11 +120,6 @@ internal suspend fun itemsPage(
         ).filter { query.wants(it.kind) }
         query.wantsFavorites -> catalog.favorites(query)
         query.searchTerm != null || query.wantsGenre -> {
-            val titles = TitleLists(
-                core = core,
-                images = images,
-            )
-
             query.titleOrder?.let { order ->
                 val page = titles.page(
                     query = query,

@@ -34,11 +34,44 @@ private const val MAX_BITRATE_TEST_BYTES = 20_000_000
  * Playing an episode or a movie. PlaybackInfo picks a release and describes its tracks; the client then asks for
  * /Videos/{id}/stream, which redirects to the release's stream with its HTTP ranges.
  */
-internal fun Route.playbackRoutes(
-    core: NzbCore,
-    picked: PickedStreams,
+internal class PlaybackRoutes(
+    private val core: NzbCore,
+    private val picked: PickedStreams,
 ) {
-    suspend fun ApplicationCall.playbackInfo() {
+    fun mount(route: Route) = with(route) {
+        // Clients time this download to choose a bitrate; capped so one request cannot ask for gigabytes.
+        jellyfinGet(PlaybackPath.BITRATE_TEST) {
+            val size = (call.query(JellyfinQuery.SIZE)?.toIntOrNull() ?: 0).coerceIn(0, MAX_BITRATE_TEST_BYTES)
+            call.respondBytes(
+                bytes = ByteArray(size),
+                contentType = ContentType.Application.OctetStream,
+            )
+        }
+
+        for (path in PlaybackPath.PLAYING_PATHS) {
+            jellyfinPost(path) {
+                recordProgress(call.receiveJellyfin())
+                call.respond(HttpStatusCode.NoContent)
+            }
+        }
+
+        jellyfinPost(PlaybackPath.PLAYING_STOPPED) {
+            val report = call.receiveJellyfin<PlaybackProgressInfo>()
+            recordProgress(report)
+            itemRef(report.itemId)?.playTarget()?.let { picked.forget(it) }
+            call.respond(HttpStatusCode.NoContent)
+        }
+
+        jellyfinGet(PlaybackPath.MEDIA_SEGMENTS) { call.respondJellyfin(JellyfinItemPage.EMPTY) }
+        jellyfinDelete(PlaybackPath.ACTIVE_ENCODINGS) { call.respond(HttpStatusCode.NoContent) }
+
+        jellyfinGet(PlaybackPath.PLAYBACK_INFO) { call.respondPlaybackInfo() }
+        jellyfinPost(PlaybackPath.PLAYBACK_INFO) { call.respondPlaybackInfo() }
+        jellyfinGet(PlaybackPath.VIDEO_STREAM) { call.respondStream() }
+        jellyfinHead(PlaybackPath.VIDEO_STREAM) { call.respondStream() }
+    }
+
+    private suspend fun ApplicationCall.respondPlaybackInfo() {
         val itemId = parameters[JellyfinPath.PARAM_ITEM_ID].orEmpty()
         val target = itemRef(itemId)?.playTarget() ?: return respond(HttpStatusCode.NotFound)
         val release = picked.playable(target) ?: return respond(HttpStatusCode.NotFound)
@@ -58,7 +91,7 @@ internal fun Route.playbackRoutes(
         )
     }
 
-    suspend fun ApplicationCall.stream() {
+    private suspend fun ApplicationCall.respondStream() {
         // The path's last part is "stream", "stream.mkv", or "original.mkv": clients vary with container/download mode.
         val file = parameters[JellyfinPath.PARAM_FILE].orEmpty().lowercase()
         if (
@@ -87,7 +120,7 @@ internal fun Route.playbackRoutes(
         respondRedirect(core.streamPath(streamId))
     }
 
-    suspend fun recordProgress(report: PlaybackProgressInfo) {
+    private suspend fun recordProgress(report: PlaybackProgressInfo) {
         val target = itemRef(report.itemId)?.playTarget() ?: return
         val positionTicks = report.positionTicks ?: return
         val pick = picked.held(target) ?: return
@@ -104,37 +137,6 @@ internal fun Route.playbackRoutes(
             ),
         )
     }
-
-    // Clients time this download to choose a bitrate; capped so one request cannot ask for gigabytes.
-    jellyfinGet(PlaybackPath.BITRATE_TEST) {
-        val size = (call.query(JellyfinQuery.SIZE)?.toIntOrNull() ?: 0).coerceIn(0, MAX_BITRATE_TEST_BYTES)
-        call.respondBytes(
-            bytes = ByteArray(size),
-            contentType = ContentType.Application.OctetStream,
-        )
-    }
-
-    for (path in PlaybackPath.PLAYING_PATHS) {
-        jellyfinPost(path) {
-            recordProgress(call.receiveJellyfin())
-            call.respond(HttpStatusCode.NoContent)
-        }
-    }
-
-    jellyfinPost(PlaybackPath.PLAYING_STOPPED) {
-        val report = call.receiveJellyfin<PlaybackProgressInfo>()
-        recordProgress(report)
-        itemRef(report.itemId)?.playTarget()?.let { picked.forget(it) }
-        call.respond(HttpStatusCode.NoContent)
-    }
-
-    jellyfinGet(PlaybackPath.MEDIA_SEGMENTS) { call.respondJellyfin(JellyfinItemPage.EMPTY) }
-    jellyfinDelete(PlaybackPath.ACTIVE_ENCODINGS) { call.respond(HttpStatusCode.NoContent) }
-
-    jellyfinGet(PlaybackPath.PLAYBACK_INFO) { call.playbackInfo() }
-    jellyfinPost(PlaybackPath.PLAYBACK_INFO) { call.playbackInfo() }
-    jellyfinGet(PlaybackPath.VIDEO_STREAM) { call.stream() }
-    jellyfinHead(PlaybackPath.VIDEO_STREAM) { call.stream() }
 }
 
 private fun ItemRef.playTarget(): PlayTarget? = when (this) {

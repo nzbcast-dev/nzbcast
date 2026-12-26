@@ -1,29 +1,26 @@
 package nzbcast.jellyfin
 
-import nzbcast.jellyfin.browse.BrowseCatalog
-import nzbcast.jellyfin.browse.HttpImageFetcher
-import nzbcast.jellyfin.browse.ImageFetcher
+import nzbcast.jellyfin.browse.browseModule
 import nzbcast.jellyfin.items.images.ItemImages
 import nzbcast.jellyfin.playback.PickedStreams
+import nzbcast.jellyfin.playback.PlaybackRoutes
+import nzbcast.jellyfin.system.SystemRoutes
+import nzbcast.jellyfin.userdata.UserDataRoutes
 import nzbcast.jellyfin.userdata.UserMarks
 import org.koin.core.module.Module
+import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.module
 
 /** Koin module for the Jellyfin frontend; expects [nzbcast.api.NzbCore] and Ktor [io.ktor.client.HttpClient]. */
 val jellyfinModule: Module = module {
-    single { ItemImages() }
-    single<ImageFetcher> { HttpImageFetcher(httpClient = get()) }
-    single {
-        BrowseCatalog(
-            core = get(),
-            images = get(),
-        )
-    }
-    single { PickedStreams(core = get()) }
-    single {
-        UserMarks(
-            core = get(),
-            images = get(),
-        )
-    }
+    includes(browseModule)
+
+    singleOf(::ItemImages)
+    singleOf(::PickedStreams)
+    singleOf(::UserMarks)
+
+    singleOf(::SystemRoutes)
+    singleOf(::UserDataRoutes)
+    singleOf(::PlaybackRoutes)
+    singleOf(::JellyfinRoutes)
 }

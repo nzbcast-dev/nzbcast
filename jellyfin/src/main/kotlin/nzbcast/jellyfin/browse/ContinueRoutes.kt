@@ -32,11 +32,18 @@ import nzbcast.shared.TitleDetail
  * part way goes to Resume, one not yet started to Next Up. Movies stopped part way go to Resume. A show page asks for
  * its own show only.
  */
-internal fun Route.continueRoutes(
-    core: NzbCore,
-    images: ItemImages,
+internal class ContinueRoutes(
+    private val core: NzbCore,
+    private val images: ItemImages,
 ) {
-    suspend fun ApplicationCall.nextUp(started: Boolean): JellyfinItemPage {
+    fun mount(route: Route) = with(route) {
+        for (path in BrowsePath.RESUME_PATHS) {
+            jellyfinGet(path) { call.respondJellyfin(call.nextUp(started = true)) }
+        }
+        jellyfinGet(BrowsePath.NEXT_UP) { call.respondJellyfin(call.nextUp(started = false)) }
+    }
+
+    private suspend fun ApplicationCall.nextUp(started: Boolean): JellyfinItemPage {
         val found = core.continueItems(
             images = images,
             only = (query(JellyfinQuery.SERIES_ID) ?: query(JellyfinQuery.PARENT_ID))?.let(::itemRef),
@@ -44,11 +51,6 @@ internal fun Route.continueRoutes(
         )
         return JellyfinItemPage(found.take(limit() ?: found.size))
     }
-
-    for (path in BrowsePath.RESUME_PATHS) {
-        jellyfinGet(path) { call.respondJellyfin(call.nextUp(started = true)) }
-    }
-    jellyfinGet(BrowsePath.NEXT_UP) { call.respondJellyfin(call.nextUp(started = false)) }
 }
 
 /**

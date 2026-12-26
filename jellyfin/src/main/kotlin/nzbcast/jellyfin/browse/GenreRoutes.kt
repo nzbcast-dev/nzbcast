@@ -23,38 +23,40 @@ import nzbcast.jellyfin.items.types.BaseItemKind
 import nzbcast.shared.Genre
 
 /** TMDB's genres: as a list, by name, and as what a library can be filtered by. */
-internal fun Route.genreRoutes(core: NzbCore) {
-    jellyfinGet(BrowsePath.GENRES) {
-        val sortBy = call.queryValues(JellyfinQuery.SORT_BY).mapNotNull(ItemSortBy::parse)
-        val sortOrder = call.queryValues(JellyfinQuery.SORT_ORDER).firstNotNullOfOrNull(SortOrder::parse)
+internal class GenreRoutes(private val core: NzbCore) {
+    fun mount(route: Route) = with(route) {
+        jellyfinGet(BrowsePath.GENRES) {
+            val sortBy = call.queryValues(JellyfinQuery.SORT_BY).mapNotNull(ItemSortBy::parse)
+            val sortOrder = call.queryValues(JellyfinQuery.SORT_ORDER).firstNotNullOfOrNull(SortOrder::parse)
 
-        val genres = core.genresFor(call)
-            .map(Genre::toGenreItem)
-            .applyItemQuery(
-                sortBy = sortBy,
-                sortOrder = sortOrder,
-            )
+            val genres = core.genresFor(call)
+                .map(Genre::toGenreItem)
+                .applyItemQuery(
+                    sortBy = sortBy,
+                    sortOrder = sortOrder,
+                )
 
-        call.respondJellyfin(genres.page(call))
-    }
-    jellyfinGet(BrowsePath.GENRE) {
-        val name = call.parameters[JellyfinPath.PARAM_NAME].orEmpty()
-        val genre = core.genres().orEmpty()
-            .firstOrNull { it.name.equals(name, ignoreCase = true) }
-            ?: return@jellyfinGet call.respond(HttpStatusCode.NotFound)
-        call.respondJellyfin<JellyfinItem>(genre.toGenreItem())
-    }
-    jellyfinGet(BrowsePath.ITEM_FILTERS) {
-        val genres = core.genresFor(call).map { (val id, val name) ->
-            NamedId(
-                name = name,
-                id = ItemRef.Genre(id).id(),
-            )
+            call.respondJellyfin(genres.page(call))
         }
-        call.respondJellyfin(ItemFilters(genres = genres))
-    }
-    jellyfinGet(BrowsePath.LEGACY_ITEM_FILTERS) {
-        call.respondJellyfin(LegacyItemFilters(genres = core.genresFor(call).map { it.name }))
+        jellyfinGet(BrowsePath.GENRE) {
+            val name = call.parameters[JellyfinPath.PARAM_NAME].orEmpty()
+            val genre = core.genres().orEmpty()
+                .firstOrNull { it.name.equals(name, ignoreCase = true) }
+                ?: return@jellyfinGet call.respond(HttpStatusCode.NotFound)
+            call.respondJellyfin<JellyfinItem>(genre.toGenreItem())
+        }
+        jellyfinGet(BrowsePath.ITEM_FILTERS) {
+            val genres = core.genresFor(call).map { (val id, val name) ->
+                NamedId(
+                    name = name,
+                    id = ItemRef.Genre(id).id(),
+                )
+            }
+            call.respondJellyfin(ItemFilters(genres = genres))
+        }
+        jellyfinGet(BrowsePath.LEGACY_ITEM_FILTERS) {
+            call.respondJellyfin(LegacyItemFilters(genres = core.genresFor(call).map { it.name }))
+        }
     }
 }
 

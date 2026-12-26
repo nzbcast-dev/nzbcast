@@ -16,6 +16,7 @@ import nzbcast.jellyfin.items.MovieItem
 import nzbcast.jellyfin.items.SeasonItem
 import nzbcast.jellyfin.items.SeriesItem
 import nzbcast.jellyfin.items.animeView
+import nzbcast.jellyfin.items.images.ImageType
 import nzbcast.jellyfin.items.images.ItemImages
 import nzbcast.jellyfin.items.libraryView
 import nzbcast.jellyfin.items.markFavorite
@@ -242,6 +243,35 @@ internal class BrowseCatalog(
         }.toSet()
 
         return items.map { item -> if (item.id in favorites) item.markFavorite() else item }
+    }
+
+    /**
+     * The address of an item's picture: remembered from a list, or for a signed-in client looked up on TMDB, as when
+     * it opens a show or movie not listed since the server started. Pictures need no token, so made-up ids from anyone
+     * else spend no TMDB calls.
+     */
+    suspend fun imageUrl(
+        itemId: String,
+        kind: String,
+        signedIn: Boolean,
+    ): String? {
+        val imageType = ImageType.parse(kind) ?: return null
+        val remembered = images.get(
+            itemId = itemId,
+            kind = imageType,
+        )
+        if (remembered != null || !signedIn) return remembered
+
+        // Libraries and genres have no pictures.
+        val ref = itemRef(itemId) ?: return null
+        if (ref.titleKey() == null) return null
+
+        // Building the item remembers its pictures.
+        item(ref)
+        return images.get(
+            itemId = itemId,
+            kind = imageType,
+        )
     }
 
     /** The seasons in the show's own order, without the specials. */

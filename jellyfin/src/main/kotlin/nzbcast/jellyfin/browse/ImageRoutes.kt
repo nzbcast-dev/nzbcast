@@ -18,19 +18,24 @@ import nzbcast.jellyfin.http.jellyfinHead
 import nzbcast.jellyfin.http.jellyfinToken
 import nzbcast.jellyfin.http.query
 import nzbcast.jellyfin.items.images.ImageType
-import nzbcast.jellyfin.items.images.ItemImages
 import nzbcast.jellyfin.items.images.sizedFor
 
 private const val IMAGE_CACHE_CONTROL = "public, max-age=86400"
 
 /** Pictures of items, proxied from TMDB in the size asked for so clients that drop 302 redirects still load them. */
-internal fun Route.imageRoutes(
-    core: NzbCore,
-    catalog: BrowseCatalog,
-    images: ItemImages,
-    imageFetcher: ImageFetcher,
+internal class ImageRoutes(
+    private val core: NzbCore,
+    private val catalog: BrowseCatalog,
+    private val imageFetcher: ImageFetcher,
 ) {
-    suspend fun ApplicationCall.respondImage(headOnly: Boolean) {
+    fun mount(route: Route) = with(route) {
+        for (path in BrowsePath.IMAGE_PATHS) {
+            jellyfinGet(path) { call.respondImage(headOnly = false) }
+            jellyfinHead(path) { call.respondImage(headOnly = true) }
+        }
+    }
+
+    private suspend fun ApplicationCall.respondImage(headOnly: Boolean) {
         val itemId = parameters[JellyfinPath.PARAM_ITEM_ID].orEmpty()
         val kind = parameters[JellyfinPath.PARAM_KIND].orEmpty()
 
@@ -44,7 +49,6 @@ internal fun Route.imageRoutes(
             itemId = itemId,
             kind = kind,
             signedIn = signedIn,
-            images = images,
         ) ?: run {
             val method = request.httpMethod.value
             println("Jellyfin image missing: $method ${redactUri(request.uri)} (signedIn=$signedIn)")
@@ -84,10 +88,5 @@ internal fun Route.imageRoutes(
                 )
             }
         }
-    }
-
-    for (path in BrowsePath.IMAGE_PATHS) {
-        jellyfinGet(path) { call.respondImage(headOnly = false) }
-        jellyfinHead(path) { call.respondImage(headOnly = true) }
     }
 }

@@ -13,24 +13,27 @@ import nzbcast.jellyfin.items.toJellyfinItem
 import nzbcast.shared.MediaType
 
 /** TMDB's recommendations, of the same kind as the title. */
-internal fun Route.similarRoutes(
-    images: ItemImages,
-    catalog: BrowseCatalog,
+internal class SimilarRoutes(
+    private val images: ItemImages,
+    private val catalog: BrowseCatalog,
 ) {
-    for (path in BrowsePath.SIMILAR_PATHS) {
-        jellyfinGet(path) {
-            val similar = when (val ref = itemRef(call.parameters[JellyfinPath.PARAM_ITEM_ID].orEmpty())) {
-                is ItemRef.Series -> (catalog.show(ref.tmdbId) ?: return@jellyfinGet call.respondUnavailable())
-                    .similar
-                    .filter { it.type == MediaType.SHOW }
-                    .map { it.toJellyfinItem(images) }
-                is ItemRef.Movie -> (catalog.movie(ref.tmdbId) ?: return@jellyfinGet call.respondUnavailable())
-                    .similar
-                    .filter { it.type == MediaType.MOVIE }
-                    .map { it.toJellyfinItem(images) }
-                else -> emptyList()
+    fun mount(route: Route) = with(route) {
+        for (path in BrowsePath.SIMILAR_PATHS) {
+            jellyfinGet(path) {
+                val similar = when (val ref = itemRef(call.parameters[JellyfinPath.PARAM_ITEM_ID].orEmpty())) {
+                    is ItemRef.Series -> (catalog.show(ref.tmdbId) ?: return@jellyfinGet call.respondUnavailable())
+                        .similar
+                        .filter { it.type == MediaType.SHOW }
+                        .map { it.toJellyfinItem(images) }
+                    is ItemRef.Movie -> (catalog.movie(ref.tmdbId) ?: return@jellyfinGet call.respondUnavailable())
+                        .similar
+                        .filter { it.type == MediaType.MOVIE }
+                        .map { it.toJellyfinItem(images) }
+                    else -> emptyList()
+                }
+                val page = JellyfinItemPage(catalog.withFavorites(similar.take(call.limit() ?: similar.size)))
+                call.respondJellyfin(page)
             }
-            call.respondJellyfin(JellyfinItemPage(catalog.withFavorites(similar.take(call.limit() ?: similar.size))))
         }
     }
 }

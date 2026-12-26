@@ -15,41 +15,43 @@ import nzbcast.jellyfin.items.JellyfinItemPage
 import nzbcast.jellyfin.items.page
 
 /** A show's seasons and episodes. */
-internal fun Route.showRoutes(catalog: BrowseCatalog) {
-    jellyfinGet(BrowsePath.SEASONS) {
-        val series = itemRef(call.parameters[JellyfinPath.PARAM_SERIES_ID].orEmpty()) as? ItemRef.Series
-            ?: return@jellyfinGet call.respond(HttpStatusCode.NotFound)
-        val seasons = catalog.seasons(series.tmdbId) ?: return@jellyfinGet call.respondUnavailable()
-        call.respondJellyfin(JellyfinItemPage(seasons))
-    }
-
-    // Swiftfin puts the season's id where the show's goes; either names the show.
-    jellyfinGet(BrowsePath.EPISODES) {
-        val tmdbId = when (val ref = itemRef(call.parameters[JellyfinPath.PARAM_SERIES_ID].orEmpty())) {
-            is ItemRef.Series -> ref.tmdbId
-            is ItemRef.Season -> ref.tmdbId
-            else -> return@jellyfinGet call.respond(HttpStatusCode.NotFound)
+internal class ShowRoutes(private val catalog: BrowseCatalog) {
+    fun mount(route: Route) = with(route) {
+        jellyfinGet(BrowsePath.SEASONS) {
+            val series = itemRef(call.parameters[JellyfinPath.PARAM_SERIES_ID].orEmpty()) as? ItemRef.Series
+                ?: return@jellyfinGet call.respond(HttpStatusCode.NotFound)
+            val seasons = catalog.seasons(series.tmdbId) ?: return@jellyfinGet call.respondUnavailable()
+            call.respondJellyfin(JellyfinItemPage(seasons))
         }
 
-        // Swiftfin finds the episode to play next by asking for the ones either side of the one playing.
-        val adjacentTo = call.query(JellyfinQuery.ADJACENT_TO)
-        (adjacentTo?.let(::itemRef) as? ItemRef.Episode)?.let { current ->
-            val nearby = catalog.episodes(
+        // Swiftfin puts the season's id where the show's goes; either names the show.
+        jellyfinGet(BrowsePath.EPISODES) {
+            val tmdbId = when (val ref = itemRef(call.parameters[JellyfinPath.PARAM_SERIES_ID].orEmpty())) {
+                is ItemRef.Series -> ref.tmdbId
+                is ItemRef.Season -> ref.tmdbId
+                else -> return@jellyfinGet call.respond(HttpStatusCode.NotFound)
+            }
+
+            // Swiftfin finds the episode to play next by asking for the ones either side of the one playing.
+            val adjacentTo = call.query(JellyfinQuery.ADJACENT_TO)
+            (adjacentTo?.let(::itemRef) as? ItemRef.Episode)?.let { current ->
+                val nearby = catalog.episodes(
+                    tmdbId = tmdbId,
+                    seasons = (current.season - 1..current.season + 1).filter { it > 0 },
+                ) ?: return@jellyfinGet call.respondUnavailable()
+
+                val normalizedId = current.id()
+                return@jellyfinGet call.respondJellyfin(JellyfinItemPage(nearby.around { it.id == normalizedId }))
+            }
+
+            val season = (call.query(JellyfinQuery.SEASON_ID)?.let(::itemRef) as? ItemRef.Season)?.season
+                ?: call.query(JellyfinQuery.SEASON)?.toIntOrNull()
+            val episodes = catalog.episodes(
                 tmdbId = tmdbId,
-                seasons = (current.season - 1..current.season + 1).filter { it > 0 },
+                seasons = season?.let(::listOf),
             ) ?: return@jellyfinGet call.respondUnavailable()
-
-            val normalizedId = current.id()
-            return@jellyfinGet call.respondJellyfin(JellyfinItemPage(nearby.around { it.id == normalizedId }))
+            call.respondJellyfin(episodes.page(call))
         }
-
-        val season = (call.query(JellyfinQuery.SEASON_ID)?.let(::itemRef) as? ItemRef.Season)?.season
-            ?: call.query(JellyfinQuery.SEASON)?.toIntOrNull()
-        val episodes = catalog.episodes(
-            tmdbId = tmdbId,
-            seasons = season?.let(::listOf),
-        ) ?: return@jellyfinGet call.respondUnavailable()
-        call.respondJellyfin(episodes.page(call))
     }
 }
 
