@@ -17,9 +17,12 @@ detekt {
 
 dependencies {
     implementation(project(":api"))
+    api(libs.koin.ktor)
+    implementation(libs.ktor.client.core)
     implementation(libs.ktor.server.core)
     implementation(libs.ktor.server.websockets)
     implementation(libs.serialization.json)
     testImplementation(kotlin("test"))
+    testImplementation(libs.ktor.client.mock)
     detektPlugins(project(":lint-rules"))
 }

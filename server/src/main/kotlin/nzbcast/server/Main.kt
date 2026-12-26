@@ -84,7 +84,10 @@ private val RELOAD_DELAY = 1.seconds
  * beside the server's own (/stream, /settings, /logs, /health) and reach the server through [NzbCore]. Saving
  * settings reloads the server in place, so no external supervisor is required.
  */
-fun runNzbcast(frontend: Route.(NzbCore) -> Unit) {
+fun runNzbcast(
+    frontendModules: List<Module> = emptyList(),
+    frontend: Route.(NzbCore) -> Unit,
+) {
     // Ktor and Exposed write to SLF4J, which has no backend here; failed requests reach the log through
     // StatusPages instead. This hides SLF4J's warning that it drops everything.
     System.setProperty(SLF4J_VERBOSITY_PROP, SLF4J_ERROR_LEVEL)
@@ -110,6 +113,7 @@ fun runNzbcast(frontend: Route.(NzbCore) -> Unit) {
             stopping = stopping,
             activeReload = activeReload,
             port = SERVER_PORT,
+            frontendModules = frontendModules,
             frontend = frontend,
         )
     } finally {
@@ -129,6 +133,7 @@ internal fun runServerLoop(
     port: Int,
     reloadSettings: () -> Settings = Settings::fromEnvironment,
     reloadDelay: kotlin.time.Duration = RELOAD_DELAY,
+    frontendModules: List<Module> = emptyList(),
     frontend: Route.(NzbCore) -> Unit,
 ) {
     var settings = initialSettings
@@ -153,6 +158,7 @@ internal fun runServerLoop(
                             onCreateCloseable = { closeables += it },
                         ),
                     )
+                    includes(frontendModules)
                     single { logs }
                 },
                 settings = settings,

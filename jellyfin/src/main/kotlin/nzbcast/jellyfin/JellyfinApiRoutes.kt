@@ -6,10 +6,10 @@ import io.ktor.server.request.path
 import io.ktor.server.request.uri
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
+import io.ktor.server.routing.application
 import io.ktor.server.routing.route
 import nzbcast.api.NzbCore
 import nzbcast.jellyfin.browse.BrowseCatalog
-import nzbcast.jellyfin.browse.HttpImageFetcher
 import nzbcast.jellyfin.browse.ImageFetcher
 import nzbcast.jellyfin.browse.browseRoutes
 import nzbcast.jellyfin.browse.continueRoutes
@@ -27,6 +27,7 @@ import nzbcast.jellyfin.system.socketRoutes
 import nzbcast.jellyfin.system.systemRoutes
 import nzbcast.jellyfin.userdata.UserMarks
 import nzbcast.jellyfin.userdata.userDataRoutes
+import org.koin.ktor.ext.getKoin
 
 private val IGNORED_UNANSWERED_PATHS = setOf("/favicon.ico", "/robots.txt")
 
@@ -37,26 +38,47 @@ internal fun shouldLogUnanswered(path: String): Boolean =
  * The part of Jellyfin's API that Jellyfin apps such as Swiftfin need, served at both http://<server>:8700 and
  * http://<server>:8700/jellyfin. Requests it does not answer yet are logged, which is how the next piece is chosen.
  */
-fun Route.jellyfinApiRoutes(core: NzbCore) = jellyfinApiRoutes(
-    core = core,
-    imageFetcher = HttpImageFetcher(),
-)
+fun Route.jellyfinApiRoutes() {
+    val koin = application.getKoin()
+    mountJellyfinApi(
+        core = koin.get(),
+        images = koin.get(),
+        catalog = koin.get(),
+        picked = koin.get(),
+        marks = koin.get(),
+        imageFetcher = koin.get(),
+    )
+}
 
 internal fun Route.jellyfinApiRoutes(
     core: NzbCore,
-    imageFetcher: ImageFetcher = HttpImageFetcher(),
+    imageFetcher: ImageFetcher,
 ) {
     val images = ItemImages()
-    val catalog = BrowseCatalog(
+    mountJellyfinApi(
         core = core,
         images = images,
+        catalog = BrowseCatalog(
+            core = core,
+            images = images,
+        ),
+        picked = PickedStreams(core),
+        marks = UserMarks(
+            core = core,
+            images = images,
+        ),
+        imageFetcher = imageFetcher,
     )
-    val picked = PickedStreams(core)
-    val marks = UserMarks(
-        core = core,
-        images = images,
-    )
+}
 
+private fun Route.mountJellyfinApi(
+    core: NzbCore,
+    images: ItemImages,
+    catalog: BrowseCatalog,
+    picked: PickedStreams,
+    marks: UserMarks,
+    imageFetcher: ImageFetcher,
+) {
     fun Route.unansweredFallback() {
         route(JellyfinPath.CATCH_ALL) {
             handle {
