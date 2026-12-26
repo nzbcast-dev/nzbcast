@@ -20,6 +20,7 @@ import nzbcast.server.playback.reportBlockUsage
 import nzbcast.server.logs.captureOutput
 import nzbcast.server.logs.logRoutes
 import nzbcast.server.logs.reportFailures
+import nzbcast.server.logs.traceRequests
 import nzbcast.api.NzbCore
 import nzbcast.server.settings.NntpProbe
 import nzbcast.server.settings.SocketNntpProbe
@@ -329,6 +330,7 @@ fun Application.module(
     install(WebSockets)
     knownHostsOnly(settings.hostNames)
     reportFailures()
+    if (settings.logRequests) traceRequests()
     routing {
         // "unconfigured" while a required setting is missing, for a frontend to point the viewer at the settings page.
         get(ROUTE_HEALTH) { call.respondText(if (settings.missing.isEmpty()) HEALTH_OK else HEALTH_UNCONFIGURED) }

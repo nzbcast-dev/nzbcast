@@ -153,6 +153,7 @@ NZBCAST_REGION=US             # optional, country whose streaming services decid
 NZBCAST_TRENDING_SOURCES=netflix,hulu # optional, services trending draws from: netflix, hulu, hbo, prime, disney,
                               # paramount, apple, peacock, and rent (movies to rent or buy); default all
 NZBCAST_PREWARM_NEXT_EPISODE=true # optional, pre-warm next episode search near end of playback (default true)
+NZBCAST_LOG_REQUESTS=true     # optional, log every HTTP request with auth tokens redacted (default false)
 NZBCAST_HOSTNAMES=...         # optional, extra allowed Host headers (comma- or space-separated)
 ```
 

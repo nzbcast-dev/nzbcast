@@ -12,6 +12,7 @@ import nzbcast.server.settings.DEFAULT_USENET_PORT
 import nzbcast.server.settings.INDEXER_PREFIX
 import nzbcast.server.settings.KEY_NZBCAST_HOSTNAMES
 import nzbcast.server.settings.KEY_NZBCAST_LANGUAGE
+import nzbcast.server.settings.KEY_NZBCAST_LOG_REQUESTS
 import nzbcast.server.settings.KEY_NZBCAST_MAX_QUALITY
 import nzbcast.server.settings.KEY_NZBCAST_PASSWORD
 import nzbcast.server.settings.KEY_NZBCAST_PREWARM_NEXT_EPISODE
@@ -66,6 +67,8 @@ data class Settings(
     val languages: LanguagePreferences,
     val maxQuality: MaxQuality = MaxQuality.DEFAULT,
     val prewarmNextEpisode: Boolean = true,
+    /** NZBCAST_LOG_REQUESTS: logs every completed HTTP request (with auth tokens redacted) when true. */
+    val logRequests: Boolean = false,
     val region: Region = Region.DEFAULT,
     val trendingSources: Set<TrendingSource> = TrendingSource.ALL,
     val usenet: NntpServer,
@@ -157,6 +160,7 @@ data class Settings(
                 ),
                 maxQuality = MaxQuality.fromSetting(environment[KEY_NZBCAST_MAX_QUALITY]),
                 prewarmNextEpisode = environment[KEY_NZBCAST_PREWARM_NEXT_EPISODE].parseEnabled(),
+                logRequests = environment[KEY_NZBCAST_LOG_REQUESTS]?.parseBooleanFlag() ?: false,
                 region = Region.fromSetting(environment[KEY_NZBCAST_REGION]),
                 trendingSources = TrendingSource.fromSetting(environment[KEY_NZBCAST_TRENDING_SOURCES]),
                 usenet = NntpServer(

@@ -9,6 +9,7 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.application
 import io.ktor.server.routing.route
 import nzbcast.api.NzbCore
+import nzbcast.api.redactUri
 import nzbcast.jellyfin.browse.BrowseCatalog
 import nzbcast.jellyfin.browse.ImageFetcher
 import nzbcast.jellyfin.browse.browseRoutes
@@ -83,7 +84,8 @@ private fun Route.mountJellyfinApi(
         route(JellyfinPath.CATCH_ALL) {
             handle {
                 if (shouldLogUnanswered(call.request.path())) {
-                    println("Jellyfin API not answered: ${call.request.httpMethod.value} ${call.request.uri}")
+                    val method = call.request.httpMethod.value
+                    println("Jellyfin API not answered: $method ${redactUri(call.request.uri)}")
                 }
                 call.respond(HttpStatusCode.NotFound)
             }

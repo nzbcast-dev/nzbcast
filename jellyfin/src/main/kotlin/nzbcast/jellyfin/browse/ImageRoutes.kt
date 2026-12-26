@@ -10,6 +10,7 @@ import io.ktor.server.response.respond
 import io.ktor.server.response.respondBytes
 import io.ktor.server.routing.Route
 import nzbcast.api.NzbCore
+import nzbcast.api.redactUri
 import nzbcast.jellyfin.http.JellyfinPath
 import nzbcast.jellyfin.http.JellyfinQuery
 import nzbcast.jellyfin.http.jellyfinGet
@@ -45,7 +46,8 @@ internal fun Route.imageRoutes(
             signedIn = signedIn,
             images = images,
         ) ?: run {
-            println("Jellyfin image missing: ${request.httpMethod.value} ${request.uri} (signedIn=$signedIn)")
+            val method = request.httpMethod.value
+            println("Jellyfin image missing: $method ${redactUri(request.uri)} (signedIn=$signedIn)")
             return respond(HttpStatusCode.NotFound)
         }
 
