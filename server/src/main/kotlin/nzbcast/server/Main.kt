@@ -119,7 +119,11 @@ fun runNzbcast(
         )
     } finally {
         stopped.countDown()
-        runCatching { Runtime.getRuntime().removeShutdownHook(shutdownHook) }
+        try {
+            Runtime.getRuntime().removeShutdownHook(shutdownHook)
+        } catch (_: IllegalStateException) {
+            // JVM shutdown is already in progress.
+        }
     }
 }
 
@@ -178,7 +182,13 @@ internal fun runServerLoop(
             gracePeriodMillis = 1_000,
             timeoutMillis = 5_000,
         )
-        closeables.forEach { closeable -> runCatching { closeable.close() } }
+        closeables.forEach { closeable ->
+            try {
+                closeable.close()
+            } catch (_: Exception) {
+                // Best-effort cleanup on reload or shutdown.
+            }
+        }
         if (!stopping.get()) {
             println("Reloading settings")
             settings = reloadSettings()
