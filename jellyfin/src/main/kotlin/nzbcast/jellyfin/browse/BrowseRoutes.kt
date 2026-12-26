@@ -4,6 +4,8 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
+import nzbcast.jellyfin.browse.genres.GenreRoutes
+import nzbcast.jellyfin.browse.images.ImageRoutes
 import nzbcast.jellyfin.browse.search.SearchRoutes
 
 /** Browsing shows and movies: libraries, genres, search, seasons, episodes, similar titles and pictures. */

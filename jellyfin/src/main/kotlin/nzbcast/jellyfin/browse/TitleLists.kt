@@ -6,6 +6,7 @@ import kotlinx.coroutines.coroutineScope
 import nzbcast.api.NzbCore
 import nzbcast.api.Outcome
 import nzbcast.jellyfin.ItemRef
+import nzbcast.jellyfin.browse.genres.resolveGenreIds
 import nzbcast.jellyfin.browse.query.ItemsQuery
 import nzbcast.jellyfin.id
 import nzbcast.jellyfin.items.JellyfinItem

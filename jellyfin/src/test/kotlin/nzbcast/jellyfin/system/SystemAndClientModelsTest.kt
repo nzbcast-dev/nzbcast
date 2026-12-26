@@ -1,8 +1,8 @@
 package nzbcast.jellyfin.system
 
-import nzbcast.jellyfin.browse.ItemFilters
-import nzbcast.jellyfin.browse.LegacyItemFilters
-import nzbcast.jellyfin.browse.NamedId
+import nzbcast.jellyfin.browse.genres.ItemFilters
+import nzbcast.jellyfin.browse.genres.LegacyItemFilters
+import nzbcast.jellyfin.browse.genres.NamedId
 import nzbcast.jellyfin.browse.search.SearchHint
 import nzbcast.jellyfin.client.BrandingConfiguration
 import nzbcast.jellyfin.client.DisplayPreferences

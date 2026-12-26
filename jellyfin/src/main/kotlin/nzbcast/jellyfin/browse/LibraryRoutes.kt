@@ -7,6 +7,7 @@ import nzbcast.api.NzbCore
 import nzbcast.jellyfin.ItemRef
 import nzbcast.jellyfin.browse.query.ItemFilter
 import nzbcast.jellyfin.browse.query.ItemsQuery
+import nzbcast.jellyfin.browse.query.applyItemQuery
 import nzbcast.jellyfin.browse.query.itemsQuery
 import nzbcast.jellyfin.http.JellyfinPath
 import nzbcast.jellyfin.http.JellyfinQuery

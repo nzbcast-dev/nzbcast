@@ -1,4 +1,4 @@
-package nzbcast.jellyfin.browse
+package nzbcast.jellyfin.browse.genres
 
 import kotlinx.serialization.Serializable
 

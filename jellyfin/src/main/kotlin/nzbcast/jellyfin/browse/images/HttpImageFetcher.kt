@@ -1,4 +1,4 @@
-package nzbcast.jellyfin.browse
+package nzbcast.jellyfin.browse.images
 
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.expectSuccess

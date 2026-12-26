@@ -3,10 +3,13 @@ package nzbcast.jellyfin.browse
 import kotlinx.coroutines.runBlocking
 import nzbcast.jellyfin.FakeCore
 import nzbcast.jellyfin.ItemRef
+import nzbcast.jellyfin.browse.genres.genreScopeOf
+import nzbcast.jellyfin.browse.genres.resolveGenreIds
 import nzbcast.jellyfin.browse.query.ItemFilter
 import nzbcast.jellyfin.browse.query.ItemSortBy
 import nzbcast.jellyfin.browse.query.ItemsQuery
 import nzbcast.jellyfin.browse.query.SortOrder
+import nzbcast.jellyfin.browse.query.applyItemQuery
 import nzbcast.jellyfin.browse.search.SearchHintResult
 import nzbcast.jellyfin.browse.search.toSearchHint
 import nzbcast.jellyfin.http.JellyfinJson

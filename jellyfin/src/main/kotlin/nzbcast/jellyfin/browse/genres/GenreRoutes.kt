@@ -1,4 +1,4 @@
-package nzbcast.jellyfin.browse
+package nzbcast.jellyfin.browse.genres
 
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
@@ -6,6 +6,9 @@ import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import nzbcast.api.NzbCore
 import nzbcast.jellyfin.ItemRef
+import nzbcast.jellyfin.browse.BrowsePath
+import nzbcast.jellyfin.browse.query.applyItemQuery
+import nzbcast.jellyfin.browse.orEmpty
 import nzbcast.jellyfin.browse.query.ItemSortBy
 import nzbcast.jellyfin.browse.query.SortOrder
 import nzbcast.jellyfin.http.JellyfinPath

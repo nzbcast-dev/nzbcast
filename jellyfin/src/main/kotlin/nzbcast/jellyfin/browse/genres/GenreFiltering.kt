@@ -1,7 +1,8 @@
-package nzbcast.jellyfin.browse
+package nzbcast.jellyfin.browse.genres
 
 import nzbcast.api.NzbCore
 import nzbcast.jellyfin.ItemRef
+import nzbcast.jellyfin.browse.orEmpty
 import nzbcast.jellyfin.browse.query.ItemsQuery
 import nzbcast.jellyfin.itemRef
 import nzbcast.jellyfin.items.types.BaseItemKind

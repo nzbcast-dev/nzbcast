@@ -1,4 +1,4 @@
-package nzbcast.jellyfin.browse
+package nzbcast.jellyfin.browse.images
 
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -11,6 +11,8 @@ import io.ktor.server.response.respondBytes
 import io.ktor.server.routing.Route
 import nzbcast.api.NzbCore
 import nzbcast.api.redactUri
+import nzbcast.jellyfin.browse.BrowseCatalog
+import nzbcast.jellyfin.browse.BrowsePath
 import nzbcast.jellyfin.http.JellyfinPath
 import nzbcast.jellyfin.http.JellyfinQuery
 import nzbcast.jellyfin.http.jellyfinGet

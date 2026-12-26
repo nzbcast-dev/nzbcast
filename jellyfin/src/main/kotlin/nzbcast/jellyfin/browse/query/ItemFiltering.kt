@@ -1,8 +1,5 @@
-package nzbcast.jellyfin.browse
+package nzbcast.jellyfin.browse.query
 
-import nzbcast.jellyfin.browse.query.ItemFilter
-import nzbcast.jellyfin.browse.query.ItemSortBy
-import nzbcast.jellyfin.browse.query.SortOrder
 import nzbcast.jellyfin.items.JellyfinItem
 import nzbcast.jellyfin.items.types.BaseItemKind
 
