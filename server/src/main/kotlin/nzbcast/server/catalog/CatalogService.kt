@@ -237,6 +237,7 @@ internal fun TmdbPage.toSummaries(endpointType: MediaType? = null): List<TitleSu
         name = result.title ?: result.name ?: return@mapNotNull null,
         year = result.date?.take(4)?.toIntOrNull(),
         posterUrl = result.posterPath?.let { "$POSTER_BASE_URL$it" },
+        backdropUrl = result.backdropPath?.let { "$BACKDROP_BASE_URL$it" },
         releaseDate = result.date,
     )
 }
@@ -263,6 +264,7 @@ internal fun TmdbDetail.toTitleDetail(
         name = title ?: name.orEmpty(),
         year = date?.take(4)?.toIntOrNull(),
         posterUrl = posterPath?.let { "$POSTER_BASE_URL$it" },
+        backdropUrl = backdropPath?.let { "$BACKDROP_BASE_URL$it" },
         releaseDate = date,
     ),
     overview = overview,

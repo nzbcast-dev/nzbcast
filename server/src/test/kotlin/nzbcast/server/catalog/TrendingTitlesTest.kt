@@ -65,7 +65,7 @@ class TrendingTitlesTest {
         val results = (first until first + PAGE_SIZE).joinToString(",") {
             val language = if (anime(it)) "ja" else "en"
             """{"id":$it,"name":"Sample Show $it","first_air_date":"2021-09-15","poster_path":"/$it.jpg",""" +
-                """"original_language":"$language","genre_ids":[16]}"""
+                """"backdrop_path":"/$it-bg.jpg","original_language":"$language","genre_ids":[16]}"""
         }
         return """{"page":$number,"results":[$results]}"""
     }
@@ -178,6 +178,7 @@ class TrendingTitlesTest {
                 name = "Sample Show 1",
                 year = 2021,
                 posterUrl = "https://image.tmdb.org/t/p/w342/1.jpg",
+                backdropUrl = "https://image.tmdb.org/t/p/w1280/1-bg.jpg",
                 releaseDate = "2021-09-15",
             ),
             actual = titles.titles(TrendingList.SHOWS).first(),
