@@ -1,46 +1,110 @@
-# NzbCast server
+# NzbCast
 
-Core library behind NzbCast. It searches Newznab indexers, races candidate Usenet releases, probes tracks with
-`ffprobe`, and streams video over HTTP byte ranges with nothing downloaded to disk.
+Stream movies and TV straight from Usenet in a Jellyfin app, with nothing downloaded to disk.
 
-There is no user-facing media frontend in this repo. A frontend app depends on `nzbcast:server`, starts it with
-`runNzbcast`, and mounts whatever routes its players expect:
+When you hit play, NzbCast searches your Newznab indexers, ranks the results, checks the tracks with `ffprobe`, and
+streams the video from your Usenet provider. If a release is dead or missing the audio or subtitle language you want,
+it moves on to the next one.
 
-```kotlin
-fun main() = runNzbcast { core -> myRoutes(core) }
-```
+This repo holds the core server (`:server`), frontend contract (`:api`), Jellyfin API frontend (`:jellyfin`), and
+runnable app (`:app`). Usenet streaming lives in [usenet-kotlin](https://github.com/carterhudson/usenet-kotlin). It
+isn't a real Jellyfin server: everything comes from TMDB, and item IDs encode the TMDB ID, so there's no local media
+database to maintain.
 
-Two Gradle modules live here:
+What's wired up right now:
 
-- `server`: Ktor CIO server on port `8700`. Handles TMDB metadata (plus optional OMDb ratings), Newznab search and
-  ranking, playback and release racing via [usenet-kotlin](https://github.com/carterhudson/usenet-kotlin), SQLite
-  progress and My List storage, `/settings`, and `/logs`.
-- `api`: shared models (`nzbcast.shared`) and `NzbCore`, the interface frontends call into.
+- Trending shows, movies, and anime as three libraries, plus genre browsing and filtering, search, and similar titles
+- Genres and search load more as you scroll. TMDB can't sort everything, so by default you get the most popular first;
+  sorts it lacks (like name or runtime) cover the 100 to 200 most popular matches
+- Filtering a library by first letter, played, unplayed, or Favorites, and sorting it by any option Swiftfin offers
+  (music and live TV ones go by name)
+- Anime shows get their own library, drawn from Crunchyroll, Netflix, Hulu, and Prime Video in your region
+- Home suggestions from your watch history and Favorites, filled in with trending titles
+- Continue Watching (Resume), Next Up, and removing titles from Resume
+- Favorites as My List (favoriting a season or episode favorites its show)
+- Played marks for an episode, season, or whole show
+- Audio and subtitle language preferences, checked against each release's actual tracks
+- Configurable max video quality, per-series release group clamping, and next-episode search pre-warming
 
-If you just want to run NzbCast, install a frontend instead. Right now that's
-[nzbcast-jellyfin](https://github.com/nzbcast-dev/nzbcast-jellyfin), which puts Jellyfin's API in front of this server
-for apps like Swiftfin and Findroid.
+## Supported apps
 
-## Requirements
+| App | Status |
+|---|---|
+| Swiftfin (Apple TV) | Works (what I test on) |
+| Swiftfin (iPhone, iPad) | Should work, untested |
+| Findroid (Android) | Works (tested on phone) |
+| Streamyfin, Jellyfin Media Player | Untested; both direct-play most formats, so they likely just need missing endpoints |
+| Infuse | Browsing works; playback untested on Infuse Pro (free tier paywalls HEVC/Dolby) |
+| Jellyfin Web, official Android / Android TV, Roku, smart TV apps | Broken: they need server-side transcoding (and the web app needs its frontend files served) |
 
-- A Usenet provider and at least one Newznab indexer (API URL and key); extra indexers and Usenet block accounts are
-  optional
-- A TMDB API read access token (an OMDb API key is optional for Rotten Tomatoes scores)
-- JDK 17+ and `ffprobe` (`ffmpeg`) on `PATH`
+If you want another app supported, open an issue and include any `Jellyfin API not answered: ...` lines from
+`/logs.txt`.
 
-## Building and testing
+### Limitations
 
-Frontends (such as `nzbcast-jellyfin`) are checked out beside this repo and include it as a Gradle composite build.
-A `../usenet-kotlin` checkout beside this repo overrides the published Maven Central version when present.
+- No transcoding yet. Releases stream as-is (usually MKV with HEVC and surround audio), so the player has to decode
+  them natively. Swiftfin and Findroid do; browsers don't.
+- One shared profile. Any username works with the server password, and everyone shares one watch history and Favorites
+  list.
+- No local media, music, photos, or live TV. Real Jellyfin already handles those, and this probably won't.
+
+## Install
+
+You'll need a Usenet provider, a Newznab indexer (API URL and key), and a TMDB API read access token. Extra indexers,
+Usenet block accounts (for missing articles), and an OMDb key (for Rotten Tomatoes scores) are optional.
+
+### Ubuntu
+
+Run the installer on an Ubuntu machine (or another apt-based Linux box with systemd):
 
 ```bash
-./gradlew :server:test
+curl -fsSL https://github.com/nzbcast-dev/nzbcast/releases/latest/download/install.sh | sudo bash
 ```
+
+This installs Java 21, `ffmpeg`, Avahi, and `nftables`, sets up the `nzbcast` systemd service, names the machine
+`nzbcast` on your local network (override with `sudo NZBCAST_HOSTNAME=myname bash`), and forwards port 80 to 8700.
+If `ufw` is active, it opens `8700/tcp` and `5353/udp`.
+
+Open `http://nzbcast.local/settings` in a browser on your network, set a password, then fill in your TMDB, indexer,
+and Usenet settings. Saving reloads the server in place. Then connect Swiftfin or Findroid to `http://nzbcast.local`
+(`http://nzbcast.local/jellyfin` works too) and sign in with any username and that password.
+
+Run the same `install.sh` command to update (pin a release with `sudo NZBCAST_VERSION=vX.Y.Z bash`). Settings, watch
+progress, and Favorites are kept.
+
+To uninstall:
+
+```bash
+curl -fsSL https://github.com/nzbcast-dev/nzbcast/releases/latest/download/uninstall.sh | sudo bash
+```
+
+Add `-s -- --purge` after `bash` to also delete `/etc/nzbcast`, `/var/lib/nzbcast`, and the `nzbcast` user.
+
+### Docker
+
+Releases publish a multi-arch image (`linux/amd64` and `linux/arm64`) to
+`ghcr.io/nzbcast-dev/nzbcast:latest`. It bundles Java 21 and `ffmpeg`, runs as UID/GID `1000`, exposes port
+`8700`, and includes a `/health` check.
+
+Using the included [docker-compose.yml](docker-compose.yml):
+
+```bash
+docker compose up -d
+```
+
+Open `http://localhost:8700/settings` (or the host's IP) to finish setup, then connect your Jellyfin app to
+`http://<host>:8700` (`/jellyfin` works too). If you reach the container through a custom hostname instead of an IP
+or `localhost`, add it to `NZBCAST_HOSTNAMES`.
+
+### Manual install (macOS, Windows, other Linux)
+
+Download `nzbcast-server.zip` or `nzbcast-server.tar.gz` from the latest release. You'll need Java 17+ and `ffprobe`
+(`ffmpeg`) on `PATH`. Extract it and run `bin/server` (or `bin\server.bat` on Windows). It listens on port `8700`.
 
 ## Keep it on your home network
 
 Until you set a password at `/settings`, every other route refuses requests. After that, `/settings`, `/logs`, and
-connected frontends all require that password (with any username). If you forget it, delete `NZBCAST_PASSWORD` from
+Jellyfin apps all ask for it (with any username). If you forget the password, delete `NZBCAST_PASSWORD` from
 `server.env` and restart the server.
 
 Don't port-forward this to the internet. NzbCast speaks plain HTTP, so your password crosses the network unencrypted.
@@ -53,16 +117,17 @@ hostname) to `NZBCAST_HOSTNAMES`.
 
 ## Configuration and data
 
-| Environment | Config (`server.env`) | Data (`library.db`, `server.log`, `secret.key`) |
+| Install method | Config (`server.env`) | Data (`library.db`, `server.log`, `secret.key`) |
 |---|---|---|
+| Ubuntu installer | `/etc/nzbcast/server.env` | `/var/lib/nzbcast/` |
+| Docker | `/config/server.env` | `/data/` |
 | Linux / macOS | `~/.config/nzbcast/server.env` (or `$XDG_CONFIG_HOME/nzbcast/`) | `~/.local/share/nzbcast/` (or `$XDG_DATA_HOME/nzbcast/`) |
 | Windows | `%APPDATA%\nzbcast\server.env` | `%LOCALAPPDATA%\nzbcast\` |
-| System install / Docker | `/etc/nzbcast/server.env` or `/config/server.env` | `/var/lib/nzbcast/` or `/data/` |
 
 Set `NZBCAST_CONFIG_DIR` or `NZBCAST_DATA_DIR` in the process environment to override those directories.
 
-The `/settings` page writes `server.env` and reloads the server in place. You can also edit `server.env` by hand: one
-`KEY=value` per line, no quotes. Process environment variables win over the file.
+The settings page writes `server.env`, or you can edit it by hand: one `KEY=value` per line, no quotes. Environment
+variables win over the file.
 
 ```bash
 TMDB_READ_TOKEN=...
@@ -91,8 +156,18 @@ NZBCAST_PREWARM_NEXT_EPISODE=true # optional, pre-warm next episode search near 
 NZBCAST_HOSTNAMES=...         # optional, extra allowed Host headers (comma- or space-separated)
 ```
 
-`library.db` stores watch progress, My List, and failed releases. `secret.key` signs client auth tokens; delete it to
-sign every app out.
+`library.db` stores watch progress, Favorites, and failed releases. `secret.key` signs client auth tokens; delete it
+to sign every app out.
+
+## Building from source
+
+Requires JDK 17+ and `ffprobe` (`ffmpeg`) on `PATH` (a `../usenet-kotlin` checkout is used automatically when present).
+
+```bash
+./gradlew check :app:installDist        # output in app/build/install/server (bin/server, port 8700)
+./gradlew :app:run                      # runs on http://localhost:8700
+./gradlew :app:deploy -Phost=user@host  # builds, copies over SSH, restarts user unit nzbcast-server (or ./deploy.sh)
+```
 
 ## Disclaimer
 
