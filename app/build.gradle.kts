@@ -25,13 +25,3 @@ dependencies {
     implementation(project(":jellyfin"))
     detektPlugins(project(":lint-rules"))
 }
-
-// Builds the app, then copies it to the box with deploy.sh: ./gradlew :app:deploy -Phost=user@host
-tasks.register<Exec>("deploy") {
-    group = "distribution"
-    description = "Builds the app and deploys it to the box with deploy.sh (-Phost=user@host)."
-    dependsOn(tasks.installDist)
-    workingDir = rootDir
-    environment("SKIP_BUILD", "1")
-    commandLine(listOfNotNull("./deploy.sh", providers.gradleProperty("host").orNull))
-}

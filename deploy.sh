@@ -3,7 +3,7 @@
 set -euo pipefail
 HOST=${1:?Usage: ./deploy.sh user@host}
 cd "$(dirname "$0")"
-# `./gradlew :app:deploy` builds first and sets SKIP_BUILD, so Gradle is not started again from inside itself.
+# `./gradlew deploy` builds first and sets SKIP_BUILD, so Gradle is not started again from inside itself.
 [ -n "${SKIP_BUILD:-}" ] || ./gradlew -q :app:installDist
 # The wrappers folder is from when the server loaded Jellyfin as a jar; a jar left there would do nothing.
 ssh "$HOST" 'mkdir -p nzbcast && rm -rf .local/share/nzbcast/wrappers'

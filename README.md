@@ -167,7 +167,7 @@ Requires JDK 17+ and `ffprobe` (`ffmpeg`) on `PATH` (a `../usenet-kotlin` checko
 ```bash
 ./gradlew check :app:installDist        # output in app/build/install/server (bin/server, port 8700)
 ./gradlew :app:run                      # runs on http://localhost:8700
-./gradlew :app:deploy -Phost=user@host  # builds, copies over SSH, restarts user unit nzbcast-server (or ./deploy.sh)
+./gradlew deploy -Phost=user@host       # builds, copies over SSH, restarts user unit nzbcast-server (or ./deploy.sh)
 ```
 
 ## Disclaimer
