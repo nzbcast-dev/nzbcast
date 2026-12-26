@@ -2,7 +2,7 @@ package nzbcast.server.playback
 
 import nzbcast.api.ProbedMedia
 import nzbcast.api.TrackChoice
-import nzbcast.shared.PlayTarget
+import nzbcast.shared.playback.PlayTarget
 import nzbcast.server.sources.LanguagePreferences
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.cancelChildren
@@ -18,13 +18,13 @@ import io.github.carterhudson.usenet.OpenResult
 import io.github.carterhudson.usenet.UsenetClient
 import io.github.carterhudson.usenet.UsenetFile
 import io.github.carterhudson.usenet.ktor.StreamRegistry
-import nzbcast.shared.PlayRequest
+import nzbcast.shared.playback.PlayRequest
 import nzbcast.server.UpstreamService
 import nzbcast.server.library.UnavailableStore
 import nzbcast.server.logs.redactedMessage
-import nzbcast.shared.PlayFailure
-import nzbcast.shared.PlayResult
-import nzbcast.shared.Source
+import nzbcast.shared.playback.PlayFailure
+import nzbcast.shared.playback.PlayResult
+import nzbcast.shared.playback.Source
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds

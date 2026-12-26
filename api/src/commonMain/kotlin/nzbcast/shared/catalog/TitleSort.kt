@@ -1,4 +1,4 @@
-package nzbcast.shared
+package nzbcast.shared.catalog
 
 /** What TMDB can sort all its titles by. It sorts names too, but often by the original one, so that is left out. */
 enum class TitleSort {

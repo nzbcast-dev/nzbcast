@@ -8,8 +8,8 @@ import kotlinx.coroutines.test.runTest
 import java.util.concurrent.atomic.AtomicInteger
 import nzbcast.api.Outcome
 import nzbcast.server.library.SeriesReleaseGroupStore
-import nzbcast.shared.PlayTarget
-import nzbcast.shared.Source
+import nzbcast.shared.playback.PlayTarget
+import nzbcast.shared.playback.Source
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

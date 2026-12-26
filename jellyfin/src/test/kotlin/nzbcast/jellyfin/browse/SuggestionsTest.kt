@@ -7,9 +7,9 @@ import nzbcast.jellyfin.items.images.ImageType
 import nzbcast.jellyfin.items.images.ItemImages
 import nzbcast.jellyfin.items.MovieItem
 import nzbcast.jellyfin.items.SeriesItem
-import nzbcast.shared.MediaType
-import nzbcast.shared.TitleSummary
-import nzbcast.shared.TrendingList
+import nzbcast.shared.catalog.MediaType
+import nzbcast.shared.catalog.TitleSummary
+import nzbcast.shared.catalog.TrendingList
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull

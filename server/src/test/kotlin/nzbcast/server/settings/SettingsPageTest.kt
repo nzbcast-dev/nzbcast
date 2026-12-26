@@ -22,7 +22,7 @@ import nzbcast.server.library.FailedReleaseStore
 import nzbcast.server.library.LibraryDatabase
 import nzbcast.server.library.UnavailableStore
 import nzbcast.server.module
-import nzbcast.shared.PlayTarget
+import nzbcast.shared.playback.PlayTarget
 import java.nio.file.Path
 import kotlin.io.path.createDirectories
 import kotlin.io.path.createTempDirectory

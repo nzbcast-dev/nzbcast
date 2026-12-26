@@ -29,10 +29,10 @@ import nzbcast.jellyfin.items.toJellyfinItem
 import nzbcast.jellyfin.items.toSeriesItem
 import nzbcast.jellyfin.title
 import nzbcast.jellyfin.titleKey
-import nzbcast.shared.MediaType
-import nzbcast.shared.SeasonSummary
-import nzbcast.shared.TitleDetail
-import nzbcast.shared.TrendingList
+import nzbcast.shared.catalog.MediaType
+import nzbcast.shared.catalog.SeasonSummary
+import nzbcast.shared.catalog.TitleDetail
+import nzbcast.shared.catalog.TrendingList
 
 /**
  * The shows and movies the browse routes list, as Jellyfin items. Lists are empty when TMDB cannot be reached; a

@@ -7,7 +7,7 @@ import nzbcast.jellyfin.JellyfinServer
 import nzbcast.jellyfin.id
 import nzbcast.jellyfin.items.types.BaseItemKind
 import nzbcast.jellyfin.items.types.LocationType
-import nzbcast.shared.Genre
+import nzbcast.shared.catalog.Genre
 
 /** A genre item in Jellyfin `/Genres` and item lookup responses. */
 @Serializable

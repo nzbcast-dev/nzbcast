@@ -2,8 +2,8 @@ package nzbcast.jellyfin.items
 
 import nzbcast.jellyfin.FakeCore
 import nzbcast.jellyfin.items.images.ItemImages
-import nzbcast.shared.EpisodeSummary
-import nzbcast.shared.MediaType
+import nzbcast.shared.catalog.EpisodeSummary
+import nzbcast.shared.catalog.MediaType
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

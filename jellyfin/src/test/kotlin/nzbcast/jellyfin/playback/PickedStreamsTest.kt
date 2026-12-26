@@ -5,9 +5,9 @@ import nzbcast.api.MediaTrack
 import nzbcast.api.ProbedMedia
 import nzbcast.api.TrackChoice
 import nzbcast.jellyfin.FakeCore
-import nzbcast.shared.MediaType
-import nzbcast.shared.PlayTarget
-import nzbcast.shared.ResumePoint
+import nzbcast.shared.catalog.MediaType
+import nzbcast.shared.playback.PlayTarget
+import nzbcast.shared.library.ResumePoint
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

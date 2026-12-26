@@ -10,10 +10,10 @@ import nzbcast.jellyfin.http.startIndex
 import nzbcast.jellyfin.id
 import nzbcast.jellyfin.itemRef
 import nzbcast.jellyfin.items.types.BaseItemKind
-import nzbcast.shared.MediaType
-import nzbcast.shared.TitleOrder
-import nzbcast.shared.TitleSort
-import nzbcast.shared.TrendingList
+import nzbcast.shared.catalog.MediaType
+import nzbcast.shared.catalog.TitleOrder
+import nzbcast.shared.catalog.TitleSort
+import nzbcast.shared.catalog.TrendingList
 
 /**
  * What a client asks `/Items` for. Values it sends that are not known are left out; [onlyUnknownTypes] is set when

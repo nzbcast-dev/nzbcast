@@ -14,19 +14,19 @@ import nzbcast.server.catalog.tmdb.TmdbPage
 import nzbcast.server.library.MyListStore
 import nzbcast.server.library.UnavailableStore
 import nzbcast.server.library.ProgressStore
-import nzbcast.shared.AnimeFilter
-import nzbcast.shared.EpisodeSummary
-import nzbcast.shared.Genre
-import nzbcast.shared.SeriesWatchedChange
-import nzbcast.shared.MediaType
-import nzbcast.shared.Ratings
+import nzbcast.shared.catalog.AnimeFilter
+import nzbcast.shared.catalog.EpisodeSummary
+import nzbcast.shared.catalog.Genre
+import nzbcast.shared.library.SeriesWatchedChange
+import nzbcast.shared.catalog.MediaType
+import nzbcast.shared.catalog.Ratings
 import kotlin.math.roundToInt
-import nzbcast.shared.SeasonSummary
-import nzbcast.shared.TitleDetail
-import nzbcast.shared.TitleList
-import nzbcast.shared.TitleOrder
-import nzbcast.shared.TitleSummary
-import nzbcast.shared.TrendingList
+import nzbcast.shared.catalog.SeasonSummary
+import nzbcast.shared.catalog.TitleDetail
+import nzbcast.shared.catalog.TitleList
+import nzbcast.shared.catalog.TitleOrder
+import nzbcast.shared.catalog.TitleSummary
+import nzbcast.shared.catalog.TrendingList
 import java.util.concurrent.ConcurrentHashMap
 
 /** omdb is null when no OMDb key is configured; titles then have no scores. */

@@ -7,10 +7,10 @@ import nzbcast.jellyfin.id
 import nzbcast.jellyfin.browse.BrowseCatalog
 import nzbcast.jellyfin.items.images.ImageType
 import nzbcast.jellyfin.items.images.ItemImages
-import nzbcast.shared.EpisodeSummary
-import nzbcast.shared.MediaType
-import nzbcast.shared.SeasonSummary
-import nzbcast.shared.TitleSummary
+import nzbcast.shared.catalog.EpisodeSummary
+import nzbcast.shared.catalog.MediaType
+import nzbcast.shared.catalog.SeasonSummary
+import nzbcast.shared.catalog.TitleSummary
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

@@ -13,10 +13,10 @@ import nzbcast.server.sources.LanguagePreferences
 import nzbcast.server.sources.fakeSourceService
 import nzbcast.server.sources.newznabResults
 import nzbcast.server.sources.testDatabase
-import nzbcast.shared.PlayFailure
-import nzbcast.shared.PlayRequest
-import nzbcast.shared.PlayResult
-import nzbcast.shared.PlayTarget
+import nzbcast.shared.playback.PlayFailure
+import nzbcast.shared.playback.PlayRequest
+import nzbcast.shared.playback.PlayResult
+import nzbcast.shared.playback.PlayTarget
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.test.Test
 import kotlin.test.assertEquals

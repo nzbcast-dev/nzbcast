@@ -19,11 +19,11 @@ import nzbcast.server.sources.fakeEngine
 import nzbcast.server.sources.fakeSourceService
 import nzbcast.server.sources.newznabResults
 import nzbcast.server.sources.testDatabase
-import nzbcast.shared.MediaType
-import nzbcast.shared.PlayTarget
-import nzbcast.shared.ProgressReport
-import nzbcast.shared.TitleSummary
-import nzbcast.shared.WatchedChange
+import nzbcast.shared.catalog.MediaType
+import nzbcast.shared.playback.PlayTarget
+import nzbcast.shared.library.ProgressReport
+import nzbcast.shared.catalog.TitleSummary
+import nzbcast.shared.library.WatchedChange
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

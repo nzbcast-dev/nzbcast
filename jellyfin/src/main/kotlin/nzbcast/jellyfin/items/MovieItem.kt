@@ -15,9 +15,9 @@ import nzbcast.jellyfin.items.types.JellyfinMediaType
 import nzbcast.jellyfin.items.types.LocationType
 import nzbcast.jellyfin.items.types.ProviderId
 import nzbcast.jellyfin.playback.source.MediaSourceInfo
-import nzbcast.shared.PlayTarget
-import nzbcast.shared.TitleDetail
-import nzbcast.shared.TitleSummary
+import nzbcast.shared.playback.PlayTarget
+import nzbcast.shared.catalog.TitleDetail
+import nzbcast.shared.catalog.TitleSummary
 
 /** A movie item in Jellyfin browse, search and detail responses. */
 @Serializable

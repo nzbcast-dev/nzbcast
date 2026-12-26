@@ -8,9 +8,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import nzbcast.server.catalog.tmdb.TmdbClient
 import nzbcast.server.catalog.tmdb.TmdbResult
-import nzbcast.shared.MediaType
-import nzbcast.shared.TitleSummary
-import nzbcast.shared.TrendingList
+import nzbcast.shared.catalog.MediaType
+import nzbcast.shared.catalog.TitleSummary
+import nzbcast.shared.catalog.TrendingList
 import java.time.Duration
 import java.time.Instant
 

@@ -13,8 +13,8 @@ import nzbcast.server.catalog.tmdb.TmdbDetail
 import nzbcast.server.library.FailedReleaseStore
 import nzbcast.server.library.SeriesReleaseGroupStore
 import nzbcast.server.logs.redactedMessage
-import nzbcast.shared.PlayTarget
-import nzbcast.shared.Source
+import nzbcast.shared.playback.PlayTarget
+import nzbcast.shared.playback.Source
 import java.time.Duration
 import java.time.Instant
 import java.time.ZonedDateTime

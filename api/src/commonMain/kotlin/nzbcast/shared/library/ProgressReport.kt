@@ -1,6 +1,8 @@
-package nzbcast.shared
+package nzbcast.shared.library
 
 import kotlinx.serialization.Serializable
+import nzbcast.shared.catalog.TitleSummary
+import nzbcast.shared.playback.PlayTarget
 
 /** Where playback of [target] stopped. [title] lets the server list the title without asking TMDB again. */
 @Serializable

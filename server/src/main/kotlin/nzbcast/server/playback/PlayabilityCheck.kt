@@ -6,10 +6,10 @@ import nzbcast.server.catalog.tmdb.TmdbClient
 import nzbcast.server.catalog.TrendingTitles
 import nzbcast.server.library.PlayabilityStore
 import nzbcast.server.logs.redactedMessage
-import nzbcast.shared.MediaType
-import nzbcast.shared.PlayTarget
-import nzbcast.shared.TitleSummary
-import nzbcast.shared.TrendingList
+import nzbcast.shared.catalog.MediaType
+import nzbcast.shared.playback.PlayTarget
+import nzbcast.shared.catalog.TitleSummary
+import nzbcast.shared.catalog.TrendingList
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
 

@@ -1,6 +1,7 @@
-package nzbcast.shared
+package nzbcast.shared.library
 
 import kotlinx.serialization.Serializable
+import nzbcast.shared.playback.PlayTarget
 
 /**
  * What Continue plays: a partly watched item from its position, or a show's next episode from the start.

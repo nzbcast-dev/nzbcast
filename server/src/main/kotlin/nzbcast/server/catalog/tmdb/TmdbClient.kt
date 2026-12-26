@@ -30,9 +30,9 @@ import nzbcast.server.catalog.TMDB_MEDIA_TYPE_MOVIE
 import nzbcast.server.catalog.TMDB_MEDIA_TYPE_TV
 import nzbcast.server.catalog.bodyAsTextSafe
 import nzbcast.server.logs.redactedMessage
-import nzbcast.shared.MediaType
-import nzbcast.shared.TitleOrder
-import nzbcast.shared.TitleSort
+import nzbcast.shared.catalog.MediaType
+import nzbcast.shared.catalog.TitleOrder
+import nzbcast.shared.catalog.TitleSort
 import java.io.Closeable
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds

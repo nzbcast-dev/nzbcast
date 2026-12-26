@@ -10,10 +10,10 @@ import nzbcast.jellyfin.browse.query.SortOrder
 import nzbcast.jellyfin.items.JellyfinItemPage
 import nzbcast.jellyfin.items.images.ItemImages
 import nzbcast.jellyfin.items.types.BaseItemKind
-import nzbcast.shared.MediaType
-import nzbcast.shared.TitleOrder
-import nzbcast.shared.TitleSort
-import nzbcast.shared.TitleSummary
+import nzbcast.shared.catalog.MediaType
+import nzbcast.shared.catalog.TitleOrder
+import nzbcast.shared.catalog.TitleSort
+import nzbcast.shared.catalog.TitleSummary
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

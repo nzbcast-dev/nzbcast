@@ -11,16 +11,17 @@ import nzbcast.server.catalog.omdb.OmdbRating
 import nzbcast.server.catalog.omdb.OmdbResponse
 import nzbcast.server.catalog.omdb.toRatings
 import nzbcast.server.catalog.tmdb.TmdbClient
-import nzbcast.shared.AnimeFilter
-import nzbcast.shared.Genre
-import nzbcast.shared.MediaType
-import nzbcast.shared.TitleDetail
-import nzbcast.shared.TitleList
-import nzbcast.shared.TrendingList
+import nzbcast.shared.catalog.AnimeFilter
+import nzbcast.shared.catalog.Genre
+import nzbcast.shared.catalog.MediaType
+import nzbcast.shared.catalog.TitleDetail
+import nzbcast.shared.catalog.TitleList
+import nzbcast.shared.catalog.TrendingList
 import nzbcast.server.library.LibraryDatabase
 import nzbcast.server.library.MyListStore
 import nzbcast.server.library.UnavailableStore
 import nzbcast.server.library.ProgressStore
+import nzbcast.shared.catalog.Ratings
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -179,7 +180,7 @@ class CatalogServiceTest {
         )
 
         assertEquals(
-            expected = nzbcast.shared.Ratings(
+            expected = Ratings(
                 rottenTomatoesPercent = 93,
                 imdbRating = null,
             ),

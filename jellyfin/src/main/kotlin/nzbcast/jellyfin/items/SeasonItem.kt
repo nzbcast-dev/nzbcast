@@ -9,8 +9,8 @@ import nzbcast.jellyfin.items.images.ImageType
 import nzbcast.jellyfin.items.images.ItemImages
 import nzbcast.jellyfin.items.types.BaseItemKind
 import nzbcast.jellyfin.items.types.LocationType
-import nzbcast.shared.SeasonSummary
-import nzbcast.shared.TitleDetail
+import nzbcast.shared.catalog.SeasonSummary
+import nzbcast.shared.catalog.TitleDetail
 
 /** A season of a TV series in Jellyfin responses. */
 @Serializable

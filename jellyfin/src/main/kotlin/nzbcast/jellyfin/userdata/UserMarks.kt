@@ -9,9 +9,9 @@ import nzbcast.jellyfin.items.images.ItemImages
 import nzbcast.jellyfin.items.toJellyfinItem
 import nzbcast.jellyfin.title
 import nzbcast.jellyfin.titleKey
-import nzbcast.shared.PlayTarget
-import nzbcast.shared.SeriesWatchedChange
-import nzbcast.shared.WatchedChange
+import nzbcast.shared.playback.PlayTarget
+import nzbcast.shared.library.SeriesWatchedChange
+import nzbcast.shared.library.WatchedChange
 
 /**
  * The viewer's marks on items. A library or genre has none, and changing its marks does nothing. Each change answers

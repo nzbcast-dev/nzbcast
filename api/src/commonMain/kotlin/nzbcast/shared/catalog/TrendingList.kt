@@ -1,4 +1,4 @@
-package nzbcast.shared
+package nzbcast.shared.catalog
 
 /** The lists of trending titles. A show is in [SHOWS] or, when it is Japanese animation, in [ANIME]. */
 enum class TrendingList(val type: MediaType) {

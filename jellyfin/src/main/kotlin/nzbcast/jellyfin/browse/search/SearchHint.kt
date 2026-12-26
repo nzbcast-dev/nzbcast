@@ -7,8 +7,8 @@ import nzbcast.jellyfin.items.types.BaseItemKind
 import nzbcast.jellyfin.items.images.ImageType
 import nzbcast.jellyfin.items.images.ItemImages
 import nzbcast.jellyfin.items.types.JellyfinMediaType
-import nzbcast.shared.MediaType
-import nzbcast.shared.TitleSummary
+import nzbcast.shared.catalog.MediaType
+import nzbcast.shared.catalog.TitleSummary
 
 /** One entry returned by `/Search/Hints`. */
 @Serializable

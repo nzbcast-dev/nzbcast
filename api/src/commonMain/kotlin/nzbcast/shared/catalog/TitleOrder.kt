@@ -1,4 +1,4 @@
-package nzbcast.shared
+package nzbcast.shared.catalog
 
 /** The order of a list of titles, by [sort], from the highest value unless [ascending]. */
 data class TitleOrder(

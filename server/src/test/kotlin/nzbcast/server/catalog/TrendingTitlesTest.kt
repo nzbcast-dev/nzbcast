@@ -9,9 +9,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
 import nzbcast.server.catalog.tmdb.TmdbClient
-import nzbcast.shared.MediaType
-import nzbcast.shared.TitleSummary
-import nzbcast.shared.TrendingList
+import nzbcast.shared.catalog.MediaType
+import nzbcast.shared.catalog.TitleSummary
+import nzbcast.shared.catalog.TrendingList
 import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicInteger

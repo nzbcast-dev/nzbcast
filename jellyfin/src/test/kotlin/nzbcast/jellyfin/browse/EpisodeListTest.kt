@@ -11,9 +11,9 @@ import nzbcast.jellyfin.id
 import nzbcast.jellyfin.items.JellyfinItemPage
 import nzbcast.jellyfin.items.images.ItemImages
 import nzbcast.jellyfin.items.types.BaseItemKind
-import nzbcast.shared.EpisodeSummary
-import nzbcast.shared.MediaType
-import nzbcast.shared.SeasonSummary
+import nzbcast.shared.catalog.EpisodeSummary
+import nzbcast.shared.catalog.MediaType
+import nzbcast.shared.catalog.SeasonSummary
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

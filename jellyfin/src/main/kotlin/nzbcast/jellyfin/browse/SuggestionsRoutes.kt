@@ -17,9 +17,9 @@ import nzbcast.jellyfin.items.toJellyfinItem
 import nzbcast.jellyfin.items.types.BaseItemKind
 import nzbcast.jellyfin.title
 import nzbcast.jellyfin.titleKey
-import nzbcast.shared.MediaType
-import nzbcast.shared.TitleSummary
-import nzbcast.shared.TrendingList
+import nzbcast.shared.catalog.MediaType
+import nzbcast.shared.catalog.TitleSummary
+import nzbcast.shared.catalog.TrendingList
 
 private const val DEFAULT_SUGGESTIONS_LIMIT = 6
 private const val MAX_SUGGESTIONS_LIMIT = 20

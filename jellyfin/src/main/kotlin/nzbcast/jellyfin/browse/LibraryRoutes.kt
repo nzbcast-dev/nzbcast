@@ -23,7 +23,7 @@ import nzbcast.jellyfin.items.SeasonItem
 import nzbcast.jellyfin.items.images.ItemImages
 import nzbcast.jellyfin.items.page
 import nzbcast.jellyfin.items.types.BaseItemKind
-import nzbcast.shared.TrendingList
+import nzbcast.shared.catalog.TrendingList
 
 /**
  * Listing and opening items: libraries, filters, latest, one item and its ancestors. Paths come in two forms, with and

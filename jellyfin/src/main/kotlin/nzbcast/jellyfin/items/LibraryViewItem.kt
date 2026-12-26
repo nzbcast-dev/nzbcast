@@ -8,8 +8,8 @@ import nzbcast.jellyfin.id
 import nzbcast.jellyfin.items.types.BaseItemKind
 import nzbcast.jellyfin.items.types.CollectionType
 import nzbcast.jellyfin.items.types.LocationType
-import nzbcast.shared.MediaType
-import nzbcast.shared.TitleDetail
+import nzbcast.shared.catalog.MediaType
+import nzbcast.shared.catalog.TitleDetail
 
 /** A top-level library folder returned by `/Views` and `/Items/{id}`. */
 @Serializable

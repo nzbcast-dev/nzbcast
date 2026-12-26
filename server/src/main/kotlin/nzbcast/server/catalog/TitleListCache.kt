@@ -7,8 +7,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import nzbcast.api.DEFAULT_TITLE_COUNT
 import nzbcast.server.catalog.tmdb.TmdbPage
-import nzbcast.shared.TitleList
-import nzbcast.shared.TitleSummary
+import nzbcast.shared.catalog.TitleList
+import nzbcast.shared.catalog.TitleSummary
 import java.time.Duration
 import java.time.Instant
 

@@ -12,8 +12,8 @@ import nzbcast.jellyfin.items.images.ItemImages
 import nzbcast.jellyfin.items.types.BaseItemKind
 import nzbcast.jellyfin.items.types.LocationType
 import nzbcast.jellyfin.items.types.ProviderId
-import nzbcast.shared.TitleDetail
-import nzbcast.shared.TitleSummary
+import nzbcast.shared.catalog.TitleDetail
+import nzbcast.shared.catalog.TitleSummary
 
 /** A TV series item in Jellyfin browse, search and detail responses. */
 @Serializable

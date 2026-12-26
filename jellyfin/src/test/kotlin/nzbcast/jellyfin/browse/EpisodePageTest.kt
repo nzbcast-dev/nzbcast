@@ -4,9 +4,9 @@ import kotlinx.coroutines.runBlocking
 import nzbcast.jellyfin.FakeCore
 import nzbcast.jellyfin.items.EpisodeItem
 import nzbcast.jellyfin.items.images.ItemImages
-import nzbcast.shared.EpisodeSummary
-import nzbcast.shared.MediaType
-import nzbcast.shared.SeasonSummary
+import nzbcast.shared.catalog.EpisodeSummary
+import nzbcast.shared.catalog.MediaType
+import nzbcast.shared.catalog.SeasonSummary
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

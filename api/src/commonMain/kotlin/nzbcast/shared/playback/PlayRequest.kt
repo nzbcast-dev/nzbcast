@@ -1,4 +1,4 @@
-package nzbcast.shared
+package nzbcast.shared.playback
 
 import kotlinx.serialization.Serializable
 

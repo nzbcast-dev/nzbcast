@@ -6,7 +6,7 @@ import nzbcast.jellyfin.browse.orEmpty
 import nzbcast.jellyfin.browse.query.ItemsQuery
 import nzbcast.jellyfin.itemRef
 import nzbcast.jellyfin.items.types.BaseItemKind
-import nzbcast.shared.MediaType
+import nzbcast.shared.catalog.MediaType
 
 /** The one kind of title whose genres are wanted, from the library or item types asked for; null for both kinds. */
 internal fun genreScopeOf(

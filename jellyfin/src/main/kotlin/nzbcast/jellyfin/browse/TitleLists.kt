@@ -14,11 +14,11 @@ import nzbcast.jellyfin.items.JellyfinItemPage
 import nzbcast.jellyfin.items.SeriesItem
 import nzbcast.jellyfin.items.images.ItemImages
 import nzbcast.jellyfin.items.toJellyfinItem
-import nzbcast.shared.AnimeFilter
-import nzbcast.shared.TitleList
-import nzbcast.shared.TitleOrder
-import nzbcast.shared.TitleSort
-import nzbcast.shared.TitleSummary
+import nzbcast.shared.catalog.AnimeFilter
+import nzbcast.shared.catalog.TitleList
+import nzbcast.shared.catalog.TitleOrder
+import nzbcast.shared.catalog.TitleSort
+import nzbcast.shared.catalog.TitleSummary
 
 /** The most titles sorted or filtered here, for what TMDB cannot do itself. */
 private const val MAX_SORTED = 200

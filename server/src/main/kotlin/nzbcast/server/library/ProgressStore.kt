@@ -11,13 +11,13 @@ import org.jetbrains.exposed.v1.jdbc.upsert
 import org.jetbrains.exposed.v1.jdbc.batchUpsert
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.statements.UpdateBuilder
-import nzbcast.shared.MediaType
-import nzbcast.shared.PlayTarget
-import nzbcast.shared.ProgressReport
-import nzbcast.shared.ResumePoint
-import nzbcast.shared.SeasonSummary
-import nzbcast.shared.TitleSummary
-import nzbcast.shared.WatchedChange
+import nzbcast.shared.catalog.MediaType
+import nzbcast.shared.playback.PlayTarget
+import nzbcast.shared.library.ProgressReport
+import nzbcast.shared.library.ResumePoint
+import nzbcast.shared.catalog.SeasonSummary
+import nzbcast.shared.catalog.TitleSummary
+import nzbcast.shared.library.WatchedChange
 
 /** Anything past this share of its runtime counts as watched (end credits). */
 private const val WATCHED_FRACTION = 0.9

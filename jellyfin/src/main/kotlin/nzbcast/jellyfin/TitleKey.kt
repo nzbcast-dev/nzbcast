@@ -2,10 +2,10 @@ package nzbcast.jellyfin
 
 import nzbcast.api.NzbCore
 import nzbcast.api.Outcome
-import nzbcast.shared.MediaType
-import nzbcast.shared.PlayTarget
-import nzbcast.shared.TitleDetail
-import nzbcast.shared.TitleSummary
+import nzbcast.shared.catalog.MediaType
+import nzbcast.shared.playback.PlayTarget
+import nzbcast.shared.catalog.TitleDetail
+import nzbcast.shared.catalog.TitleSummary
 
 /** Names one show or movie. TMDB numbers the two separately, so an id means nothing without its type. */
 internal data class TitleKey(

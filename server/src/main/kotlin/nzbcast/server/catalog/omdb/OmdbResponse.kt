@@ -2,7 +2,7 @@ package nzbcast.server.catalog.omdb
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import nzbcast.shared.Ratings
+import nzbcast.shared.catalog.Ratings
 
 @Serializable
 data class OmdbResponse(

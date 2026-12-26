@@ -1,7 +1,7 @@
 package nzbcast.server.playback
 
 import nzbcast.api.Outcome
-import nzbcast.shared.PlayFailure
+import nzbcast.shared.playback.PlayFailure
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

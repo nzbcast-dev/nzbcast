@@ -10,10 +10,10 @@ import nzbcast.jellyfin.items.types.BaseItemKind
 import nzbcast.jellyfin.items.types.LocationType
 import nzbcast.jellyfin.playback.source.MediaContainer
 import nzbcast.jellyfin.playback.source.MediaSourceInfo
-import nzbcast.shared.MediaType
-import nzbcast.shared.Ratings
-import nzbcast.shared.TitleDetail
-import nzbcast.shared.TitleSummary
+import nzbcast.shared.catalog.MediaType
+import nzbcast.shared.catalog.Ratings
+import nzbcast.shared.catalog.TitleDetail
+import nzbcast.shared.catalog.TitleSummary
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter

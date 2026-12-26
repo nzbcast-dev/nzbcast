@@ -2,8 +2,8 @@ package nzbcast.jellyfin.browse.query
 
 import nzbcast.jellyfin.ItemRef
 import nzbcast.jellyfin.items.types.BaseItemKind
-import nzbcast.shared.MediaType
-import nzbcast.shared.TrendingList
+import nzbcast.shared.catalog.MediaType
+import nzbcast.shared.catalog.TrendingList
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

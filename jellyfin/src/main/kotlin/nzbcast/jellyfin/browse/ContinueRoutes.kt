@@ -23,9 +23,9 @@ import nzbcast.jellyfin.items.libraryView
 import nzbcast.jellyfin.items.toJellyfinItem
 import nzbcast.jellyfin.title
 import nzbcast.jellyfin.titleKey
-import nzbcast.shared.MediaType
-import nzbcast.shared.PlayTarget
-import nzbcast.shared.TitleDetail
+import nzbcast.shared.catalog.MediaType
+import nzbcast.shared.playback.PlayTarget
+import nzbcast.shared.catalog.TitleDetail
 
 /**
  * Resume and Next Up, backed by Continue watching progress. Each show there has one episode to play next: one stopped

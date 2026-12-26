@@ -10,7 +10,7 @@ import nzbcast.jellyfin.itemRef
 import nzbcast.jellyfin.items.JellyfinItemPage
 import nzbcast.jellyfin.items.images.ItemImages
 import nzbcast.jellyfin.items.toJellyfinItem
-import nzbcast.shared.MediaType
+import nzbcast.shared.catalog.MediaType
 
 /** TMDB's recommendations, of the same kind as the title. */
 internal class SimilarRoutes(

@@ -4,25 +4,25 @@ import nzbcast.api.NzbCore
 import nzbcast.api.Outcome
 import nzbcast.api.ProbedMedia
 import nzbcast.api.TrackChoice
-import nzbcast.shared.AnimeFilter
-import nzbcast.shared.EpisodeSummary
-import nzbcast.shared.Genre
-import nzbcast.shared.MediaType
-import nzbcast.shared.PlayRequest
-import nzbcast.shared.PlayResult
-import nzbcast.shared.PlayTarget
-import nzbcast.shared.ProgressReport
-import nzbcast.shared.Ratings
-import nzbcast.shared.ResumePoint
-import nzbcast.shared.SeasonSummary
-import nzbcast.shared.SeriesWatchedChange
-import nzbcast.shared.Source
-import nzbcast.shared.TitleDetail
-import nzbcast.shared.TitleList
-import nzbcast.shared.TitleOrder
-import nzbcast.shared.TitleSummary
-import nzbcast.shared.TrendingList
-import nzbcast.shared.WatchedChange
+import nzbcast.shared.catalog.AnimeFilter
+import nzbcast.shared.catalog.EpisodeSummary
+import nzbcast.shared.catalog.Genre
+import nzbcast.shared.catalog.MediaType
+import nzbcast.shared.playback.PlayRequest
+import nzbcast.shared.playback.PlayResult
+import nzbcast.shared.playback.PlayTarget
+import nzbcast.shared.library.ProgressReport
+import nzbcast.shared.catalog.Ratings
+import nzbcast.shared.library.ResumePoint
+import nzbcast.shared.catalog.SeasonSummary
+import nzbcast.shared.library.SeriesWatchedChange
+import nzbcast.shared.playback.Source
+import nzbcast.shared.catalog.TitleDetail
+import nzbcast.shared.catalog.TitleList
+import nzbcast.shared.catalog.TitleOrder
+import nzbcast.shared.catalog.TitleSummary
+import nzbcast.shared.catalog.TrendingList
+import nzbcast.shared.library.WatchedChange
 
 /** A server with the titles, episodes and progress a test gives it, which records what it was asked. */
 internal class FakeCore : NzbCore {

@@ -8,9 +8,9 @@ import nzbcast.server.catalog.TrendingTitles
 import nzbcast.server.library.PlayabilityStore
 import nzbcast.server.sources.fakeEngine
 import nzbcast.server.sources.testDatabase
-import nzbcast.shared.MediaType
-import nzbcast.shared.PlayTarget
-import nzbcast.shared.TrendingList
+import nzbcast.shared.catalog.MediaType
+import nzbcast.shared.playback.PlayTarget
+import nzbcast.shared.catalog.TrendingList
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.days

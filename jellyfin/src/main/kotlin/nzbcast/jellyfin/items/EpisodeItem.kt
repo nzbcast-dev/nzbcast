@@ -13,8 +13,8 @@ import nzbcast.jellyfin.items.types.BaseItemKind
 import nzbcast.jellyfin.items.types.JellyfinMediaType
 import nzbcast.jellyfin.items.types.LocationType
 import nzbcast.jellyfin.playback.source.MediaSourceInfo
-import nzbcast.shared.EpisodeSummary
-import nzbcast.shared.TitleDetail
+import nzbcast.shared.catalog.EpisodeSummary
+import nzbcast.shared.catalog.TitleDetail
 
 /** An episode of a TV series in Jellyfin responses. */
 @Serializable

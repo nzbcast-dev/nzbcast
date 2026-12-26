@@ -8,9 +8,9 @@ import nzbcast.jellyfin.browse.query.ItemSortBy
 import nzbcast.jellyfin.browse.query.ItemsQuery
 import nzbcast.jellyfin.browse.query.SortOrder
 import nzbcast.jellyfin.items.images.ItemImages
-import nzbcast.shared.Genre
-import nzbcast.shared.MediaType
-import nzbcast.shared.TrendingList
+import nzbcast.shared.catalog.Genre
+import nzbcast.shared.catalog.MediaType
+import nzbcast.shared.catalog.TrendingList
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

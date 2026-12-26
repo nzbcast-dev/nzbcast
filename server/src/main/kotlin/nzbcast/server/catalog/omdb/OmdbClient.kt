@@ -19,7 +19,7 @@ import nzbcast.server.catalog.ConnectionCheckFailed
 import nzbcast.server.catalog.ConnectionCheckOk
 import nzbcast.server.catalog.bodyAsTextSafe
 import nzbcast.server.logs.redactedMessage
-import nzbcast.shared.Ratings
+import nzbcast.shared.catalog.Ratings
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds

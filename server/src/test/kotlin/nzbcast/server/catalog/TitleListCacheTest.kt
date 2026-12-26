@@ -3,8 +3,8 @@ package nzbcast.server.catalog
 import kotlinx.coroutines.test.runTest
 import nzbcast.server.catalog.tmdb.TmdbPage
 import nzbcast.server.catalog.tmdb.TmdbResult
-import nzbcast.shared.MediaType
-import nzbcast.shared.TitleList
+import nzbcast.shared.catalog.MediaType
+import nzbcast.shared.catalog.TitleList
 import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.CopyOnWriteArrayList

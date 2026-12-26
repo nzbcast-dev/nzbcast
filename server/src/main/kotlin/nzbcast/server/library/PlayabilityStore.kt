@@ -1,6 +1,6 @@
 package nzbcast.server.library
 
-import nzbcast.shared.MediaType
+import nzbcast.shared.catalog.MediaType
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.greater

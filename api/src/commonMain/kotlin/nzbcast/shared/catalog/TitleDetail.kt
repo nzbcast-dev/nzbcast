@@ -1,6 +1,7 @@
-package nzbcast.shared
+package nzbcast.shared.catalog
 
 import kotlinx.serialization.Serializable
+import nzbcast.shared.library.ResumePoint
 
 @Serializable
 data class TitleDetail(

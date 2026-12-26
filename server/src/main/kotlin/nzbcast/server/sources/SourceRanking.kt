@@ -1,6 +1,6 @@
 package nzbcast.server.sources
 
-import nzbcast.shared.Source
+import nzbcast.shared.playback.Source
 import java.time.Duration
 import java.time.ZonedDateTime
 

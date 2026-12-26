@@ -5,10 +5,10 @@ import kotlinx.coroutines.sync.withLock
 import nzbcast.api.NzbCore
 import nzbcast.jellyfin.title
 import nzbcast.jellyfin.titleKey
-import nzbcast.shared.PlayRequest
-import nzbcast.shared.PlayResult
-import nzbcast.shared.PlayTarget
-import nzbcast.shared.TitleSummary
+import nzbcast.shared.playback.PlayRequest
+import nzbcast.shared.playback.PlayResult
+import nzbcast.shared.playback.PlayTarget
+import nzbcast.shared.catalog.TitleSummary
 import java.util.concurrent.ConcurrentHashMap
 
 private const val LOCK_STRIPES = 32

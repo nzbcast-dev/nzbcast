@@ -1,7 +1,7 @@
 package nzbcast.jellyfin
 
-import nzbcast.shared.MediaType
-import nzbcast.shared.PlayTarget
+import nzbcast.shared.catalog.MediaType
+import nzbcast.shared.playback.PlayTarget
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

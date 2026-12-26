@@ -25,8 +25,8 @@ import nzbcast.jellyfin.items.JellyfinItemPage
 import nzbcast.jellyfin.playback.source.toMediaSource
 import nzbcast.jellyfin.title
 import nzbcast.jellyfin.titleKey
-import nzbcast.shared.PlayTarget
-import nzbcast.shared.ProgressReport
+import nzbcast.shared.playback.PlayTarget
+import nzbcast.shared.library.ProgressReport
 
 private const val MAX_BITRATE_TEST_BYTES = 20_000_000
 

@@ -23,7 +23,7 @@ import nzbcast.jellyfin.items.JellyfinItem
 import nzbcast.jellyfin.items.page
 import nzbcast.jellyfin.items.toGenreItem
 import nzbcast.jellyfin.items.types.BaseItemKind
-import nzbcast.shared.Genre
+import nzbcast.shared.catalog.Genre
 
 /** TMDB's genres: as a list, by name, and as what a library can be filtered by. */
 internal class GenreRoutes(private val core: NzbCore) {
