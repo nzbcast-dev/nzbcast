@@ -1,4 +1,4 @@
-package nzbcast.server.settings
+package nzbcast.server.settings.page
 
 /** A top-level tab on the settings page. */
 internal enum class SettingsSection(

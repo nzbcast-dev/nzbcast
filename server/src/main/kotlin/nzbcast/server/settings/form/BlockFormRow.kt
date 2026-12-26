@@ -1,4 +1,4 @@
-package nzbcast.server.settings
+package nzbcast.server.settings.form
 
 /** One Usenet block-server card submitted in a settings form or loaded from server.env. */
 internal data class BlockFormRow(

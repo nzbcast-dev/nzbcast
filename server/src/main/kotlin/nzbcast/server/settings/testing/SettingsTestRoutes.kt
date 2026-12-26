@@ -1,4 +1,4 @@
-package nzbcast.server.settings
+package nzbcast.server.settings.testing
 
 import io.ktor.client.HttpClient
 import io.ktor.http.HttpStatusCode
@@ -11,6 +11,8 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import nzbcast.server.Settings
 import nzbcast.server.isSameOrigin
+import nzbcast.server.settings.TmdbTestRequest
+import nzbcast.server.settings.readEnvironment
 
 internal const val PATH_TEST_TMDB = "/settings/test/tmdb"
 internal const val PATH_TEST_OMDB = "/settings/test/omdb"

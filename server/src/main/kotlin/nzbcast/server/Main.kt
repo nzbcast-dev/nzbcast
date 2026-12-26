@@ -26,13 +26,13 @@ import nzbcast.server.catalog.catalogModule
 import nzbcast.server.library.libraryModule
 import nzbcast.server.playback.PlayabilityCheck
 import nzbcast.server.playback.playbackModule
-import nzbcast.server.settings.NntpProbe
+import nzbcast.server.settings.testing.NntpProbe
 import nzbcast.server.settings.PasswordSetupRoutes
-import nzbcast.server.settings.SocketNntpProbe
+import nzbcast.server.settings.testing.SocketNntpProbe
 import nzbcast.server.settings.ROUTE_HEALTH
 import nzbcast.server.settings.ROUTE_SETTINGS
 import nzbcast.server.settings.SettingsRoutes
-import nzbcast.server.settings.SettingsTestRoutes
+import nzbcast.server.settings.testing.SettingsTestRoutes
 import nzbcast.server.settings.SignInRoutes
 import nzbcast.server.settings.restartSoon
 import nzbcast.server.settings.settingsRoutesModule

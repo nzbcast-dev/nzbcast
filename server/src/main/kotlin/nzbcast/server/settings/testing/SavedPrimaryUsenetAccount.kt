@@ -1,4 +1,4 @@
-package nzbcast.server.settings
+package nzbcast.server.settings.testing
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable

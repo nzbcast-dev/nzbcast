@@ -33,6 +33,8 @@ import kotlinx.html.textInput
 import kotlinx.html.title
 import kotlinx.html.unsafe
 import nzbcast.server.isSameOrigin
+import nzbcast.server.settings.page.SETTINGS_STYLE
+import nzbcast.server.settings.page.SettingsHtml
 import java.nio.file.Path
 
 /**

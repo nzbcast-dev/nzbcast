@@ -1,4 +1,4 @@
-package nzbcast.server.settings
+package nzbcast.server.settings.testing
 
 /** Probes an NNTP server over TCP/TLS to check reachability and optional credentials. */
 fun interface NntpProbe {

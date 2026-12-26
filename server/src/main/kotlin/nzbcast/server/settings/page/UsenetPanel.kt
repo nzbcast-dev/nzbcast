@@ -1,4 +1,4 @@
-package nzbcast.server.settings
+package nzbcast.server.settings.page
 
 import io.ktor.http.Parameters
 import kotlinx.html.ButtonType
@@ -17,6 +17,33 @@ import kotlinx.html.section
 import kotlinx.html.span
 import kotlinx.html.visit
 import nzbcast.server.parseTls
+import nzbcast.server.settings.form.BlockFormRow
+import nzbcast.server.settings.DEFAULT_BLOCK_CONNECTIONS
+import nzbcast.server.settings.DEFAULT_USENET_CONNECTIONS
+import nzbcast.server.settings.DEFAULT_USENET_PORT
+import nzbcast.server.settings.KEY_USENET_CONNECTIONS
+import nzbcast.server.settings.KEY_USENET_HOST
+import nzbcast.server.settings.KEY_USENET_PASS
+import nzbcast.server.settings.KEY_USENET_PORT
+import nzbcast.server.settings.KEY_USENET_TLS
+import nzbcast.server.settings.KEY_USENET_USER
+import nzbcast.server.settings.MAX_CONNECTIONS
+import nzbcast.server.settings.MIN_CONNECTIONS
+import nzbcast.server.settings.PLAIN_NNTP_PORT
+import nzbcast.server.settings.SUFFIX_CONNECTIONS
+import nzbcast.server.settings.SUFFIX_ENABLED
+import nzbcast.server.settings.SUFFIX_HOST
+import nzbcast.server.settings.SUFFIX_PASS
+import nzbcast.server.settings.SUFFIX_PORT
+import nzbcast.server.settings.SUFFIX_SOURCE_SLOT
+import nzbcast.server.settings.SUFFIX_TLS
+import nzbcast.server.settings.SUFFIX_USER
+import nzbcast.server.settings.form.SettingsValidationResult
+import nzbcast.server.settings.form.SettingsValidator
+import nzbcast.server.settings.blockKey
+import nzbcast.server.settings.blockPrefix
+import nzbcast.server.settings.booleanOrNull
+import nzbcast.server.settings.clearKey
 
 internal fun FlowContent.usenetPanel(
     savedValues: Map<String, String>,
@@ -84,7 +111,7 @@ internal fun FlowContent.usenetPanel(
                     label = "Connections",
                     value = scalar(KEY_USENET_CONNECTIONS),
                     placeholder = DEFAULT_USENET_CONNECTIONS.toString(),
-                    hint = "Your plan's limit at most ($MIN_CONNECTIONS to $MAX_CONNECTIONS).",
+                    hint = "Your plan's limit at most (${MIN_CONNECTIONS} to ${MAX_CONNECTIONS}).",
                     columns = 3,
                     numeric = true,
                     errors = validation?.errorsForField(KEY_USENET_CONNECTIONS).orEmpty(),
@@ -103,7 +130,7 @@ internal fun FlowContent.usenetPanel(
                         span { +"Use TLS (recommended)" }
                     }
                     span(SettingsHtml.Css.HINT) {
-                        +"Port $DEFAULT_USENET_PORT uses TLS; port $PLAIN_NNTP_PORT uses plain NNTP."
+                        +"Port ${DEFAULT_USENET_PORT} uses TLS; port ${PLAIN_NNTP_PORT} uses plain NNTP."
                     }
                 }
             }
@@ -203,7 +230,7 @@ private fun FlowContent.blockCard(
 
         hiddenInput {
             attributes[SettingsHtml.Attr.DATA_PART] = SUFFIX_SOURCE_SLOT
-            if (!isTemplate) name = "$prefix$SUFFIX_SOURCE_SLOT"
+            if (!isTemplate) name = "$prefix${SUFFIX_SOURCE_SLOT}"
             value = row.sourceSlot?.toString().orEmpty()
         }
 
@@ -223,7 +250,7 @@ private fun FlowContent.blockCard(
                 columns = 4,
                 required = true,
                 isTemplate = isTemplate,
-                errors = if (isTemplate) emptyList() else validation?.errorsForField("$prefix$SUFFIX_HOST").orEmpty(),
+                errors = if (isTemplate) emptyList() else validation?.errorsForField("$prefix${SUFFIX_HOST}").orEmpty(),
             )
             cardTextField(
                 prefix = prefix,
@@ -235,7 +262,7 @@ private fun FlowContent.blockCard(
                 required = false,
                 numeric = true,
                 isTemplate = isTemplate,
-                errors = if (isTemplate) emptyList() else validation?.errorsForField("$prefix$SUFFIX_PORT").orEmpty(),
+                errors = if (isTemplate) emptyList() else validation?.errorsForField("$prefix${SUFFIX_PORT}").orEmpty(),
             )
             cardTextField(
                 prefix = prefix,
@@ -246,20 +273,20 @@ private fun FlowContent.blockCard(
                 columns = 3,
                 required = false,
                 isTemplate = isTemplate,
-                errors = if (isTemplate) emptyList() else validation?.errorsForField("$prefix$SUFFIX_USER").orEmpty(),
+                errors = if (isTemplate) emptyList() else validation?.errorsForField("$prefix${SUFFIX_USER}").orEmpty(),
             )
             cardSecretField(
                 prefix = prefix,
                 part = SUFFIX_PASS,
                 clearPart = PART_CLEAR_PASS,
-                clearName = "$prefix$SUFFIX_PASS".clearKey(),
+                clearName = "$prefix${SUFFIX_PASS}".clearKey(),
                 label = "Password",
                 hasSaved = hasSavedPassword,
                 clearChecked = row.clearPassword,
                 required = false,
                 columns = 3,
                 isTemplate = isTemplate,
-                errors = if (isTemplate) emptyList() else validation?.errorsForField("$prefix$SUFFIX_PASS").orEmpty(),
+                errors = if (isTemplate) emptyList() else validation?.errorsForField("$prefix${SUFFIX_PASS}").orEmpty(),
             )
             cardTextField(
                 prefix = prefix,
@@ -274,7 +301,7 @@ private fun FlowContent.blockCard(
                 errors = if (isTemplate) {
                     emptyList()
                 } else {
-                    validation?.errorsForField("$prefix$SUFFIX_CONNECTIONS").orEmpty()
+                    validation?.errorsForField("$prefix${SUFFIX_CONNECTIONS}").orEmpty()
                 },
             )
             cardCheckboxField(

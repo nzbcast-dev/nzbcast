@@ -35,6 +35,8 @@ import kotlinx.html.unsafe
 import nzbcast.server.Access
 import nzbcast.server.SESSION_COOKIE
 import nzbcast.server.isSameOrigin
+import nzbcast.server.settings.page.SETTINGS_STYLE
+import nzbcast.server.settings.page.SettingsHtml
 
 internal const val ROUTE_SIGNIN = "/signin"
 private const val COOKIE_SAME_SITE = "SameSite"

@@ -1,4 +1,4 @@
-package nzbcast.server.settings
+package nzbcast.server.settings.testing
 
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -9,6 +9,13 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import nzbcast.server.logs.redactedMessage
+import nzbcast.server.settings.MAX_PORT
+import nzbcast.server.settings.MIN_PORT
+import nzbcast.server.settings.clean
+import nzbcast.server.settings.elapsedMilliseconds
+import nzbcast.server.settings.form.isValidHostOrIp
+import nzbcast.server.settings.hasLineBreak
+import nzbcast.server.settings.sanitizeSecrets
 import java.io.BufferedReader
 import java.io.BufferedWriter
 import java.io.IOException
@@ -44,7 +51,7 @@ class SocketNntpProbe(
             return TestResult.failed(message = "Enter a valid hostname or IP without a port or scheme.")
         }
         if (port !in MIN_PORT..MAX_PORT) {
-            return TestResult.failed(message = "Port must be a whole number from $MIN_PORT to $MAX_PORT.")
+            return TestResult.failed(message = "Port must be a whole number from ${MIN_PORT} to ${MAX_PORT}.")
         }
         if (username.hasLineBreak() || password.hasLineBreak()) {
             return TestResult.failed(message = "Username and password must not contain line breaks.")

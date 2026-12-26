@@ -1,4 +1,4 @@
-package nzbcast.server.settings
+package nzbcast.server.settings.page
 
 import io.ktor.http.Parameters
 import kotlinx.html.FlowContent
@@ -14,6 +14,25 @@ import kotlinx.html.span
 import nzbcast.server.catalog.Region
 import nzbcast.server.catalog.TrendingSource
 import nzbcast.server.parseEnabled
+import nzbcast.server.settings.AUDIO_LANGUAGE_CHOICES
+import nzbcast.server.settings.KEY_NZBCAST_LANGUAGE
+import nzbcast.server.settings.KEY_NZBCAST_MAX_QUALITY
+import nzbcast.server.settings.KEY_NZBCAST_PREWARM_NEXT_EPISODE
+import nzbcast.server.settings.KEY_NZBCAST_REGION
+import nzbcast.server.settings.KEY_NZBCAST_SUBTITLES
+import nzbcast.server.settings.KEY_NZBCAST_SUBTITLE_LANGUAGE
+import nzbcast.server.settings.KEY_NZBCAST_TRENDING_SOURCES
+import nzbcast.server.settings.KEY_OMDB_API_KEY
+import nzbcast.server.settings.KEY_TMDB_READ_TOKEN
+import nzbcast.server.settings.MAX_QUALITY_CHOICES
+import nzbcast.server.settings.REGION_CHOICES
+import nzbcast.server.settings.SUBTITLE_LANGUAGE_CHOICES
+import nzbcast.server.settings.SUBTITLE_MODE_CHOICES
+import nzbcast.server.settings.form.SettingsValidationResult
+import nzbcast.server.settings.TRENDING_SOURCE_CHOICES
+import nzbcast.server.settings.booleanOrNull
+import nzbcast.server.settings.clearKey
+import nzbcast.server.settings.trendingSourcesOrNull
 import nzbcast.server.sources.MaxQuality
 
 internal fun FlowContent.catalogPanel(

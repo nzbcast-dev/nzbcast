@@ -1,4 +1,4 @@
-package nzbcast.server.settings
+package nzbcast.server.settings.page
 
 /** Shared HTML document metadata, CSS classes, DOM IDs, ARIA roles, and attribute names for settings pages. */
 internal object SettingsHtml {

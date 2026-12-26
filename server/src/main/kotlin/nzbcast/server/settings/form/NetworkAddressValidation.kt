@@ -1,5 +1,7 @@
-package nzbcast.server.settings
+package nzbcast.server.settings.form
 
+import nzbcast.server.settings.MAX_PORT
+import nzbcast.server.settings.MIN_PORT
 import java.net.URI
 
 internal fun String.isValidHttpUrl(): Boolean {

@@ -1,7 +1,45 @@
-package nzbcast.server.settings
+package nzbcast.server.settings.form
 
 import io.ktor.http.Parameters
 import nzbcast.server.catalog.TrendingSource
+import nzbcast.server.settings.BLOCK_PREFIX
+import nzbcast.server.settings.INDEXER_PREFIX
+import nzbcast.server.settings.KEY_NZBCAST_HOSTNAMES
+import nzbcast.server.settings.KEY_NZBCAST_LANGUAGE
+import nzbcast.server.settings.KEY_NZBCAST_MAX_QUALITY
+import nzbcast.server.settings.KEY_NZBCAST_PASSWORD
+import nzbcast.server.settings.KEY_NZBCAST_PREWARM_NEXT_EPISODE
+import nzbcast.server.settings.KEY_NZBCAST_REGION
+import nzbcast.server.settings.KEY_NZBCAST_SUBTITLES
+import nzbcast.server.settings.KEY_NZBCAST_SUBTITLE_LANGUAGE
+import nzbcast.server.settings.KEY_NZBCAST_TRENDING_SOURCES
+import nzbcast.server.settings.KEY_OMDB_API_KEY
+import nzbcast.server.settings.KEY_TMDB_READ_TOKEN
+import nzbcast.server.settings.KEY_USENET_CONNECTIONS
+import nzbcast.server.settings.KEY_USENET_HOST
+import nzbcast.server.settings.KEY_USENET_PASS
+import nzbcast.server.settings.KEY_USENET_PORT
+import nzbcast.server.settings.KEY_USENET_TLS
+import nzbcast.server.settings.KEY_USENET_USER
+import nzbcast.server.settings.SUFFIX_API_KEY
+import nzbcast.server.settings.SUFFIX_CONNECTIONS
+import nzbcast.server.settings.SUFFIX_ENABLED
+import nzbcast.server.settings.SUFFIX_HOST
+import nzbcast.server.settings.SUFFIX_NAME
+import nzbcast.server.settings.SUFFIX_PASS
+import nzbcast.server.settings.SUFFIX_PORT
+import nzbcast.server.settings.SUFFIX_TIMEOUT
+import nzbcast.server.settings.SUFFIX_TLS
+import nzbcast.server.settings.SUFFIX_URL
+import nzbcast.server.settings.SUFFIX_USER
+import nzbcast.server.settings.blockPrefix
+import nzbcast.server.settings.booleanOrNull
+import nzbcast.server.settings.clean
+import nzbcast.server.settings.clearKey
+import nzbcast.server.settings.indexerPrefix
+import nzbcast.server.settings.isChecked
+import nzbcast.server.settings.trendingSourcesOrNull
+import kotlin.collections.minusAssign
 
 /**
  * Applies [form] onto [saved] for server.env persistence.
@@ -119,24 +157,24 @@ private fun applyPartialIndexerRow(
     values: MutableMap<String, String>,
 ) {
     val prefix = indexerPrefix(row.slot)
-    if ("${prefix}$SUFFIX_URL" in form.names()) {
-        values["${prefix}$SUFFIX_URL"] = row.url.clean()
+    if ("${prefix}${SUFFIX_URL}" in form.names()) {
+        values["${prefix}${SUFFIX_URL}"] = row.url.clean()
     }
-    if ("${prefix}$SUFFIX_NAME" in form.names()) {
+    if ("${prefix}${SUFFIX_NAME}" in form.names()) {
         values.putOrRemove(
-            key = "${prefix}$SUFFIX_NAME",
+            key = "${prefix}${SUFFIX_NAME}",
             value = row.name.clean(),
         )
     }
-    if ("${prefix}$SUFFIX_TIMEOUT" in form.names()) {
+    if ("${prefix}${SUFFIX_TIMEOUT}" in form.names()) {
         values.putOrRemove(
-            key = "${prefix}$SUFFIX_TIMEOUT",
+            key = "${prefix}${SUFFIX_TIMEOUT}",
             value = row.timeout.clean(),
         )
     }
-    form.booleanOrNull("${prefix}$SUFFIX_ENABLED")?.let { values["${prefix}$SUFFIX_ENABLED"] = it.toString() }
+    form.booleanOrNull("${prefix}${SUFFIX_ENABLED}")?.let { values["${prefix}${SUFFIX_ENABLED}"] = it.toString() }
 
-    val apiKeyName = "${prefix}$SUFFIX_API_KEY"
+    val apiKeyName = "${prefix}${SUFFIX_API_KEY}"
     val typedKey = row.apiKey.clean()
     when {
         row.clearApiKey -> values -= apiKeyName
@@ -144,7 +182,7 @@ private fun applyPartialIndexerRow(
         else -> {
             val retained = retainedIndexerKeyForSlot(
                 row = row,
-                submittedUrl = values["${prefix}$SUFFIX_URL"]?.trim().orEmpty(),
+                submittedUrl = values["${prefix}${SUFFIX_URL}"]?.trim().orEmpty(),
                 saved = saved,
             )
             if (retained != null) {
@@ -164,13 +202,13 @@ private fun writeIndexerRow(
 ) {
     val prefix = indexerPrefix(targetSlot)
     val url = row.url.clean()
-    values["${prefix}$SUFFIX_URL"] = url
+    values["${prefix}${SUFFIX_URL}"] = url
 
     val name = row.name.clean()
-    if (name.isNotEmpty()) values["${prefix}$SUFFIX_NAME"] = name
+    if (name.isNotEmpty()) values["${prefix}${SUFFIX_NAME}"] = name
     val timeout = row.timeout.clean()
-    if (timeout.isNotEmpty()) values["${prefix}$SUFFIX_TIMEOUT"] = timeout
-    values["${prefix}$SUFFIX_ENABLED"] = row.enabled.toString()
+    if (timeout.isNotEmpty()) values["${prefix}${SUFFIX_TIMEOUT}"] = timeout
+    values["${prefix}${SUFFIX_ENABLED}"] = row.enabled.toString()
 
     val typedKey = row.apiKey.clean()
     val apiKey = when {
@@ -182,7 +220,7 @@ private fun writeIndexerRow(
             saved = saved,
         )
     }
-    if (apiKey != null) values["${prefix}$SUFFIX_API_KEY"] = apiKey
+    if (apiKey != null) values["${prefix}${SUFFIX_API_KEY}"] = apiKey
 }
 
 private fun applyBlocks(
@@ -222,35 +260,35 @@ private fun applyPartialBlockRow(
     values: MutableMap<String, String>,
 ) {
     val prefix = blockPrefix(row.slot)
-    val hostInForm = "${prefix}$SUFFIX_HOST" in form.names()
-    val submittedHost = if (hostInForm) row.host.clean() else saved["${prefix}$SUFFIX_HOST"]?.trim().orEmpty()
+    val hostInForm = "${prefix}${SUFFIX_HOST}" in form.names()
+    val submittedHost = if (hostInForm) row.host.clean() else saved["${prefix}${SUFFIX_HOST}"]?.trim().orEmpty()
     if (hostInForm && submittedHost.isEmpty()) {
         values.keys.removeAll { key -> key.startsWith(prefix) }
         return
     }
-    if (hostInForm) values["${prefix}$SUFFIX_HOST"] = submittedHost
-    if ("${prefix}$SUFFIX_PORT" in form.names()) {
+    if (hostInForm) values["${prefix}${SUFFIX_HOST}"] = submittedHost
+    if ("${prefix}${SUFFIX_PORT}" in form.names()) {
         values.putOrRemove(
-            key = "${prefix}$SUFFIX_PORT",
+            key = "${prefix}${SUFFIX_PORT}",
             value = row.port.clean(),
         )
     }
-    form.booleanOrNull("${prefix}$SUFFIX_TLS")?.let { values["${prefix}$SUFFIX_TLS"] = it.toString() }
-    if ("${prefix}$SUFFIX_USER" in form.names()) {
+    form.booleanOrNull("${prefix}${SUFFIX_TLS}")?.let { values["${prefix}${SUFFIX_TLS}"] = it.toString() }
+    if ("${prefix}${SUFFIX_USER}" in form.names()) {
         values.putOrRemove(
-            key = "${prefix}$SUFFIX_USER",
+            key = "${prefix}${SUFFIX_USER}",
             value = row.username.clean(),
         )
     }
-    if ("${prefix}$SUFFIX_CONNECTIONS" in form.names()) {
+    if ("${prefix}${SUFFIX_CONNECTIONS}" in form.names()) {
         values.putOrRemove(
-            key = "${prefix}$SUFFIX_CONNECTIONS",
+            key = "${prefix}${SUFFIX_CONNECTIONS}",
             value = row.connections.clean(),
         )
     }
-    form.booleanOrNull("${prefix}$SUFFIX_ENABLED")?.let { values["${prefix}$SUFFIX_ENABLED"] = it.toString() }
+    form.booleanOrNull("${prefix}${SUFFIX_ENABLED}")?.let { values["${prefix}${SUFFIX_ENABLED}"] = it.toString() }
 
-    val passwordKey = "${prefix}$SUFFIX_PASS"
+    val passwordKey = "${prefix}${SUFFIX_PASS}"
     val typedPassword = row.password.clean()
     when {
         row.clearPassword -> values -= passwordKey
@@ -278,12 +316,12 @@ private fun writeBlockRow(
 ) {
     val prefix = blockPrefix(targetSlot)
     val host = row.host.clean()
-    values["${prefix}$SUFFIX_HOST"] = host
-    row.port.clean().takeIf { it.isNotEmpty() }?.let { values["${prefix}$SUFFIX_PORT"] = it }
-    values["${prefix}$SUFFIX_TLS"] = row.tls.toString()
-    row.username.clean().takeIf { it.isNotEmpty() }?.let { values["${prefix}$SUFFIX_USER"] = it }
-    row.connections.clean().takeIf { it.isNotEmpty() }?.let { values["${prefix}$SUFFIX_CONNECTIONS"] = it }
-    values["${prefix}$SUFFIX_ENABLED"] = row.enabled.toString()
+    values["${prefix}${SUFFIX_HOST}"] = host
+    row.port.clean().takeIf { it.isNotEmpty() }?.let { values["${prefix}${SUFFIX_PORT}"] = it }
+    values["${prefix}${SUFFIX_TLS}"] = row.tls.toString()
+    row.username.clean().takeIf { it.isNotEmpty() }?.let { values["${prefix}${SUFFIX_USER}"] = it }
+    row.connections.clean().takeIf { it.isNotEmpty() }?.let { values["${prefix}${SUFFIX_CONNECTIONS}"] = it }
+    values["${prefix}${SUFFIX_ENABLED}"] = row.enabled.toString()
 
     val typedPassword = row.password.clean()
     val password = when {
@@ -295,7 +333,7 @@ private fun writeBlockRow(
             saved = saved,
         )
     }
-    if (password != null) values["${prefix}$SUFFIX_PASS"] = password
+    if (password != null) values["${prefix}${SUFFIX_PASS}"] = password
 }
 
 private fun MutableMap<String, String>.putOrRemove(

@@ -20,6 +20,9 @@ import nzbcast.server.isSameOrigin
 import nzbcast.server.library.FailedReleaseStore
 import nzbcast.server.library.UnavailableStore
 import nzbcast.server.parseEnabled
+import nzbcast.server.settings.form.SettingsValidator
+import nzbcast.server.settings.page.FLAG_TRUE
+import nzbcast.server.settings.page.settingsPage
 import nzbcast.server.sources.NewznabClient
 import nzbcast.shared.IndexerStatus
 import kotlin.system.exitProcess

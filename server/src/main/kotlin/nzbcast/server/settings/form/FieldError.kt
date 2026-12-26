@@ -1,4 +1,6 @@
-package nzbcast.server.settings
+package nzbcast.server.settings.form
+
+import nzbcast.server.settings.page.SettingsSection
 
 /** One validation error tied to a form field and its UI section tab. */
 internal data class FieldError(

@@ -26,6 +26,17 @@ import kotlinx.serialization.json.Json
 import nzbcast.server.Access
 import nzbcast.server.Settings
 import nzbcast.server.module
+import nzbcast.server.settings.testing.IndexerTestRequest
+import nzbcast.server.settings.testing.MAX_TEST_DETAIL_LENGTH
+import nzbcast.server.settings.testing.NntpProbe
+import nzbcast.server.settings.testing.OmdbTestRequest
+import nzbcast.server.settings.testing.SocketNntpProbe
+import nzbcast.server.settings.testing.TestResult
+import nzbcast.server.settings.testing.UsenetTestRequest
+import nzbcast.server.settings.testing.handleIndexerTest
+import nzbcast.server.settings.testing.handleOmdbTest
+import nzbcast.server.settings.testing.handleTmdbTest
+import nzbcast.server.settings.testing.handleUsenetTest
 import nzbcast.server.sources.NewznabClient
 import nzbcast.shared.IndexerStatus
 import java.io.BufferedReader

@@ -1,4 +1,6 @@
-package nzbcast.server.settings
+package nzbcast.server.settings.form
+
+import nzbcast.server.settings.page.SettingsSection
 
 /** Result of validating a submitted settings form, including parsed dynamic rows for re-rendering on failure. */
 internal data class SettingsValidationResult(

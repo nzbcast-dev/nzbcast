@@ -1,4 +1,4 @@
-package nzbcast.server.settings
+package nzbcast.server.settings.testing
 
 import io.ktor.client.HttpClient
 import io.ktor.http.HttpStatusCode
@@ -13,6 +13,29 @@ import nzbcast.server.catalog.ConnectionCheckFailed
 import nzbcast.server.catalog.ConnectionCheckOk
 import nzbcast.server.catalog.omdb.OmdbClient
 import nzbcast.server.catalog.tmdb.TmdbClient
+import nzbcast.server.settings.DEFAULT_USENET_PORT
+import nzbcast.server.settings.KEY_OMDB_API_KEY
+import nzbcast.server.settings.KEY_TMDB_READ_TOKEN
+import nzbcast.server.settings.KEY_USENET_HOST
+import nzbcast.server.settings.KEY_USENET_PASS
+import nzbcast.server.settings.MAX_INDEXER_TIMEOUT_SECONDS
+import nzbcast.server.settings.MAX_PORT
+import nzbcast.server.settings.MIN_INDEXER_TIMEOUT_SECONDS
+import nzbcast.server.settings.MIN_PORT
+import nzbcast.server.settings.PLAIN_NNTP_PORT
+import nzbcast.server.settings.SUFFIX_API_KEY
+import nzbcast.server.settings.SUFFIX_HOST
+import nzbcast.server.settings.SUFFIX_PASS
+import nzbcast.server.settings.SUFFIX_URL
+import nzbcast.server.settings.TmdbTestRequest
+import nzbcast.server.settings.blockKey
+import nzbcast.server.settings.clean
+import nzbcast.server.settings.elapsedMilliseconds
+import nzbcast.server.settings.form.isValidHostOrIp
+import nzbcast.server.settings.form.isValidHttpUrl
+import nzbcast.server.settings.hasLineBreak
+import nzbcast.server.settings.indexerKey
+import nzbcast.server.settings.sanitizeSecrets
 import nzbcast.server.sources.NewznabClient
 import nzbcast.shared.IndexerStatus
 import kotlin.time.Duration
@@ -94,7 +117,7 @@ internal suspend fun handleIndexerTest(
     val requestedTimeout = request.timeoutSeconds
     if (requestedTimeout != null && requestedTimeout !in MIN_INDEXER_TIMEOUT_SECONDS..MAX_INDEXER_TIMEOUT_SECONDS) {
         return badTestRequest(
-            "Timeout must be between $MIN_INDEXER_TIMEOUT_SECONDS and $MAX_INDEXER_TIMEOUT_SECONDS seconds.",
+            "Timeout must be between ${MIN_INDEXER_TIMEOUT_SECONDS} and ${MAX_INDEXER_TIMEOUT_SECONDS} seconds.",
         )
     }
 
@@ -169,7 +192,7 @@ internal suspend fun handleUsenetTest(
     }
     val resolvedPort = request.port ?: DEFAULT_USENET_PORT
     if (resolvedPort !in MIN_PORT..MAX_PORT) {
-        return badTestRequest("Port must be a whole number from $MIN_PORT to $MAX_PORT.")
+        return badTestRequest("Port must be a whole number from ${MIN_PORT} to ${MAX_PORT}.")
     }
     val resolvedTls = request.tls ?: (resolvedPort != PLAIN_NNTP_PORT)
     val cleanUsername = request.username?.clean()?.takeIf { it.isNotEmpty() }

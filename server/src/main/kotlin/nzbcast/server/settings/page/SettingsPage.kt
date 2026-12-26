@@ -1,4 +1,4 @@
-package nzbcast.server.settings
+package nzbcast.server.settings.page
 
 import io.ktor.http.Parameters
 import kotlinx.html.ButtonType
@@ -24,6 +24,12 @@ import kotlinx.html.style
 import kotlinx.html.submitInput
 import kotlinx.html.title
 import kotlinx.html.unsafe
+import nzbcast.server.settings.form.BlockFormRow
+import nzbcast.server.settings.form.IndexerFormRow
+import nzbcast.server.settings.ROUTE_LOGS
+import nzbcast.server.settings.ROUTE_SETTINGS
+import nzbcast.server.settings.form.SettingsValidationResult
+import nzbcast.server.settings.isChecked
 import nzbcast.shared.IndexerStatus
 
 internal fun HTML.settingsPage(

@@ -4,6 +4,9 @@ import io.ktor.client.HttpClient
 import nzbcast.server.Access
 import nzbcast.server.Settings
 import nzbcast.server.logs.LogRoutes
+import nzbcast.server.settings.testing.NntpProbe
+import nzbcast.server.settings.testing.SettingsTestRoutes
+import nzbcast.server.settings.testing.SocketNntpProbe
 import org.koin.core.module.Module
 import org.koin.dsl.module
 

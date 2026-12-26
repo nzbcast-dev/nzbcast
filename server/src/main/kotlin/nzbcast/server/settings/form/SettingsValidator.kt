@@ -1,9 +1,51 @@
-package nzbcast.server.settings
+package nzbcast.server.settings.form
 
 import io.ktor.http.Parameters
 import nzbcast.server.catalog.Region
+import nzbcast.server.settings.ALWAYS_SUBTITLE_MODE
+import nzbcast.server.settings.INDEXERS_ERROR_FIELD
+import nzbcast.server.settings.KEY_NZBCAST_HOSTNAMES
+import nzbcast.server.settings.KEY_NZBCAST_LANGUAGE
+import nzbcast.server.settings.KEY_NZBCAST_MAX_QUALITY
+import nzbcast.server.settings.KEY_NZBCAST_PASSWORD
+import nzbcast.server.settings.KEY_NZBCAST_PASSWORD_CONFIRM
+import nzbcast.server.settings.KEY_NZBCAST_REGION
+import nzbcast.server.settings.KEY_NZBCAST_SUBTITLES
+import nzbcast.server.settings.KEY_NZBCAST_SUBTITLE_LANGUAGE
+import nzbcast.server.settings.KEY_NZBCAST_TRENDING_SOURCES
+import nzbcast.server.settings.KEY_OMDB_API_KEY
+import nzbcast.server.settings.KEY_TMDB_READ_TOKEN
+import nzbcast.server.settings.KEY_USENET_CONNECTIONS
+import nzbcast.server.settings.KEY_USENET_HOST
+import nzbcast.server.settings.KEY_USENET_PASS
+import nzbcast.server.settings.KEY_USENET_PORT
+import nzbcast.server.settings.KEY_USENET_USER
+import nzbcast.server.settings.MAX_CONNECTIONS
+import nzbcast.server.settings.MAX_INDEXER_TIMEOUT_SECONDS
+import nzbcast.server.settings.MAX_PORT
+import nzbcast.server.settings.MIN_CONNECTIONS
+import nzbcast.server.settings.MIN_INDEXER_TIMEOUT_SECONDS
+import nzbcast.server.settings.MIN_PORT
+import nzbcast.server.settings.SUFFIX_API_KEY
+import nzbcast.server.settings.SUFFIX_CONNECTIONS
+import nzbcast.server.settings.SUFFIX_HOST
+import nzbcast.server.settings.SUFFIX_NAME
+import nzbcast.server.settings.SUFFIX_PASS
+import nzbcast.server.settings.SUFFIX_PORT
+import nzbcast.server.settings.SUFFIX_TIMEOUT
+import nzbcast.server.settings.SUFFIX_URL
+import nzbcast.server.settings.SUFFIX_USER
+import nzbcast.server.settings.blockPrefix
+import nzbcast.server.settings.hasControlCharacters
+import nzbcast.server.settings.hasLineBreak
+import nzbcast.server.settings.indexerKey
+import nzbcast.server.settings.indexerPrefix
+import nzbcast.server.settings.page.SettingsSection
+import nzbcast.server.settings.trendingSourcesOrNull
 import nzbcast.server.sources.Language
 import nzbcast.server.sources.MaxQuality
+import kotlin.collections.forEach
+import kotlin.collections.plusAssign
 
 /** Validates submitted settings forms and delegates parsing and server.env mapping to focused helpers. */
 internal object SettingsValidator {
@@ -67,16 +109,16 @@ internal object SettingsValidator {
     )
 
     fun indexerRowsFromEnvironment(values: Map<String, String>): List<IndexerFormRow> =
-        nzbcast.server.settings.indexerRowsFromEnvironment(values)
+        nzbcast.server.settings.form.indexerRowsFromEnvironment(values)
 
     fun blockRowsFromEnvironment(values: Map<String, String>): List<BlockFormRow> =
-        nzbcast.server.settings.blockRowsFromEnvironment(values)
+        nzbcast.server.settings.form.blockRowsFromEnvironment(values)
 
     fun parseIndexerRows(form: Parameters): List<IndexerFormRow> =
-        nzbcast.server.settings.parseIndexerRows(form)
+        nzbcast.server.settings.form.parseIndexerRows(form)
 
     fun parseBlockRows(form: Parameters): List<BlockFormRow> =
-        nzbcast.server.settings.parseBlockRows(form)
+        nzbcast.server.settings.form.parseBlockRows(form)
 
     private fun validateCatalogAndLanguages(
         form: Parameters,
@@ -262,7 +304,7 @@ internal object SettingsValidator {
         val prefix = indexerPrefix(row.slot)
         if (row.name.hasLineBreak()) {
             errors += FieldError(
-                field = "${prefix}$SUFFIX_NAME",
+                field = "${prefix}${SUFFIX_NAME}",
                 section = SettingsSection.INDEXERS,
                 message = "Indexer name must not contain line breaks.",
             )
@@ -280,13 +322,13 @@ internal object SettingsValidator {
         )
         validateIntRange(
             rawValue = row.timeout,
-            field = "${prefix}$SUFFIX_TIMEOUT",
+            field = "${prefix}${SUFFIX_TIMEOUT}",
             section = SettingsSection.INDEXERS,
             label = "Timeout",
             range = MIN_INDEXER_TIMEOUT_SECONDS..MAX_INDEXER_TIMEOUT_SECONDS,
             errors = errors,
             invalidRangeMessage =
-                "Timeout must be between $MIN_INDEXER_TIMEOUT_SECONDS and $MAX_INDEXER_TIMEOUT_SECONDS seconds.",
+                "Timeout must be between ${MIN_INDEXER_TIMEOUT_SECONDS} and ${MAX_INDEXER_TIMEOUT_SECONDS} seconds.",
         )
     }
 
@@ -295,7 +337,7 @@ internal object SettingsValidator {
         prefix: String,
         errors: MutableList<FieldError>,
     ) {
-        val field = "${prefix}$SUFFIX_URL"
+        val field = "${prefix}${SUFFIX_URL}"
         if (row.url.hasLineBreak()) {
             errors += FieldError(
                 field = field,
@@ -328,7 +370,7 @@ internal object SettingsValidator {
         saved: Map<String, String>,
         errors: MutableList<FieldError>,
     ) {
-        val field = "${prefix}$SUFFIX_API_KEY"
+        val field = "${prefix}${SUFFIX_API_KEY}"
         if (row.apiKey.hasLineBreak()) {
             errors += FieldError(
                 field = field,
@@ -422,13 +464,13 @@ internal object SettingsValidator {
         val prefix = blockPrefix(row.slot)
         validateUsenetHost(
             rawHost = row.host,
-            field = "${prefix}$SUFFIX_HOST",
+            field = "${prefix}${SUFFIX_HOST}",
             requiredMessage = "Block server host is required.",
             errors = errors,
         )
         validateIntRange(
             rawValue = row.port,
-            field = "${prefix}$SUFFIX_PORT",
+            field = "${prefix}${SUFFIX_PORT}",
             section = SettingsSection.USENET,
             label = "Port",
             range = MIN_PORT..MAX_PORT,
@@ -436,21 +478,21 @@ internal object SettingsValidator {
         )
         if (row.username.hasLineBreak()) {
             errors += FieldError(
-                field = "${prefix}$SUFFIX_USER",
+                field = "${prefix}${SUFFIX_USER}",
                 section = SettingsSection.USENET,
                 message = "Username must not contain line breaks.",
             )
         }
         if (row.password.hasLineBreak()) {
             errors += FieldError(
-                field = "${prefix}$SUFFIX_PASS",
+                field = "${prefix}${SUFFIX_PASS}",
                 section = SettingsSection.USENET,
                 message = "Password must not contain line breaks.",
             )
         }
         validateIntRange(
             rawValue = row.connections,
-            field = "${prefix}$SUFFIX_CONNECTIONS",
+            field = "${prefix}${SUFFIX_CONNECTIONS}",
             section = SettingsSection.USENET,
             label = "Connections",
             range = MIN_CONNECTIONS..MAX_CONNECTIONS,

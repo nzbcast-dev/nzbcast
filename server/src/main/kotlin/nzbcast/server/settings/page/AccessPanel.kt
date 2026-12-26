@@ -1,4 +1,4 @@
-package nzbcast.server.settings
+package nzbcast.server.settings.page
 
 import kotlinx.html.ButtonType
 import kotlinx.html.FlowContent
@@ -11,6 +11,11 @@ import kotlinx.html.p
 import kotlinx.html.passwordInput
 import kotlinx.html.section
 import kotlinx.html.span
+import nzbcast.server.settings.KEY_NZBCAST_HOSTNAMES
+import nzbcast.server.settings.KEY_NZBCAST_PASSWORD
+import nzbcast.server.settings.KEY_NZBCAST_PASSWORD_CONFIRM
+import nzbcast.server.settings.ROUTE_RESET_FAILED
+import nzbcast.server.settings.form.SettingsValidationResult
 
 internal fun FlowContent.accessPanel(
     savedValues: Map<String, String>,

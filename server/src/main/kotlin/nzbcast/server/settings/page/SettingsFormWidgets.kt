@@ -1,4 +1,4 @@
-package nzbcast.server.settings
+package nzbcast.server.settings.page
 
 import kotlinx.html.ButtonType
 import kotlinx.html.FlowContent
@@ -17,11 +17,15 @@ import kotlinx.html.passwordInput
 import kotlinx.html.select
 import kotlinx.html.span
 import kotlinx.html.textInput
+import nzbcast.server.settings.CLEAR_PREFIX
+import nzbcast.server.settings.ROUTE_HEALTH
+import nzbcast.server.settings.SUFFIX_API_KEY
+import nzbcast.server.settings.SUFFIX_PASS
 
 internal const val FLAG_TRUE = "1"
 internal const val FLAG_FALSE = "0"
-internal const val PART_CLEAR_API_KEY = "$CLEAR_PREFIX$SUFFIX_API_KEY"
-internal const val PART_CLEAR_PASS = "$CLEAR_PREFIX$SUFFIX_PASS"
+internal const val PART_CLEAR_API_KEY = "${CLEAR_PREFIX}${SUFFIX_API_KEY}"
+internal const val PART_CLEAR_PASS = "${CLEAR_PREFIX}${SUFFIX_PASS}"
 private const val SECRET_SET_PLACEHOLDER = "Set. Leave blank to keep it."
 private const val SECRET_UNSET_PLACEHOLDER = "Not set"
 

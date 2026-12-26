@@ -1,4 +1,4 @@
-package nzbcast.server.settings
+package nzbcast.server.settings.page
 
 import kotlinx.html.ButtonType
 import kotlinx.html.FlowContent
@@ -12,6 +12,22 @@ import kotlinx.html.id
 import kotlinx.html.p
 import kotlinx.html.section
 import kotlinx.html.visit
+import nzbcast.server.settings.DEFAULT_INDEXER_TIMEOUT_SECONDS
+import nzbcast.server.settings.INDEXERS_ERROR_FIELD
+import nzbcast.server.settings.form.IndexerFormRow
+import nzbcast.server.settings.MAX_INDEXER_TIMEOUT_SECONDS
+import nzbcast.server.settings.MIN_INDEXER_TIMEOUT_SECONDS
+import nzbcast.server.settings.SUFFIX_API_KEY
+import nzbcast.server.settings.SUFFIX_ENABLED
+import nzbcast.server.settings.SUFFIX_NAME
+import nzbcast.server.settings.SUFFIX_SOURCE_SLOT
+import nzbcast.server.settings.SUFFIX_TIMEOUT
+import nzbcast.server.settings.SUFFIX_URL
+import nzbcast.server.settings.form.SettingsValidationResult
+import nzbcast.server.settings.form.SettingsValidator
+import nzbcast.server.settings.clearKey
+import nzbcast.server.settings.indexerKey
+import nzbcast.server.settings.indexerPrefix
 import nzbcast.shared.IndexerStatus
 
 internal fun FlowContent.indexersPanel(
@@ -121,7 +137,7 @@ private fun FlowContent.indexerCard(
 
         hiddenInput {
             attributes[SettingsHtml.Attr.DATA_PART] = SUFFIX_SOURCE_SLOT
-            if (!isTemplate) name = "$prefix$SUFFIX_SOURCE_SLOT"
+            if (!isTemplate) name = "$prefix${SUFFIX_SOURCE_SLOT}"
             value = row.sourceSlot?.toString().orEmpty()
         }
 
@@ -141,7 +157,7 @@ private fun FlowContent.indexerCard(
                 columns = 3,
                 required = false,
                 isTemplate = isTemplate,
-                errors = if (isTemplate) emptyList() else validation?.errorsForField("$prefix$SUFFIX_NAME").orEmpty(),
+                errors = if (isTemplate) emptyList() else validation?.errorsForField("$prefix${SUFFIX_NAME}").orEmpty(),
             )
             cardTextField(
                 prefix = prefix,
@@ -149,7 +165,7 @@ private fun FlowContent.indexerCard(
                 label = "Timeout (seconds)",
                 value = row.timeout,
                 placeholder = DEFAULT_INDEXER_TIMEOUT_SECONDS.toString(),
-                hint = "$MIN_INDEXER_TIMEOUT_SECONDS to $MAX_INDEXER_TIMEOUT_SECONDS seconds.",
+                hint = "${MIN_INDEXER_TIMEOUT_SECONDS} to ${MAX_INDEXER_TIMEOUT_SECONDS} seconds.",
                 columns = 3,
                 required = false,
                 numeric = true,
@@ -157,7 +173,7 @@ private fun FlowContent.indexerCard(
                 errors = if (isTemplate) {
                     emptyList()
                 } else {
-                    validation?.errorsForField("$prefix$SUFFIX_TIMEOUT").orEmpty()
+                    validation?.errorsForField("$prefix${SUFFIX_TIMEOUT}").orEmpty()
                 },
             )
             cardTextField(
@@ -170,13 +186,13 @@ private fun FlowContent.indexerCard(
                 columns = 6,
                 required = true,
                 isTemplate = isTemplate,
-                errors = if (isTemplate) emptyList() else validation?.errorsForField("$prefix$SUFFIX_URL").orEmpty(),
+                errors = if (isTemplate) emptyList() else validation?.errorsForField("$prefix${SUFFIX_URL}").orEmpty(),
             )
             cardSecretField(
                 prefix = prefix,
                 part = SUFFIX_API_KEY,
                 clearPart = PART_CLEAR_API_KEY,
-                clearName = "$prefix$SUFFIX_API_KEY".clearKey(),
+                clearName = "$prefix${SUFFIX_API_KEY}".clearKey(),
                 label = "API key",
                 hasSaved = hasSavedKey,
                 clearChecked = row.clearApiKey,
@@ -187,7 +203,7 @@ private fun FlowContent.indexerCard(
                 errors = if (isTemplate) {
                     emptyList()
                 } else {
-                    validation?.errorsForField("$prefix$SUFFIX_API_KEY").orEmpty()
+                    validation?.errorsForField("$prefix${SUFFIX_API_KEY}").orEmpty()
                 },
             )
             cardCheckboxField(

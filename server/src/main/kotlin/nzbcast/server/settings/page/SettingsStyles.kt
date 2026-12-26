@@ -1,4 +1,4 @@
-package nzbcast.server.settings
+package nzbcast.server.settings.page
 
 /** Shared Canopy palette and layout styles for sign-in, first-run password setup, and sectioned settings. */
 internal const val SETTINGS_STYLE = """

@@ -1,4 +1,46 @@
-package nzbcast.server.settings
+package nzbcast.server.settings.page
+
+import nzbcast.server.settings.BLOCK_PREFIX
+import nzbcast.server.settings.CLEAR_PREFIX
+import nzbcast.server.settings.INDEXERS_ERROR_FIELD
+import nzbcast.server.settings.INDEXER_PREFIX
+import nzbcast.server.settings.KEY_NZBCAST_HOSTNAMES
+import nzbcast.server.settings.KEY_NZBCAST_PASSWORD
+import nzbcast.server.settings.KEY_NZBCAST_PASSWORD_CONFIRM
+import nzbcast.server.settings.KEY_OMDB_API_KEY
+import nzbcast.server.settings.KEY_TMDB_READ_TOKEN
+import nzbcast.server.settings.KEY_USENET_CONNECTIONS
+import nzbcast.server.settings.KEY_USENET_HOST
+import nzbcast.server.settings.KEY_USENET_PASS
+import nzbcast.server.settings.KEY_USENET_PORT
+import nzbcast.server.settings.KEY_USENET_TLS
+import nzbcast.server.settings.KEY_USENET_USER
+import nzbcast.server.settings.MAX_CONNECTIONS
+import nzbcast.server.settings.MAX_INDEXER_TIMEOUT_SECONDS
+import nzbcast.server.settings.MAX_PORT
+import nzbcast.server.settings.MIN_CONNECTIONS
+import nzbcast.server.settings.MIN_INDEXER_TIMEOUT_SECONDS
+import nzbcast.server.settings.MIN_PORT
+import nzbcast.server.settings.testing.PATH_TEST_INDEXER
+import nzbcast.server.settings.testing.PATH_TEST_OMDB
+import nzbcast.server.settings.testing.PATH_TEST_TMDB
+import nzbcast.server.settings.testing.PATH_TEST_USENET
+import nzbcast.server.settings.PLAIN_NNTP_PORT
+import nzbcast.server.settings.ROUTE_HEALTH
+import nzbcast.server.settings.ROUTE_RESET_FAILED
+import nzbcast.server.settings.SUFFIX_API_KEY
+import nzbcast.server.settings.SUFFIX_CONNECTIONS
+import nzbcast.server.settings.SUFFIX_ENABLED
+import nzbcast.server.settings.SUFFIX_HOST
+import nzbcast.server.settings.SUFFIX_NAME
+import nzbcast.server.settings.SUFFIX_PASS
+import nzbcast.server.settings.SUFFIX_PORT
+import nzbcast.server.settings.SUFFIX_SOURCE_SLOT
+import nzbcast.server.settings.SUFFIX_TIMEOUT
+import nzbcast.server.settings.SUFFIX_TLS
+import nzbcast.server.settings.SUFFIX_URL
+import nzbcast.server.settings.SUFFIX_USER
+import nzbcast.server.settings.clearKey
 
 /** Vanilla JavaScript for sectioned tabs, dynamic indexer/block lists, inline validation, and live tests. */
 internal val SETTINGS_SCRIPT = """
@@ -7,17 +49,17 @@ internal val SETTINGS_SCRIPT = """
   var SECTION_INDEXERS = '${SettingsSection.INDEXERS.id}';
   var SECTION_USENET = '${SettingsSection.USENET.id}';
   var SECTION_ACCESS = '${SettingsSection.ACCESS.id}';
-  var INDEXERS_ERROR_FIELD = '$INDEXERS_ERROR_FIELD';
-  var ENDPOINT_TEST_TMDB = '$PATH_TEST_TMDB';
-  var ENDPOINT_TEST_OMDB = '$PATH_TEST_OMDB';
-  var ENDPOINT_TEST_INDEXER = '$PATH_TEST_INDEXER';
-  var ENDPOINT_TEST_USENET = '$PATH_TEST_USENET';
+  var INDEXERS_ERROR_FIELD = '${INDEXERS_ERROR_FIELD}';
+  var ENDPOINT_TEST_TMDB = '${PATH_TEST_TMDB}';
+  var ENDPOINT_TEST_OMDB = '${PATH_TEST_OMDB}';
+  var ENDPOINT_TEST_INDEXER = '${PATH_TEST_INDEXER}';
+  var ENDPOINT_TEST_USENET = '${PATH_TEST_USENET}';
   var INDEXER_PARTS = [
-    '$SUFFIX_SOURCE_SLOT', '$SUFFIX_NAME', '$SUFFIX_URL', '$SUFFIX_API_KEY', '$SUFFIX_TIMEOUT', '$SUFFIX_ENABLED'
+    '${SUFFIX_SOURCE_SLOT}', '${SUFFIX_NAME}', '${SUFFIX_URL}', '${SUFFIX_API_KEY}', '${SUFFIX_TIMEOUT}', '${SUFFIX_ENABLED}'
   ];
   var BLOCK_PARTS = [
-    '$SUFFIX_SOURCE_SLOT', '$SUFFIX_HOST', '$SUFFIX_PORT', '$SUFFIX_TLS',
-    '$SUFFIX_USER', '$SUFFIX_PASS', '$SUFFIX_CONNECTIONS', '$SUFFIX_ENABLED'
+    '${SUFFIX_SOURCE_SLOT}', '${SUFFIX_HOST}', '${SUFFIX_PORT}', '${SUFFIX_TLS}',
+    '${SUFFIX_USER}', '${SUFFIX_PASS}', '${SUFFIX_CONNECTIONS}', '${SUFFIX_ENABLED}'
   ];
 
   var form = document.getElementById('${SettingsHtml.Id.SETTINGS_FORM}');
@@ -72,18 +114,18 @@ internal val SETTINGS_SCRIPT = """
   var blocksEmpty = document.getElementById('${SettingsHtml.Id.BLOCKS_EMPTY}');
 
   function indexerPrefix(slot) {
-    return slot === 1 ? '$INDEXER_PREFIX' : '$INDEXER_PREFIX' + slot + '_';
+    return slot === 1 ? '${INDEXER_PREFIX}' : '${INDEXER_PREFIX}' + slot + '_';
   }
 
   function blockPrefix(slot) {
-    return '$BLOCK_PREFIX' + slot + '_';
+    return '${BLOCK_PREFIX}' + slot + '_';
   }
 
   function updateIndexerCardTitle(card, slot) {
     var titleElement = card.querySelector('[${SettingsHtml.Attr.DATA_CARD_TITLE}]');
     if (!titleElement) return;
-    var nameInput = card.querySelector('[${SettingsHtml.Attr.DATA_PART}="$SUFFIX_NAME"]');
-    var urlInput = card.querySelector('[${SettingsHtml.Attr.DATA_PART}="$SUFFIX_URL"]');
+    var nameInput = card.querySelector('[${SettingsHtml.Attr.DATA_PART}="${SUFFIX_NAME}"]');
+    var urlInput = card.querySelector('[${SettingsHtml.Attr.DATA_PART}="${SUFFIX_URL}"]');
     var name = nameInput ? nameInput.value.trim() : '';
     var url = urlInput ? urlInput.value.trim() : '';
     titleElement.textContent = name || url || ('Indexer #' + slot);
@@ -92,7 +134,7 @@ internal val SETTINGS_SCRIPT = """
   function updateBlockCardTitle(card, slot) {
     var titleElement = card.querySelector('[${SettingsHtml.Attr.DATA_CARD_TITLE}]');
     if (!titleElement) return;
-    var hostInput = card.querySelector('[${SettingsHtml.Attr.DATA_PART}="$SUFFIX_HOST"]');
+    var hostInput = card.querySelector('[${SettingsHtml.Attr.DATA_PART}="${SUFFIX_HOST}"]');
     var host = hostInput ? hostInput.value.trim() : '';
     titleElement.textContent = host || ('Block Server #' + slot);
   }
@@ -132,7 +174,7 @@ internal val SETTINGS_SCRIPT = """
         var element = card.querySelector('[${SettingsHtml.Attr.DATA_PART}="' + part + '"]');
         if (element) {
           element.name = prefix + part;
-          if (part !== '$SUFFIX_SOURCE_SLOT') element.id = prefix + part;
+          if (part !== '${SUFFIX_SOURCE_SLOT}') element.id = prefix + part;
         }
         var hiddenSel = '[${SettingsHtml.Attr.DATA_PART}="' + part + '${SettingsHtml.Doc.HIDDEN_PART_SUFFIX}"]';
         var hiddenInput = card.querySelector(hiddenSel);
@@ -145,13 +187,13 @@ internal val SETTINGS_SCRIPT = """
 
       var clearCheckbox = card.querySelector('[${SettingsHtml.Attr.DATA_PART}="' + options.clearPart + '"]');
       if (clearCheckbox) {
-        clearCheckbox.name = '$CLEAR_PREFIX' + prefix + options.clearSuffix;
-        clearCheckbox.id = '$CLEAR_PREFIX' + prefix + options.clearSuffix;
+        clearCheckbox.name = '${CLEAR_PREFIX}' + prefix + options.clearSuffix;
+        clearCheckbox.id = '${CLEAR_PREFIX}' + prefix + options.clearSuffix;
         clearCheckbox.dataset.clearTarget = prefix + options.clearSuffix;
       }
       var clearLabelSel = '[${SettingsHtml.Attr.DATA_FOR_PART}="' + options.clearPart + '"]';
       var clearLabelElement = card.querySelector(clearLabelSel);
-      if (clearLabelElement) clearLabelElement.htmlFor = '$CLEAR_PREFIX' + prefix + options.clearSuffix;
+      if (clearLabelElement) clearLabelElement.htmlFor = '${CLEAR_PREFIX}' + prefix + options.clearSuffix;
     });
   }
 
@@ -164,8 +206,8 @@ internal val SETTINGS_SCRIPT = """
       prefixForSlot: indexerPrefix,
       updateTitle: updateIndexerCardTitle,
       parts: INDEXER_PARTS,
-      clearPart: '$PART_CLEAR_API_KEY',
-      clearSuffix: '$SUFFIX_API_KEY'
+      clearPart: '${PART_CLEAR_API_KEY}',
+      clearSuffix: '${SUFFIX_API_KEY}'
     });
   }
 
@@ -178,8 +220,8 @@ internal val SETTINGS_SCRIPT = """
       prefixForSlot: blockPrefix,
       updateTitle: updateBlockCardTitle,
       parts: BLOCK_PARTS,
-      clearPart: '$PART_CLEAR_PASS',
-      clearSuffix: '$SUFFIX_PASS'
+      clearPart: '${PART_CLEAR_PASS}',
+      clearSuffix: '${SUFFIX_PASS}'
     });
   }
 
@@ -197,7 +239,7 @@ internal val SETTINGS_SCRIPT = """
       indexerList.appendChild(clone);
       renumberIndexers();
       clearFieldError(INDEXERS_ERROR_FIELD);
-      var urlInput = clone.querySelector('[${SettingsHtml.Attr.DATA_PART}="$SUFFIX_URL"]');
+      var urlInput = clone.querySelector('[${SettingsHtml.Attr.DATA_PART}="${SUFFIX_URL}"]');
       if (urlInput) urlInput.focus();
     });
   }
@@ -207,7 +249,7 @@ internal val SETTINGS_SCRIPT = """
       var clone = blockTemplate.content.firstElementChild.cloneNode(true);
       blockList.appendChild(clone);
       renumberBlocks();
-      var hostInput = clone.querySelector('[${SettingsHtml.Attr.DATA_PART}="$SUFFIX_HOST"]');
+      var hostInput = clone.querySelector('[${SettingsHtml.Attr.DATA_PART}="${SUFFIX_HOST}"]');
       if (hostInput) hostInput.focus();
     });
   }
@@ -297,9 +339,9 @@ internal val SETTINGS_SCRIPT = """
 
     var testTmdbButton = target.closest('[${SettingsHtml.Attr.DATA_TEST}="${SettingsHtml.Doc.TEST_KIND_TMDB}"]');
     if (testTmdbButton) {
-      var tokenInput = document.getElementById('$KEY_TMDB_READ_TOKEN');
+      var tokenInput = document.getElementById('${KEY_TMDB_READ_TOKEN}');
       var typedToken = tokenInput ? tokenInput.value.trim() : '';
-      var hasSavedToken = tokenInput && tokenInput.dataset.hasSaved === '$FLAG_TRUE';
+      var hasSavedToken = tokenInput && tokenInput.dataset.hasSaved === '${FLAG_TRUE}';
       runTest(
         testTmdbButton,
         document.getElementById('${SettingsHtml.Id.TEST_RESULT_TMDB}'),
@@ -311,11 +353,11 @@ internal val SETTINGS_SCRIPT = """
 
     var testOmdbButton = target.closest('[${SettingsHtml.Attr.DATA_TEST}="${SettingsHtml.Doc.TEST_KIND_OMDB}"]');
     if (testOmdbButton) {
-      var omdbInput = document.getElementById('$KEY_OMDB_API_KEY');
+      var omdbInput = document.getElementById('${KEY_OMDB_API_KEY}');
       var clearOmdbCheckbox = document.getElementById('${KEY_OMDB_API_KEY.clearKey()}');
       var omdbCleared = Boolean(clearOmdbCheckbox && clearOmdbCheckbox.checked);
       var omdbTyped = omdbInput ? omdbInput.value.trim() : '';
-      var omdbHasSaved = omdbInput && omdbInput.dataset.hasSaved === '$FLAG_TRUE';
+      var omdbHasSaved = omdbInput && omdbInput.dataset.hasSaved === '${FLAG_TRUE}';
       runTest(
         testOmdbButton,
         document.getElementById('${SettingsHtml.Id.TEST_RESULT_OMDB}'),
@@ -333,26 +375,26 @@ internal val SETTINGS_SCRIPT = """
       renumberIndexers();
       var testIndexerCard = testIndexerButton.closest('[${SettingsHtml.Attr.DATA_INDEXER_CARD}]');
       var indexerResultElement = testIndexerCard.querySelector('[${SettingsHtml.Attr.DATA_TEST_RESULT}]');
-      var indexerUrl = testIndexerCard.querySelector('[${SettingsHtml.Attr.DATA_PART}="$SUFFIX_URL"]').value.trim();
-      var indexerKeyInput = testIndexerCard.querySelector('[${SettingsHtml.Attr.DATA_PART}="$SUFFIX_API_KEY"]');
-      var clearKeySel = '[${SettingsHtml.Attr.DATA_PART}="$PART_CLEAR_API_KEY"]';
+      var indexerUrl = testIndexerCard.querySelector('[${SettingsHtml.Attr.DATA_PART}="${SUFFIX_URL}"]').value.trim();
+      var indexerKeyInput = testIndexerCard.querySelector('[${SettingsHtml.Attr.DATA_PART}="${SUFFIX_API_KEY}"]');
+      var clearKeySel = '[${SettingsHtml.Attr.DATA_PART}="${PART_CLEAR_API_KEY}"]';
       var indexerClearCheckbox = testIndexerCard.querySelector(clearKeySel);
       var indexerCleared = Boolean(indexerClearCheckbox && indexerClearCheckbox.checked);
       var indexerTypedKey = indexerKeyInput ? indexerKeyInput.value : '';
-      var indexerHasSaved = testIndexerCard.dataset.savedHasKey === '$FLAG_TRUE';
-      var sourceSlotSel = '[${SettingsHtml.Attr.DATA_PART}="$SUFFIX_SOURCE_SLOT"]';
+      var indexerHasSaved = testIndexerCard.dataset.savedHasKey === '${FLAG_TRUE}';
+      var sourceSlotSel = '[${SettingsHtml.Attr.DATA_PART}="${SUFFIX_SOURCE_SLOT}"]';
       var indexerSourceRaw = testIndexerCard.querySelector(sourceSlotSel).value.trim();
       var indexerSavedSlot = (!indexerCleared && indexerHasSaved && /^\d+$/.test(indexerSourceRaw))
         ? Number(indexerSourceRaw)
         : null;
-      var indexerTimeoutInput = testIndexerCard.querySelector('[${SettingsHtml.Attr.DATA_PART}="$SUFFIX_TIMEOUT"]');
+      var indexerTimeoutInput = testIndexerCard.querySelector('[${SettingsHtml.Attr.DATA_PART}="${SUFFIX_TIMEOUT}"]');
       var indexerTimeoutRaw = indexerTimeoutInput ? indexerTimeoutInput.value.trim() : '';
       var indexerTimeout = parseOptionalInteger(
         indexerTimeoutRaw,
-        $MIN_INDEXER_TIMEOUT_SECONDS,
-        $MAX_INDEXER_TIMEOUT_SECONDS,
+        ${MIN_INDEXER_TIMEOUT_SECONDS},
+        ${MAX_INDEXER_TIMEOUT_SECONDS},
         indexerTimeoutInput ? indexerTimeoutInput.id : '',
-        'Timeout must be between $MIN_INDEXER_TIMEOUT_SECONDS and $MAX_INDEXER_TIMEOUT_SECONDS seconds.',
+        'Timeout must be between ${MIN_INDEXER_TIMEOUT_SECONDS} and ${MAX_INDEXER_TIMEOUT_SECONDS} seconds.',
         indexerResultElement
       );
       if (indexerTimeout === false) return;
@@ -375,24 +417,24 @@ internal val SETTINGS_SCRIPT = """
     var testUsenetPrimaryButton = target.closest(testUsenetPrimarySel);
     if (testUsenetPrimaryButton) {
       var primaryResultElement = document.getElementById('${SettingsHtml.Id.TEST_RESULT_USENET_PRIMARY}');
-      var primaryHost = document.getElementById('$KEY_USENET_HOST').value.trim();
-      var primaryPortRaw = document.getElementById('$KEY_USENET_PORT').value.trim();
+      var primaryHost = document.getElementById('${KEY_USENET_HOST}').value.trim();
+      var primaryPortRaw = document.getElementById('${KEY_USENET_PORT}').value.trim();
       var primaryPort = parseOptionalInteger(
         primaryPortRaw,
-        $MIN_PORT,
-        $MAX_PORT,
-        '$KEY_USENET_PORT',
-        'Port must be a whole number from $MIN_PORT to $MAX_PORT.',
+        ${MIN_PORT},
+        ${MAX_PORT},
+        '${KEY_USENET_PORT}',
+        'Port must be a whole number from ${MIN_PORT} to ${MAX_PORT}.',
         primaryResultElement
       );
       if (primaryPort === false) return;
-      var primaryTls = document.getElementById('$KEY_USENET_TLS').checked;
-      var primaryUsername = document.getElementById('$KEY_USENET_USER').value;
-      var primaryPasswordInput = document.getElementById('$KEY_USENET_PASS');
+      var primaryTls = document.getElementById('${KEY_USENET_TLS}').checked;
+      var primaryUsername = document.getElementById('${KEY_USENET_USER}').value;
+      var primaryPasswordInput = document.getElementById('${KEY_USENET_PASS}');
       var primaryPassword = primaryPasswordInput ? primaryPasswordInput.value : '';
       var primaryClearCheckbox = document.getElementById('${KEY_USENET_PASS.clearKey()}');
       var primaryCleared = Boolean(primaryClearCheckbox && primaryClearCheckbox.checked);
-      var primaryHasSaved = primaryPasswordInput && primaryPasswordInput.dataset.hasSaved === '$FLAG_TRUE';
+      var primaryHasSaved = primaryPasswordInput && primaryPasswordInput.dataset.hasSaved === '${FLAG_TRUE}';
       var useSavedPrimary = !primaryCleared && !primaryPassword.trim() && primaryHasSaved;
       runTest(
         testUsenetPrimaryButton,
@@ -416,27 +458,27 @@ internal val SETTINGS_SCRIPT = """
       renumberBlocks();
       var testBlockCard = testUsenetBlockButton.closest('[${SettingsHtml.Attr.DATA_BLOCK_CARD}]');
       var blockResultElement = testBlockCard.querySelector('[${SettingsHtml.Attr.DATA_TEST_RESULT}]');
-      var blockHost = testBlockCard.querySelector('[${SettingsHtml.Attr.DATA_PART}="$SUFFIX_HOST"]').value.trim();
-      var blockPortInput = testBlockCard.querySelector('[${SettingsHtml.Attr.DATA_PART}="$SUFFIX_PORT"]');
+      var blockHost = testBlockCard.querySelector('[${SettingsHtml.Attr.DATA_PART}="${SUFFIX_HOST}"]').value.trim();
+      var blockPortInput = testBlockCard.querySelector('[${SettingsHtml.Attr.DATA_PART}="${SUFFIX_PORT}"]');
       var blockPortRaw = blockPortInput ? blockPortInput.value.trim() : '';
       var blockPort = parseOptionalInteger(
         blockPortRaw,
-        $MIN_PORT,
-        $MAX_PORT,
+        ${MIN_PORT},
+        ${MAX_PORT},
         blockPortInput ? blockPortInput.id : '',
-        'Port must be a whole number from $MIN_PORT to $MAX_PORT.',
+        'Port must be a whole number from ${MIN_PORT} to ${MAX_PORT}.',
         blockResultElement
       );
       if (blockPort === false) return;
-      var blockTls = testBlockCard.querySelector('[${SettingsHtml.Attr.DATA_PART}="$SUFFIX_TLS"]').checked;
-      var blockUsername = testBlockCard.querySelector('[${SettingsHtml.Attr.DATA_PART}="$SUFFIX_USER"]').value;
-      var blockPasswordInput = testBlockCard.querySelector('[${SettingsHtml.Attr.DATA_PART}="$SUFFIX_PASS"]');
+      var blockTls = testBlockCard.querySelector('[${SettingsHtml.Attr.DATA_PART}="${SUFFIX_TLS}"]').checked;
+      var blockUsername = testBlockCard.querySelector('[${SettingsHtml.Attr.DATA_PART}="${SUFFIX_USER}"]').value;
+      var blockPasswordInput = testBlockCard.querySelector('[${SettingsHtml.Attr.DATA_PART}="${SUFFIX_PASS}"]');
       var blockPassword = blockPasswordInput ? blockPasswordInput.value : '';
-      var clearPassSel = '[${SettingsHtml.Attr.DATA_PART}="$PART_CLEAR_PASS"]';
+      var clearPassSel = '[${SettingsHtml.Attr.DATA_PART}="${PART_CLEAR_PASS}"]';
       var blockClearCheckbox = testBlockCard.querySelector(clearPassSel);
       var blockCleared = Boolean(blockClearCheckbox && blockClearCheckbox.checked);
-      var blockHasSaved = testBlockCard.dataset.savedHasPass === '$FLAG_TRUE';
-      var blockSourceSel = '[${SettingsHtml.Attr.DATA_PART}="$SUFFIX_SOURCE_SLOT"]';
+      var blockHasSaved = testBlockCard.dataset.savedHasPass === '${FLAG_TRUE}';
+      var blockSourceSel = '[${SettingsHtml.Attr.DATA_PART}="${SUFFIX_SOURCE_SLOT}"]';
       var blockSourceRaw = testBlockCard.querySelector(blockSourceSel).value.trim();
       var blockSavedSlot = (!blockCleared && !blockPassword.trim() && blockHasSaved && /^\d+$/.test(blockSourceRaw))
         ? Number(blockSourceRaw)
@@ -493,13 +535,13 @@ internal val SETTINGS_SCRIPT = """
 
   form.addEventListener('change', function (event) {
     var target = event.target;
-    if (target.id === '$KEY_USENET_TLS' || target.dataset.part === '$SUFFIX_TLS') {
-      target.dataset.tlsManual = '$FLAG_TRUE';
+    if (target.id === '${KEY_USENET_TLS}' || target.dataset.part === '${SUFFIX_TLS}') {
+      target.dataset.tlsManual = '${FLAG_TRUE}';
       return;
     }
     var indexerCardSel = '[${SettingsHtml.Attr.DATA_INDEXER_CARD}]';
-    if (target.dataset.part === '$SUFFIX_ENABLED' && indexerList && target.closest(indexerCardSel)) {
-      var enabledSel = indexerCardSel + ' [${SettingsHtml.Attr.DATA_PART}="$SUFFIX_ENABLED"]';
+    if (target.dataset.part === '${SUFFIX_ENABLED}' && indexerList && target.closest(indexerCardSel)) {
+      var enabledSel = indexerCardSel + ' [${SettingsHtml.Attr.DATA_PART}="${SUFFIX_ENABLED}"]';
       var anyEnabled = Array.prototype.slice.call(
         indexerList.querySelectorAll(enabledSel)
       ).some(function (checkbox) { return checkbox.checked; });
@@ -518,23 +560,23 @@ internal val SETTINGS_SCRIPT = """
 
   form.addEventListener('input', function (event) {
     var target = event.target;
-    if (target.id === '$KEY_USENET_PORT') {
-      var primaryTlsCheckbox = document.getElementById('$KEY_USENET_TLS');
-      if (primaryTlsCheckbox && primaryTlsCheckbox.dataset.tlsManual !== '$FLAG_TRUE') {
-        primaryTlsCheckbox.checked = target.value.trim() !== '$PLAIN_NNTP_PORT';
+    if (target.id === '${KEY_USENET_PORT}') {
+      var primaryTlsCheckbox = document.getElementById('${KEY_USENET_TLS}');
+      if (primaryTlsCheckbox && primaryTlsCheckbox.dataset.tlsManual !== '${FLAG_TRUE}') {
+        primaryTlsCheckbox.checked = target.value.trim() !== '${PLAIN_NNTP_PORT}';
       }
-    } else if (target.dataset.part === '$SUFFIX_PORT') {
+    } else if (target.dataset.part === '${SUFFIX_PORT}') {
       var portBlockCard = target.closest('[${SettingsHtml.Attr.DATA_BLOCK_CARD}]');
       var blockTlsCheckbox = portBlockCard
-        ? portBlockCard.querySelector('[${SettingsHtml.Attr.DATA_PART}="$SUFFIX_TLS"]')
+        ? portBlockCard.querySelector('[${SettingsHtml.Attr.DATA_PART}="${SUFFIX_TLS}"]')
         : null;
-      if (blockTlsCheckbox && blockTlsCheckbox.dataset.tlsManual !== '$FLAG_TRUE') {
-        blockTlsCheckbox.checked = target.value.trim() !== '$PLAIN_NNTP_PORT';
+      if (blockTlsCheckbox && blockTlsCheckbox.dataset.tlsManual !== '${FLAG_TRUE}') {
+        blockTlsCheckbox.checked = target.value.trim() !== '${PLAIN_NNTP_PORT}';
       }
     }
 
     var indexerCard = target.closest('[${SettingsHtml.Attr.DATA_INDEXER_CARD}]');
-    if (indexerCard && (target.dataset.part === '$SUFFIX_NAME' || target.dataset.part === '$SUFFIX_URL')) {
+    if (indexerCard && (target.dataset.part === '${SUFFIX_NAME}' || target.dataset.part === '${SUFFIX_URL}')) {
       var indexerCards = Array.prototype.slice.call(
         indexerList.querySelectorAll('[${SettingsHtml.Attr.DATA_INDEXER_CARD}]')
       );
@@ -542,7 +584,7 @@ internal val SETTINGS_SCRIPT = """
     }
 
     var blockCard = target.closest('[${SettingsHtml.Attr.DATA_BLOCK_CARD}]');
-    if (blockCard && target.dataset.part === '$SUFFIX_HOST') {
+    if (blockCard && target.dataset.part === '${SUFFIX_HOST}') {
       var blockCards = Array.prototype.slice.call(
         blockList.querySelectorAll('[${SettingsHtml.Attr.DATA_BLOCK_CARD}]')
       );
@@ -550,7 +592,7 @@ internal val SETTINGS_SCRIPT = """
     }
 
     if (target.type === 'password' && target.value.length > 0) {
-      var clearCheckbox = document.getElementById('$CLEAR_PREFIX' + target.id);
+      var clearCheckbox = document.getElementById('${CLEAR_PREFIX}' + target.id);
       var group = target.closest('.${SettingsHtml.Css.FIELD_GROUP}');
       if (!clearCheckbox && group) {
         clearCheckbox = group.querySelector('input[type="checkbox"][${SettingsHtml.Attr.DATA_CLEAR_TARGET}]');
@@ -560,7 +602,7 @@ internal val SETTINGS_SCRIPT = """
 
     if (target.id) {
       clearFieldError(target.id);
-      if (target.id === '$KEY_NZBCAST_PASSWORD') clearFieldError('$KEY_NZBCAST_PASSWORD_CONFIRM');
+      if (target.id === '${KEY_NZBCAST_PASSWORD}') clearFieldError('${KEY_NZBCAST_PASSWORD_CONFIRM}');
       refreshSectionBadges();
     }
   });
@@ -761,23 +803,23 @@ internal val SETTINGS_SCRIPT = """
     }
 
     function validateIndexerApiKey(card, prefix, trimmedUrl) {
-      var apiKeyValue = card.querySelector('[${SettingsHtml.Attr.DATA_PART}="$SUFFIX_API_KEY"]').value;
+      var apiKeyValue = card.querySelector('[${SettingsHtml.Attr.DATA_PART}="${SUFFIX_API_KEY}"]').value;
       if (hasLineBreak(apiKeyValue)) {
-        addError(prefix + '$SUFFIX_API_KEY', SECTION_INDEXERS, 'API key must not contain line breaks.');
+        addError(prefix + '${SUFFIX_API_KEY}', SECTION_INDEXERS, 'API key must not contain line breaks.');
         return;
       }
-      var clearCheckbox = card.querySelector('[${SettingsHtml.Attr.DATA_PART}="$PART_CLEAR_API_KEY"]');
+      var clearCheckbox = card.querySelector('[${SettingsHtml.Attr.DATA_PART}="${PART_CLEAR_API_KEY}"]');
       var cleared = Boolean(clearCheckbox && clearCheckbox.checked);
-      var hasSaved = card.dataset.savedHasKey === '$FLAG_TRUE';
+      var hasSaved = card.dataset.savedHasKey === '${FLAG_TRUE}';
       var savedUrl = (card.dataset.savedUrl || '').trim();
-      var sourceSlot = card.querySelector('[${SettingsHtml.Attr.DATA_PART}="$SUFFIX_SOURCE_SLOT"]').value.trim();
+      var sourceSlot = card.querySelector('[${SettingsHtml.Attr.DATA_PART}="${SUFFIX_SOURCE_SLOT}"]').value.trim();
       var hasTypedKey = !cleared && apiKeyValue.trim().length > 0;
       var hasRetainedKey = !cleared && apiKeyValue.trim().length === 0 &&
         hasSaved && sourceSlot.length > 0 && trimmedUrl === savedUrl;
       if (hasTypedKey || hasRetainedKey) return;
       var urlChanged = hasSaved && sourceSlot.length > 0 && savedUrl !== trimmedUrl;
       addError(
-        prefix + '$SUFFIX_API_KEY',
+        prefix + '${SUFFIX_API_KEY}',
         SECTION_INDEXERS,
         urlChanged ? 'Enter an API key for the new indexer URL.' : 'Indexer API key is required.'
       );
@@ -785,74 +827,74 @@ internal val SETTINGS_SCRIPT = """
 
     function validateIndexerCard(card, index) {
       var prefix = indexerPrefix(index + 1);
-      var nameValue = card.querySelector('[${SettingsHtml.Attr.DATA_PART}="$SUFFIX_NAME"]').value;
-      var urlValue = card.querySelector('[${SettingsHtml.Attr.DATA_PART}="$SUFFIX_URL"]').value;
-      var timeoutValue = card.querySelector('[${SettingsHtml.Attr.DATA_PART}="$SUFFIX_TIMEOUT"]').value;
+      var nameValue = card.querySelector('[${SettingsHtml.Attr.DATA_PART}="${SUFFIX_NAME}"]').value;
+      var urlValue = card.querySelector('[${SettingsHtml.Attr.DATA_PART}="${SUFFIX_URL}"]').value;
+      var timeoutValue = card.querySelector('[${SettingsHtml.Attr.DATA_PART}="${SUFFIX_TIMEOUT}"]').value;
       if (hasLineBreak(nameValue)) {
-        addError(prefix + '$SUFFIX_NAME', SECTION_INDEXERS, 'Indexer name must not contain line breaks.');
+        addError(prefix + '${SUFFIX_NAME}', SECTION_INDEXERS, 'Indexer name must not contain line breaks.');
       }
-      validateIndexerUrl(urlValue, prefix + '$SUFFIX_URL');
+      validateIndexerUrl(urlValue, prefix + '${SUFFIX_URL}');
       validateIndexerApiKey(card, prefix, urlValue.trim());
       validateIntegerRange(
         timeoutValue,
-        prefix + '$SUFFIX_TIMEOUT',
+        prefix + '${SUFFIX_TIMEOUT}',
         SECTION_INDEXERS,
         'Timeout',
-        $MIN_INDEXER_TIMEOUT_SECONDS,
-        $MAX_INDEXER_TIMEOUT_SECONDS,
-        'Timeout must be between $MIN_INDEXER_TIMEOUT_SECONDS and $MAX_INDEXER_TIMEOUT_SECONDS seconds.'
+        ${MIN_INDEXER_TIMEOUT_SECONDS},
+        ${MAX_INDEXER_TIMEOUT_SECONDS},
+        'Timeout must be between ${MIN_INDEXER_TIMEOUT_SECONDS} and ${MAX_INDEXER_TIMEOUT_SECONDS} seconds.'
       );
     }
 
     function validateBlockCard(card, index) {
       var prefix = blockPrefix(index + 1);
-      var blockHost = card.querySelector('[${SettingsHtml.Attr.DATA_PART}="$SUFFIX_HOST"]').value;
-      var blockPort = card.querySelector('[${SettingsHtml.Attr.DATA_PART}="$SUFFIX_PORT"]').value;
-      var blockUsername = card.querySelector('[${SettingsHtml.Attr.DATA_PART}="$SUFFIX_USER"]').value;
-      var blockPassword = card.querySelector('[${SettingsHtml.Attr.DATA_PART}="$SUFFIX_PASS"]').value;
-      var blockConnections = card.querySelector('[${SettingsHtml.Attr.DATA_PART}="$SUFFIX_CONNECTIONS"]').value;
+      var blockHost = card.querySelector('[${SettingsHtml.Attr.DATA_PART}="${SUFFIX_HOST}"]').value;
+      var blockPort = card.querySelector('[${SettingsHtml.Attr.DATA_PART}="${SUFFIX_PORT}"]').value;
+      var blockUsername = card.querySelector('[${SettingsHtml.Attr.DATA_PART}="${SUFFIX_USER}"]').value;
+      var blockPassword = card.querySelector('[${SettingsHtml.Attr.DATA_PART}="${SUFFIX_PASS}"]').value;
+      var blockConnections = card.querySelector('[${SettingsHtml.Attr.DATA_PART}="${SUFFIX_CONNECTIONS}"]').value;
 
-      validateHostField(blockHost, prefix + '$SUFFIX_HOST', 'Block server host is required.');
-      validateIntegerRange(blockPort, prefix + '$SUFFIX_PORT', SECTION_USENET, 'Port', $MIN_PORT, $MAX_PORT);
+      validateHostField(blockHost, prefix + '${SUFFIX_HOST}', 'Block server host is required.');
+      validateIntegerRange(blockPort, prefix + '${SUFFIX_PORT}', SECTION_USENET, 'Port', ${MIN_PORT}, ${MAX_PORT});
       if (hasLineBreak(blockUsername)) {
-        addError(prefix + '$SUFFIX_USER', SECTION_USENET, 'Username must not contain line breaks.');
+        addError(prefix + '${SUFFIX_USER}', SECTION_USENET, 'Username must not contain line breaks.');
       }
       if (hasLineBreak(blockPassword)) {
-        addError(prefix + '$SUFFIX_PASS', SECTION_USENET, 'Password must not contain line breaks.');
+        addError(prefix + '${SUFFIX_PASS}', SECTION_USENET, 'Password must not contain line breaks.');
       }
       validateIntegerRange(
         blockConnections,
-        prefix + '$SUFFIX_CONNECTIONS',
+        prefix + '${SUFFIX_CONNECTIONS}',
         SECTION_USENET,
         'Connections',
-        $MIN_CONNECTIONS,
-        $MAX_CONNECTIONS
+        ${MIN_CONNECTIONS},
+        ${MAX_CONNECTIONS}
       );
     }
 
     function validateHostnamesField(hostnamesValue) {
       if (hasLineBreak(hostnamesValue) || hasControlCharacters(hostnamesValue)) {
-        addError('$KEY_NZBCAST_HOSTNAMES', SECTION_ACCESS, 'Hostnames must not contain control characters.');
+        addError('${KEY_NZBCAST_HOSTNAMES}', SECTION_ACCESS, 'Hostnames must not contain control characters.');
         return;
       }
       if (!hostnamesValue.trim()) return;
       var tokens = hostnamesValue.split(/[,\s]+/).map(function (token) { return token.trim(); }).filter(Boolean);
       var badToken = tokens.find(function (token) { return !isValidHostOrIp(token); });
       if (badToken) {
-        addError('$KEY_NZBCAST_HOSTNAMES', SECTION_ACCESS, 'Invalid hostname or IP address: ' + badToken + '.');
+        addError('${KEY_NZBCAST_HOSTNAMES}', SECTION_ACCESS, 'Invalid hostname or IP address: ' + badToken + '.');
       }
     }
 
-    var tmdbInput = document.getElementById('$KEY_TMDB_READ_TOKEN');
+    var tmdbInput = document.getElementById('${KEY_TMDB_READ_TOKEN}');
     var tmdbValue = tmdbInput ? tmdbInput.value : '';
     if (hasLineBreak(tmdbValue)) {
-      addError('$KEY_TMDB_READ_TOKEN', SECTION_CATALOG, 'TMDB token must not contain line breaks.');
-    } else if (!tmdbValue.trim() && (!tmdbInput || tmdbInput.dataset.hasSaved !== '$FLAG_TRUE')) {
-      addError('$KEY_TMDB_READ_TOKEN', SECTION_CATALOG, 'TMDB read access token is required.');
+      addError('${KEY_TMDB_READ_TOKEN}', SECTION_CATALOG, 'TMDB token must not contain line breaks.');
+    } else if (!tmdbValue.trim() && (!tmdbInput || tmdbInput.dataset.hasSaved !== '${FLAG_TRUE}')) {
+      addError('${KEY_TMDB_READ_TOKEN}', SECTION_CATALOG, 'TMDB read access token is required.');
     }
-    var omdbInput = document.getElementById('$KEY_OMDB_API_KEY');
+    var omdbInput = document.getElementById('${KEY_OMDB_API_KEY}');
     if (omdbInput && hasLineBreak(omdbInput.value)) {
-      addError('$KEY_OMDB_API_KEY', SECTION_CATALOG, 'OMDb API key must not contain line breaks.');
+      addError('${KEY_OMDB_API_KEY}', SECTION_CATALOG, 'OMDb API key must not contain line breaks.');
     }
 
     var indexerCards = Array.prototype.slice.call(
@@ -861,7 +903,7 @@ internal val SETTINGS_SCRIPT = """
     if (indexerCards.length === 0) {
       addError(INDEXERS_ERROR_FIELD, SECTION_INDEXERS, 'At least one indexer is required.');
     } else if (!indexerCards.some(function (card) {
-      var checkbox = card.querySelector('[${SettingsHtml.Attr.DATA_PART}="$SUFFIX_ENABLED"]');
+      var checkbox = card.querySelector('[${SettingsHtml.Attr.DATA_PART}="${SUFFIX_ENABLED}"]');
       return checkbox && checkbox.checked;
     })) {
       addError(INDEXERS_ERROR_FIELD, SECTION_INDEXERS, 'At least one indexer must be enabled.');
@@ -869,31 +911,31 @@ internal val SETTINGS_SCRIPT = """
     indexerCards.forEach(validateIndexerCard);
 
     validateHostField(
-      document.getElementById('$KEY_USENET_HOST').value,
-      '$KEY_USENET_HOST',
+      document.getElementById('${KEY_USENET_HOST}').value,
+      '${KEY_USENET_HOST}',
       'Usenet host is required.'
     );
     validateIntegerRange(
-      document.getElementById('$KEY_USENET_PORT').value,
-      '$KEY_USENET_PORT',
+      document.getElementById('${KEY_USENET_PORT}').value,
+      '${KEY_USENET_PORT}',
       SECTION_USENET,
       'Port',
-      $MIN_PORT,
-      $MAX_PORT
+      ${MIN_PORT},
+      ${MAX_PORT}
     );
-    if (hasLineBreak(document.getElementById('$KEY_USENET_USER').value)) {
-      addError('$KEY_USENET_USER', SECTION_USENET, 'Username must not contain line breaks.');
+    if (hasLineBreak(document.getElementById('${KEY_USENET_USER}').value)) {
+      addError('${KEY_USENET_USER}', SECTION_USENET, 'Username must not contain line breaks.');
     }
-    if (hasLineBreak(document.getElementById('$KEY_USENET_PASS').value)) {
-      addError('$KEY_USENET_PASS', SECTION_USENET, 'Password must not contain line breaks.');
+    if (hasLineBreak(document.getElementById('${KEY_USENET_PASS}').value)) {
+      addError('${KEY_USENET_PASS}', SECTION_USENET, 'Password must not contain line breaks.');
     }
     validateIntegerRange(
-      document.getElementById('$KEY_USENET_CONNECTIONS').value,
-      '$KEY_USENET_CONNECTIONS',
+      document.getElementById('${KEY_USENET_CONNECTIONS}').value,
+      '${KEY_USENET_CONNECTIONS}',
       SECTION_USENET,
       'Connections',
-      $MIN_CONNECTIONS,
-      $MAX_CONNECTIONS
+      ${MIN_CONNECTIONS},
+      ${MAX_CONNECTIONS}
     );
 
     var blockCards = Array.prototype.slice.call(
@@ -901,19 +943,19 @@ internal val SETTINGS_SCRIPT = """
     );
     blockCards.forEach(validateBlockCard);
 
-    var passwordValue = document.getElementById('$KEY_NZBCAST_PASSWORD').value;
-    var passwordConfirmValue = document.getElementById('$KEY_NZBCAST_PASSWORD_CONFIRM').value;
+    var passwordValue = document.getElementById('${KEY_NZBCAST_PASSWORD}').value;
+    var passwordConfirmValue = document.getElementById('${KEY_NZBCAST_PASSWORD_CONFIRM}').value;
     if (hasLineBreak(passwordValue)) {
-      addError('$KEY_NZBCAST_PASSWORD', SECTION_ACCESS, 'Password must not contain line breaks.');
+      addError('${KEY_NZBCAST_PASSWORD}', SECTION_ACCESS, 'Password must not contain line breaks.');
     }
     if (hasLineBreak(passwordConfirmValue)) {
-      addError('$KEY_NZBCAST_PASSWORD_CONFIRM', SECTION_ACCESS, 'Password confirmation must not contain line breaks.');
+      addError('${KEY_NZBCAST_PASSWORD_CONFIRM}', SECTION_ACCESS, 'Password confirmation must not contain line breaks.');
     }
     if ((passwordValue.trim().length > 0 || passwordConfirmValue.trim().length > 0) &&
         passwordValue.trim() !== passwordConfirmValue.trim()) {
-      addError('$KEY_NZBCAST_PASSWORD_CONFIRM', SECTION_ACCESS, 'Passwords do not match.');
+      addError('${KEY_NZBCAST_PASSWORD_CONFIRM}', SECTION_ACCESS, 'Passwords do not match.');
     }
-    validateHostnamesField(document.getElementById('$KEY_NZBCAST_HOSTNAMES').value);
+    validateHostnamesField(document.getElementById('${KEY_NZBCAST_HOSTNAMES}').value);
 
     errors.forEach(function (error) {
       setFieldError(error.field, error.message);
@@ -943,7 +985,7 @@ internal val SETTINGS_SCRIPT = """
     var buttons = Array.prototype.slice.call(document.querySelectorAll('[${SettingsHtml.Attr.DATA_HEALTH_CHECK}]'));
     buttons.forEach(function (button) {
       button.addEventListener('click', function () {
-        var endpoint = button.dataset.healthCheck || '$ROUTE_HEALTH';
+        var endpoint = button.dataset.healthCheck || '${ROUTE_HEALTH}';
         var icon = button.querySelector('[${SettingsHtml.Attr.DATA_HEALTH_ICON}]');
         button.disabled = true;
         button.title = 'Checking health...';
@@ -989,7 +1031,7 @@ internal val SETTINGS_SCRIPT = """
     var button = document.querySelector('[${SettingsHtml.Attr.DATA_RESET_FAILED}]');
     if (!button) return;
     button.addEventListener('click', function () {
-      var endpoint = button.dataset.resetFailed || '$ROUTE_RESET_FAILED';
+      var endpoint = button.dataset.resetFailed || '${ROUTE_RESET_FAILED}';
       var counts = document.getElementById('${SettingsHtml.Id.FAILED_COUNTS}');
       var status = document.getElementById('${SettingsHtml.Id.RESET_FAILED_STATUS}');
       button.disabled = true;
