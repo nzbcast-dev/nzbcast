@@ -454,6 +454,37 @@ class BrowseQueryTest {
         assertEquals(emptyList(), names(animation.copy(onlyUnknownTypes = true)))
     }
 
+    @Test
+    fun `combined recently added row returns empty while per-library date-created sorting still returns titles`() =
+        runBlocking {
+            val show = core.addTitle(
+                type = MediaType.SHOW,
+                tmdbId = 50,
+            ).summary
+            val movie = core.addTitle(
+                type = MediaType.MOVIE,
+                tmdbId = 51,
+            ).summary
+            core.trendingByList[TrendingList.SHOWS] = listOf(show)
+            core.trendingByList[TrendingList.MOVIES] = listOf(movie)
+
+            val combinedRecentlyAdded = ItemsQuery(
+                types = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES),
+                sortBy = listOf(ItemSortBy.DATE_CREATED),
+                sortOrder = SortOrder.DESCENDING,
+            )
+
+            assertEquals(emptyList(), names(combinedRecentlyAdded))
+            assertEquals(
+                expected = listOf("Title 50"),
+                actual = names(combinedRecentlyAdded.copy(parent = ItemRef.ShowsView)),
+            )
+            assertEquals(
+                expected = listOf("Title 51"),
+                actual = names(combinedRecentlyAdded.copy(parent = ItemRef.MoviesView)),
+            )
+        }
+
     private suspend fun names(query: ItemsQuery): List<String>? = itemsPage(
         query = query,
         core = core,

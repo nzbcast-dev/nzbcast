@@ -132,6 +132,7 @@ internal suspend fun itemsPage(
 
             titles.top(query) ?: return null
         }
+        query.wantsRecentlyAddedRow -> return JellyfinItemPage.EMPTY
         parent == null ||
             parent == ItemRef.ShowsView ||
             parent == ItemRef.MoviesView ||

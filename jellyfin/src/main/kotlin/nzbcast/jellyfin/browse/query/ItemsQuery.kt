@@ -48,6 +48,20 @@ internal data class ItemsQuery(
     val wantsGenre: Boolean
         get() = parent is ItemRef.Genre || genreIds.isNotEmpty() || genreNames.isNotEmpty()
 
+    /**
+     * True when the client is asking for the combined cross-library "Recently Added" home row (no parent library,
+     * sorted by date created, with no search, genre, favorites, or resumable filter). Returning an empty page hides
+     * that duplicate row in Swiftfin while keeping per-library "Latest in Shows / Movies / Anime" intact.
+     */
+    val wantsRecentlyAddedRow: Boolean
+        get() = parent == null &&
+            ids.isEmpty() &&
+            searchTerm == null &&
+            !wantsGenre &&
+            !wantsFavorites &&
+            ItemFilter.IS_RESUMABLE !in filters &&
+            sortBy.firstOrNull() == ItemSortBy.DATE_CREATED
+
     /** Whether the answer depends on what lists of titles leave out, so each title has to be loaded in full. */
     val wantsDetails: Boolean
         get() = isPlayed != null ||
