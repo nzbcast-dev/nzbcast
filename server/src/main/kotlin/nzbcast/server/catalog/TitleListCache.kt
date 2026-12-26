@@ -22,7 +22,7 @@ private val LIST_TTL: Duration = Duration.ofHours(1)
  * TMDB lists read page by page, only as far as asked for, and kept for [LIST_TTL], so a client that scrolls sees one
  * list that does not shift under it.
  */
-internal class TitleListCache(private val clock: () -> Instant = Instant::now) {
+class TitleListCache(private val clock: () -> Instant = Instant::now) {
     private class ReadList(val freshUntil: Instant) {
         val lock = Mutex()
         val titles = LinkedHashMap<Any, TitleSummary>()

@@ -1,0 +1,26 @@
+package nzbcast.server.sources
+
+import nzbcast.server.Settings
+import org.koin.core.module.Module
+import org.koin.dsl.module
+import kotlin.time.Duration.Companion.seconds
+
+internal fun sourcesModule(settings: Settings): Module = module {
+    single {
+        SourceService(
+            tmdb = get(),
+            indexers = settings.indexers.map { indexer ->
+                NewznabClient(
+                    http = get(),
+                    baseUrl = indexer.url,
+                    apiKey = indexer.apiKey,
+                    timeout = indexer.timeoutSeconds.seconds,
+                )
+            },
+            language = settings.languages.audio,
+            failedReleases = get(),
+            seriesReleaseGroups = get(),
+            maxQuality = settings.maxQuality,
+        )
+    }
+}

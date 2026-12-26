@@ -22,8 +22,6 @@ import nzbcast.server.library.UnavailableStore
 import nzbcast.server.parseEnabled
 import nzbcast.server.sources.NewznabClient
 import nzbcast.shared.IndexerStatus
-import org.koin.ktor.ext.getKoin
-import org.koin.ktor.ext.inject
 import kotlin.system.exitProcess
 import kotlin.time.Duration.Companion.seconds
 
@@ -39,82 +37,29 @@ private const val QUERY_SAVED = "saved"
  * A sectioned web form on the LAN for the server's keys and addresses. Saving validates inputs, rewrites server.env,
  * and calls [restart] so the new values take effect.
  */
-fun Route.settingsRoutes(
-    settings: Settings,
-    restart: () -> Unit = ::restartSoon,
+class SettingsRoutes(
+    private val settings: Settings,
+    private val http: Lazy<HttpClient>,
+    private val failedReleases: FailedReleaseStore? = null,
+    private val unavailable: UnavailableStore? = null,
+    private val restart: () -> Unit = ::restartSoon,
 ) {
-    // Resolved on first request, so the server starts (and /health answers) before it is configured.
-    val http by inject<HttpClient>()
-
-    suspend fun failedReleaseCount(): Long = getKoin().getOrNull<FailedReleaseStore>()?.count() ?: 0L
-
-    suspend fun unavailableTitleCount(): Long = getKoin().getOrNull<UnavailableStore>()?.count() ?: 0L
-
-    get(ROUTE_SETTINGS) {
-        val savedValues = readEnvironment(settings.environmentFile)
-        val savedBanner = call.request.queryParameters[QUERY_SAVED] == FLAG_TRUE
-        val status = if (savedBanner) null else http.indexerStatus(savedValues)
-        val failedCount = failedReleaseCount()
-        val unavailableCount = unavailableTitleCount()
-        call.respondHtml {
-            settingsPage(
-                savedValues = savedValues,
-                submittedForm = null,
-                indexers = SettingsValidator.indexerRowsFromEnvironment(savedValues),
-                blocks = SettingsValidator.blockRowsFromEnvironment(savedValues),
-                validation = null,
-                savedBanner = savedBanner,
-                indexerStatus = status,
-                missing = settings.missing,
-                hasPassword = !settings.password.isNullOrBlank(),
-                failedReleaseCount = failedCount,
-                unavailableTitleCount = unavailableCount,
-            )
-        }
-    }
-
-    post(ROUTE_RESET_FAILED) {
-        if (!call.isSameOrigin()) {
-            return@post call.respond(
-                status = HttpStatusCode.Forbidden,
-                message = "Cross-site request refused",
-            )
-        }
-        getKoin().getOrNull<FailedReleaseStore>()?.clearAll()
-        getKoin().getOrNull<UnavailableStore>()?.clearAll()
-        call.respond(
-            ResetFailedResult(
-                failedCount = failedReleaseCount(),
-                unavailableCount = unavailableTitleCount(),
-            ),
-        )
-    }
-
-    post(ROUTE_SETTINGS) {
-        if (!call.isSameOrigin()) {
-            return@post call.respond(
-                status = HttpStatusCode.Forbidden,
-                message = "Cross-site request refused",
-            )
-        }
-        val savedValues = readEnvironment(settings.environmentFile)
-        val form = call.receiveParameters()
-        val validation = SettingsValidator.validate(
-            form = form,
-            saved = savedValues,
-        )
-        if (!validation.isValid) {
+    fun mount(route: Route) = with(route) {
+        get(ROUTE_SETTINGS) {
+            val savedValues = readEnvironment(settings.environmentFile)
+            val savedBanner = call.request.queryParameters[QUERY_SAVED] == FLAG_TRUE
+            val status = if (savedBanner) null else http.value.indexerStatus(savedValues)
             val failedCount = failedReleaseCount()
             val unavailableCount = unavailableTitleCount()
-            return@post call.respondHtml(HttpStatusCode.BadRequest) {
+            call.respondHtml {
                 settingsPage(
                     savedValues = savedValues,
-                    submittedForm = form,
-                    indexers = validation.indexers,
-                    blocks = validation.blocks,
-                    validation = validation,
-                    savedBanner = false,
-                    indexerStatus = null,
+                    submittedForm = null,
+                    indexers = SettingsValidator.indexerRowsFromEnvironment(savedValues),
+                    blocks = SettingsValidator.blockRowsFromEnvironment(savedValues),
+                    validation = null,
+                    savedBanner = savedBanner,
+                    indexerStatus = status,
                     missing = settings.missing,
                     hasPassword = !settings.password.isNullOrBlank(),
                     failedReleaseCount = failedCount,
@@ -123,18 +68,73 @@ fun Route.settingsRoutes(
             }
         }
 
-        val updated = SettingsValidator.applySettingsForm(
-            form = form,
-            saved = savedValues,
-        )
-        writeEnvironment(
-            file = settings.environmentFile,
-            values = updated,
-            removed = savedValues.keys - updated.keys,
-        )
-        restart()
-        call.respondRedirect(ROUTE_SETTINGS_SAVED)
+        post(ROUTE_RESET_FAILED) {
+            if (!call.isSameOrigin()) {
+                return@post call.respond(
+                    status = HttpStatusCode.Forbidden,
+                    message = "Cross-site request refused",
+                )
+            }
+            failedReleases?.clearAll()
+            unavailable?.clearAll()
+            call.respond(
+                ResetFailedResult(
+                    failedCount = failedReleaseCount(),
+                    unavailableCount = unavailableTitleCount(),
+                ),
+            )
+        }
+
+        post(ROUTE_SETTINGS) {
+            if (!call.isSameOrigin()) {
+                return@post call.respond(
+                    status = HttpStatusCode.Forbidden,
+                    message = "Cross-site request refused",
+                )
+            }
+            val savedValues = readEnvironment(settings.environmentFile)
+            val form = call.receiveParameters()
+            val validation = SettingsValidator.validate(
+                form = form,
+                saved = savedValues,
+            )
+            if (!validation.isValid) {
+                val failedCount = failedReleaseCount()
+                val unavailableCount = unavailableTitleCount()
+                return@post call.respondHtml(HttpStatusCode.BadRequest) {
+                    settingsPage(
+                        savedValues = savedValues,
+                        submittedForm = form,
+                        indexers = validation.indexers,
+                        blocks = validation.blocks,
+                        validation = validation,
+                        savedBanner = false,
+                        indexerStatus = null,
+                        missing = settings.missing,
+                        hasPassword = !settings.password.isNullOrBlank(),
+                        failedReleaseCount = failedCount,
+                        unavailableTitleCount = unavailableCount,
+                    )
+                }
+            }
+
+            val updated = SettingsValidator.applySettingsForm(
+                form = form,
+                saved = savedValues,
+            )
+            writeEnvironment(
+                file = settings.environmentFile,
+                values = updated,
+                removed = savedValues.keys - updated.keys,
+            )
+            restart()
+            call.respondRedirect(ROUTE_SETTINGS_SAVED)
+        }
     }
+
+    private suspend fun failedReleaseCount(): Long = failedReleases?.count() ?: 0L
+
+    private suspend fun unavailableTitleCount(): Long = unavailable?.count() ?: 0L
 }
 
 /**

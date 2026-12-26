@@ -39,49 +39,51 @@ import java.nio.file.Path
  * The settings page before a password is set: it asks for one and nothing else, so nobody on the network sees the
  * settings or uses the server without it. Saving writes NZBCAST_PASSWORD to [environmentFile], then [restart]s.
  */
-fun Route.passwordSetupRoutes(
-    environmentFile: Path,
-    restart: () -> Unit,
+class PasswordSetupRoutes(
+    private val environmentFile: Path,
+    private val restart: () -> Unit,
 ) {
-    get(ROUTE_SETTINGS) {
-        call.respondHtml {
-            passwordSetupPage(
-                problem = null,
-                saved = false,
-            )
-        }
-    }
-    post(ROUTE_SETTINGS) {
-        // Whoever sets the password first owns the server, so a page on another site must not get to: this asks
-        // for the Origin header every browser sends with a form, and that it is this server's own.
-        val fromOurPage = call.request.headers[HttpHeaders.Origin] != null && call.isSameOrigin()
-        if (!fromOurPage) return@post call.respond(HttpStatusCode.Forbidden, "Cross-site request refused")
-        val form = call.receiveParameters()
-        val password = form[KEY_NZBCAST_PASSWORD]?.clean().orEmpty()
-        val problem = when {
-            password.isEmpty() -> "Enter a password."
-            password != form[CONFIRMATION]?.clean() -> "The two passwords don't match."
-            else -> null
-        }
-        if (problem != null) {
-            return@post call.respondHtml(HttpStatusCode.BadRequest) {
+    fun mount(route: Route) = with(route) {
+        get(ROUTE_SETTINGS) {
+            call.respondHtml {
                 passwordSetupPage(
-                    problem = problem,
+                    problem = null,
                     saved = false,
                 )
             }
         }
-        writeEnvironment(
-            file = environmentFile,
-            values = mapOf(KEY_NZBCAST_PASSWORD to password),
-        )
-        call.respondHtml {
-            passwordSetupPage(
-                problem = null,
-                saved = true,
+        post(ROUTE_SETTINGS) {
+            // Whoever sets the password first owns the server, so a page on another site must not get to: this asks
+            // for the Origin header every browser sends with a form, and that it is this server's own.
+            val fromOurPage = call.request.headers[HttpHeaders.Origin] != null && call.isSameOrigin()
+            if (!fromOurPage) return@post call.respond(HttpStatusCode.Forbidden, "Cross-site request refused")
+            val form = call.receiveParameters()
+            val password = form[KEY_NZBCAST_PASSWORD]?.clean().orEmpty()
+            val problem = when {
+                password.isEmpty() -> "Enter a password."
+                password != form[CONFIRMATION]?.clean() -> "The two passwords don't match."
+                else -> null
+            }
+            if (problem != null) {
+                return@post call.respondHtml(HttpStatusCode.BadRequest) {
+                    passwordSetupPage(
+                        problem = problem,
+                        saved = false,
+                    )
+                }
+            }
+            writeEnvironment(
+                file = environmentFile,
+                values = mapOf(KEY_NZBCAST_PASSWORD to password),
             )
+            call.respondHtml {
+                passwordSetupPage(
+                    problem = null,
+                    saved = true,
+                )
+            }
+            restart()
         }
-        restart()
     }
 }
 

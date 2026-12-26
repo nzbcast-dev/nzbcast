@@ -35,8 +35,8 @@ class CatalogService(
         region = Region.DEFAULT,
         sources = TrendingSource.ALL,
     ),
+    private val titleLists: TitleListCache = TitleListCache(),
 ) {
-    private val titleLists = TitleListCache()
     private val genreCache = ConcurrentHashMap<MediaType, List<Genre>>()
 
     suspend fun trending(list: TrendingList): Outcome<List<TitleSummary>> = tmdbCall { trendingTitles.titles(list) }

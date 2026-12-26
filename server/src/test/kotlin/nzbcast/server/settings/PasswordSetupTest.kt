@@ -94,10 +94,10 @@ class PasswordSetupTest {
         assertTrue(restarted)
     }
 
-    private fun Route.setup(restart: () -> Unit = {}) = passwordSetupRoutes(
+    private fun Route.setup(restart: () -> Unit = {}) = PasswordSetupRoutes(
         environmentFile = environmentFile,
         restart = restart,
-    )
+    ).mount(this)
 
     private fun choice(
         password: String,

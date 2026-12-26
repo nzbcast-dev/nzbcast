@@ -24,30 +24,32 @@ internal const val LOGS_FILENAME = "nzbcast-logs.txt"
  * GET /logs: renders an HTML log viewer for browsers, or returns JSON lines (including `?after=<seq>` for polling).
  * GET /logs.txt: downloads all kept lines as a plain text file. DELETE /logs: clears them.
  */
-fun Route.logRoutes(logs: LogBuffer) {
-    get(ROUTE_LOGS) {
-        if (call.wantsHtml()) {
-            call.respondHtml { logsPage(logs.after(-1)) }
-            return@get
+class LogRoutes(private val logs: LogBuffer) {
+    fun mount(route: Route) = with(route) {
+        get(ROUTE_LOGS) {
+            if (call.wantsHtml()) {
+                call.respondHtml { logsPage(logs.after(-1)) }
+                return@get
+            }
+            call.respond(logs.after(call.request.queryParameters[QUERY_AFTER]?.toLongOrNull() ?: -1))
         }
-        call.respond(logs.after(call.request.queryParameters[QUERY_AFTER]?.toLongOrNull() ?: -1))
-    }
-    delete(ROUTE_LOGS) {
-        if (!call.isSameOrigin()) return@delete call.respond(HttpStatusCode.Forbidden, "Cross-site request refused")
-        logs.clear()
-        call.respond(HttpStatusCode.NoContent)
-    }
-    get(ROUTE_LOGS_DOWNLOAD) {
-        call.response.header(
-            name = HttpHeaders.ContentDisposition,
-            value = ContentDisposition.Attachment
-                .withParameter(ContentDisposition.Parameters.FileName, LOGS_FILENAME)
-                .toString(),
-        )
-        call.respondText(
-            text = logs.after(-1).joinToString(separator = "") { "${it.time}  ${it.text}\n" },
-            contentType = ContentType.Text.Plain,
-        )
+        delete(ROUTE_LOGS) {
+            if (!call.isSameOrigin()) return@delete call.respond(HttpStatusCode.Forbidden, "Cross-site request refused")
+            logs.clear()
+            call.respond(HttpStatusCode.NoContent)
+        }
+        get(ROUTE_LOGS_DOWNLOAD) {
+            call.response.header(
+                name = HttpHeaders.ContentDisposition,
+                value = ContentDisposition.Attachment
+                    .withParameter(ContentDisposition.Parameters.FileName, LOGS_FILENAME)
+                    .toString(),
+            )
+            call.respondText(
+                text = logs.after(-1).joinToString(separator = "") { "${it.time}  ${it.text}\n" },
+                contentType = ContentType.Text.Plain,
+            )
+        }
     }
 }
 

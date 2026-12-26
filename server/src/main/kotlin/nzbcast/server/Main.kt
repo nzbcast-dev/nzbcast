@@ -16,21 +16,27 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.time.Duration.Companion.seconds
 import nzbcast.server.logs.LogBuffer
+import nzbcast.server.logs.LogRoutes
 import nzbcast.server.playback.reportBlockUsage
 import nzbcast.server.logs.captureOutput
-import nzbcast.server.logs.logRoutes
 import nzbcast.server.logs.reportFailures
 import nzbcast.server.logs.traceRequests
 import nzbcast.api.NzbCore
+import nzbcast.server.catalog.catalogModule
+import nzbcast.server.library.libraryModule
+import nzbcast.server.playback.PlayabilityCheck
+import nzbcast.server.playback.playbackModule
 import nzbcast.server.settings.NntpProbe
+import nzbcast.server.settings.PasswordSetupRoutes
 import nzbcast.server.settings.SocketNntpProbe
 import nzbcast.server.settings.ROUTE_HEALTH
 import nzbcast.server.settings.ROUTE_SETTINGS
-import nzbcast.server.settings.passwordSetupRoutes
+import nzbcast.server.settings.SettingsRoutes
+import nzbcast.server.settings.SettingsTestRoutes
+import nzbcast.server.settings.SignInRoutes
 import nzbcast.server.settings.restartSoon
-import nzbcast.server.settings.settingsRoutes
-import nzbcast.server.settings.settingsTestRoutes
-import nzbcast.server.settings.signInRoutes
+import nzbcast.server.settings.settingsRoutesModule
+import nzbcast.server.sources.sourcesModule
 import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.*
 import io.ktor.server.application.*
@@ -44,24 +50,7 @@ import io.ktor.server.routing.get
 import org.koin.core.module.Module
 import org.koin.dsl.module
 import org.koin.ktor.plugin.Koin
-import nzbcast.server.catalog.CatalogService
-import nzbcast.server.catalog.OmdbClient
-import nzbcast.server.catalog.TmdbClient
-import nzbcast.server.catalog.TrendingTitles
-import nzbcast.server.library.FailedReleaseStore
-import nzbcast.server.library.UnavailableStore
-import nzbcast.server.library.LibraryDatabase
-import nzbcast.server.library.MyListStore
-import nzbcast.server.library.PlayabilityStore
-import nzbcast.server.library.ProgressStore
-import nzbcast.server.library.SeriesReleaseGroupStore
-import nzbcast.server.playback.MediaProbe
-import nzbcast.server.playback.PlayabilityCheck
-import nzbcast.server.playback.PlaybackService
-import nzbcast.server.sources.NewznabClient
-import nzbcast.server.sources.SourceService
 import io.github.carterhudson.usenet.UsenetClient
-import io.github.carterhudson.usenet.ktor.StreamRegistry
 import io.github.carterhudson.usenet.ktor.streamRoutes
 import org.koin.ktor.ext.getKoin
 import io.ktor.client.HttpClient
@@ -201,61 +190,20 @@ fun appModule(
     access: Access,
     onCreateCloseable: (Closeable) -> Unit = {},
 ) = module {
-    single { TmdbClient(TmdbClient.httpClient(settings.tmdbReadToken)).also(onCreateCloseable) }
-    single { LibraryDatabase.open(settings.libraryFile) }
-    single { ProgressStore(get()) }
-    single { MyListStore(get()) }
-    single { SeriesReleaseGroupStore(get()) }
-    single {
-        // Saving settings rewrites server.env and restarts the server; failures from before then get another try.
-        FailedReleaseStore(
-            database = get(),
-            forgetBefore = settings.environmentFile.toFile().lastModified(),
-        )
-    }
-    single {
-        UnavailableStore(
-            database = get(),
-            forgetBefore = settings.environmentFile.toFile().lastModified(),
-        )
-    }
-    single {
-        PlayabilityStore(
-            database = get(),
-            forgetBefore = settings.environmentFile.toFile().lastModified(),
-        )
-    }
-    single {
-        TrendingTitles(
-            tmdb = get(),
-            region = settings.region,
-            sources = settings.trendingSources,
-            hidden = get<PlayabilityStore>()::hidden,
-        )
-    }
-    single {
-        PlayabilityCheck(
-            trending = get(),
-            tmdb = get(),
-            store = get(),
-            check = get<PlaybackService>()::check,
-        )
-    }
-    single {
-        CatalogService(
-            tmdb = get(),
-            omdb = settings.omdbApiKey?.let { apiKey ->
-                OmdbClient(
-                    apiKey = apiKey,
-                    http = get(),
-                )
-            },
-            progress = get(),
-            myList = get(),
-            unavailable = get(),
-            trendingTitles = get(),
-        )
-    }
+    includes(
+        libraryModule(settings),
+        catalogModule(
+            settings = settings,
+            onCreateCloseable = onCreateCloseable,
+        ),
+        sourcesModule(settings),
+        playbackModule(
+            settings = settings,
+            streamBaseUrl = "http://127.0.0.1:$SERVER_PORT",
+            onCreateCloseable = onCreateCloseable,
+        ),
+    )
+
     single {
         HttpClient(io.ktor.client.engine.cio.CIO) {
             expectSuccess = true
@@ -268,47 +216,6 @@ fun appModule(
         }.also(onCreateCloseable)
     }
     single<NntpProbe> { SocketNntpProbe() }
-    single {
-        SourceService(
-            tmdb = get(),
-            indexers = settings.indexers.map { indexer ->
-                NewznabClient(
-                    http = get(),
-                    baseUrl = indexer.url,
-                    apiKey = indexer.apiKey,
-                    timeout = indexer.timeoutSeconds.seconds,
-                )
-            },
-            language = settings.languages.audio,
-            failedReleases = get(),
-            seriesReleaseGroups = get(),
-            maxQuality = settings.maxQuality,
-        )
-    }
-    single {
-        UsenetClient(
-            server = settings.usenet,
-            fallbacks = settings.usenetBlocks,
-        ).also(onCreateCloseable)
-    }
-    single { StreamRegistry() }
-    single {
-        PlaybackService(
-            sources = get(),
-            languages = settings.languages,
-            usenet = get(),
-            streams = get(),
-            streamBaseUrl = "http://127.0.0.1:$SERVER_PORT",
-            usenetServers = 1 + settings.usenetBlocks.size,
-            unavailable = get(),
-        )
-    }
-    single {
-        MediaProbe(
-            streams = get(),
-            streamBaseUrl = "http://127.0.0.1:$SERVER_PORT",
-        ).also(onCreateCloseable)
-    }
     single<NzbCore> {
         val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         onCreateCloseable(Closeable { backgroundScope.cancel() })
@@ -335,37 +242,41 @@ fun Application.module(
     restart: () -> Unit = ::restartSoon,
     frontend: Route.(NzbCore) -> Unit = {},
 ) {
-    install(Koin) { modules(dependencies) }
+    install(Koin) {
+        modules(
+            settingsRoutesModule(
+                settings = settings,
+                access = access,
+                restart = restart,
+            ),
+            dependencies,
+        )
+    }
     install(ContentNegotiation) { json() }
     install(WebSockets)
     knownHostsOnly(settings.hostNames)
     reportFailures()
     if (settings.logRequests) traceRequests()
     routing {
+        val koin = application.getKoin()
         // "unconfigured" while a required setting is missing, for a frontend to point the viewer at the settings page.
         get(ROUTE_HEALTH) { call.respondText(if (settings.missing.isEmpty()) HEALTH_OK else HEALTH_UNCONFIGURED) }
         // First run: until a password is set, the settings page asks only for one and the logs wait for it.
-        if (!access.isPasswordSet) {
-            passwordSetupRoutes(
-                environmentFile = settings.environmentFile,
-                restart = restart,
-            )
-        }
-        if (access.isPasswordSet) signInRoutes(access)
+        if (!access.isPasswordSet) koin.get<PasswordSetupRoutes>().mount(this)
+        if (access.isPasswordSet) koin.get<SignInRoutes>().mount(this)
         passwordRequired(access) {
             if (access.isPasswordSet) {
-                settingsRoutes(
-                    settings = settings,
-                    restart = restart,
-                )
-                settingsTestRoutes(settings = settings)
+                koin.get<SettingsRoutes>().mount(this)
+                koin.get<SettingsTestRoutes>().mount(this)
             }
-            getKoin().getOrNull<LogBuffer>()?.let { logRoutes(it) }
+            if (koin.getOrNull<LogBuffer>() != null) koin.get<LogRoutes>().mount(this)
         }
-        getKoin()
-            .getOrNull<UsenetClient>()
+        koin.getOrNull<UsenetClient>()
             ?.let { client ->
-                streamRoutes(registry = getKoin().get(), client = client)
+                streamRoutes(
+                    registry = koin.get(),
+                    client = client,
+                )
                 if (settings.usenetBlocks.isNotEmpty()) {
                     launch {
                         reportBlockUsage(
@@ -376,10 +287,10 @@ fun Application.module(
                 }
             }
         if (settings.missing.isEmpty()) {
-            getKoin().getOrNull<PlayabilityCheck>()?.let { check -> launch { check.run() } }
+            koin.getOrNull<PlayabilityCheck>()?.let { check -> launch { check.run() } }
         }
         // None without the server's services, as in tests.
-        getKoin().getOrNull<NzbCore>()?.let { core -> frontend(core) }
+        koin.getOrNull<NzbCore>()?.let { core -> frontend(core) }
         // The settings page is the server's only page of its own, so the bare address opens it.
         get(ROUTE_ROOT) { call.respondRedirect(ROUTE_SETTINGS) }
     }

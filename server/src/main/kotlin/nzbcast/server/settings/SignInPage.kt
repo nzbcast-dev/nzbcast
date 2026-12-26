@@ -45,40 +45,42 @@ private const val ROOT_PATH = "/"
  * A sign-in form for the server's own pages, so a password manager can fill it. A right password gets a cookie
  * holding the same token apps get, which lasts until the password changes; any user name is accepted.
  */
-fun Route.signInRoutes(access: Access) {
-    get(ROUTE_SIGNIN) {
-        call.respondHtml {
-            signInPage(
-                then = localPath(call.request.queryParameters[THEN]),
-                wrong = false,
-            )
-        }
-    }
-    post(ROUTE_SIGNIN) {
-        if (!call.isSameOrigin()) return@post call.respond(HttpStatusCode.Forbidden, "Cross-site request refused")
-        val form = call.receiveParameters()
-        val then = localPath(form[THEN])
-        val token = access.signIn(form[PASSWORD].orEmpty())
-        if (token == null) {
-            return@post call.respondHtml(HttpStatusCode.Unauthorized) {
+class SignInRoutes(private val access: Access) {
+    fun mount(route: Route) = with(route) {
+        get(ROUTE_SIGNIN) {
+            call.respondHtml {
                 signInPage(
-                    then = then,
-                    wrong = true,
+                    then = localPath(call.request.queryParameters[THEN]),
+                    wrong = false,
                 )
             }
         }
-        // ponytail: not Secure, since most installs are plain HTTP on the LAN; add it when HTTPS is the default.
-        call.response.cookies.append(
-            Cookie(
-                name = SESSION_COOKIE,
-                value = token,
-                maxAge = TEN_YEARS_IN_SECONDS,
-                path = ROOT_PATH,
-                httpOnly = true,
-                extensions = mapOf(COOKIE_SAME_SITE to COOKIE_SAME_SITE_STRICT),
-            ),
-        )
-        call.respondRedirect(then)
+        post(ROUTE_SIGNIN) {
+            if (!call.isSameOrigin()) return@post call.respond(HttpStatusCode.Forbidden, "Cross-site request refused")
+            val form = call.receiveParameters()
+            val then = localPath(form[THEN])
+            val token = access.signIn(form[PASSWORD].orEmpty())
+            if (token == null) {
+                return@post call.respondHtml(HttpStatusCode.Unauthorized) {
+                    signInPage(
+                        then = then,
+                        wrong = true,
+                    )
+                }
+            }
+            // ponytail: not Secure, since most installs are plain HTTP on the LAN; add it when HTTPS is the default.
+            call.response.cookies.append(
+                Cookie(
+                    name = SESSION_COOKIE,
+                    value = token,
+                    maxAge = TEN_YEARS_IN_SECONDS,
+                    path = ROOT_PATH,
+                    httpOnly = true,
+                    extensions = mapOf(COOKIE_SAME_SITE to COOKIE_SAME_SITE_STRICT),
+                ),
+            )
+            call.respondRedirect(then)
+        }
     }
 }
 

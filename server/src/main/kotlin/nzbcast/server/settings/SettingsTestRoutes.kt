@@ -11,8 +11,6 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import nzbcast.server.Settings
 import nzbcast.server.isSameOrigin
-import org.koin.ktor.ext.getKoin
-import org.koin.ktor.ext.inject
 
 internal const val PATH_TEST_TMDB = "/settings/test/tmdb"
 internal const val PATH_TEST_OMDB = "/settings/test/omdb"
@@ -23,52 +21,55 @@ private const val INVALID_JSON_MESSAGE = "Invalid JSON request body."
 private val TEST_REQUEST_JSON = Json { ignoreUnknownKeys = true }
 
 /** Live connection and credential test routes mounted inside password protection. */
-fun Route.settingsTestRoutes(settings: Settings) {
-    val http by inject<HttpClient>()
-    val nntpProbe by lazy { getKoin().getOrNull<NntpProbe>() ?: SocketNntpProbe() }
+class SettingsTestRoutes(
+    private val settings: Settings,
+    private val http: Lazy<HttpClient>,
+    private val nntpProbe: Lazy<NntpProbe>,
+) {
+    fun mount(route: Route) = with(route) {
+        postSettingsTest<TmdbTestRequest>(
+            path = PATH_TEST_TMDB,
+            settings = settings,
+        ) { request, saved ->
+            handleTmdbTest(
+                request = request,
+                saved = saved,
+                http = http.value,
+            )
+        }
 
-    postSettingsTest<TmdbTestRequest>(
-        path = PATH_TEST_TMDB,
-        settings = settings,
-    ) { request, saved ->
-        handleTmdbTest(
-            request = request,
-            saved = saved,
-            http = http,
-        )
-    }
+        postSettingsTest<OmdbTestRequest>(
+            path = PATH_TEST_OMDB,
+            settings = settings,
+        ) { request, saved ->
+            handleOmdbTest(
+                request = request,
+                saved = saved,
+                http = http.value,
+            )
+        }
 
-    postSettingsTest<OmdbTestRequest>(
-        path = PATH_TEST_OMDB,
-        settings = settings,
-    ) { request, saved ->
-        handleOmdbTest(
-            request = request,
-            saved = saved,
-            http = http,
-        )
-    }
+        postSettingsTest<IndexerTestRequest>(
+            path = PATH_TEST_INDEXER,
+            settings = settings,
+        ) { request, saved ->
+            handleIndexerTest(
+                request = request,
+                saved = saved,
+                http = http.value,
+            )
+        }
 
-    postSettingsTest<IndexerTestRequest>(
-        path = PATH_TEST_INDEXER,
-        settings = settings,
-    ) { request, saved ->
-        handleIndexerTest(
-            request = request,
-            saved = saved,
-            http = http,
-        )
-    }
-
-    postSettingsTest<UsenetTestRequest>(
-        path = PATH_TEST_USENET,
-        settings = settings,
-    ) { request, saved ->
-        handleUsenetTest(
-            request = request,
-            saved = saved,
-            nntpProbe = nntpProbe,
-        )
+        postSettingsTest<UsenetTestRequest>(
+            path = PATH_TEST_USENET,
+            settings = settings,
+        ) { request, saved ->
+            handleUsenetTest(
+                request = request,
+                saved = saved,
+                nntpProbe = nntpProbe.value,
+            )
+        }
     }
 }
 
@@ -90,7 +91,7 @@ private inline fun <reified Request : Any> Route.postSettingsTest(
                 message = TestResult.failed(message = INVALID_JSON_MESSAGE),
             )
         val saved = readEnvironment(settings.environmentFile)
-        val (status, result) = handler(
+        val [status, result] = handler(
             request,
             saved,
         )

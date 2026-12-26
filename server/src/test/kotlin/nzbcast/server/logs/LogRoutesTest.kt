@@ -28,7 +28,7 @@ class LogRoutesTest {
 
         application {
             install(ContentNegotiation) { json() }
-            routing { logRoutes(buffer) }
+            routing { LogRoutes(buffer).mount(this) }
         }
 
         val htmlResponse = client.get("/logs") {
@@ -76,7 +76,7 @@ class LogRoutesTest {
 
         application {
             install(ContentNegotiation) { json() }
-            routing { logRoutes(buffer) }
+            routing { LogRoutes(buffer).mount(this) }
         }
 
         val download = client.get("/logs.txt")

@@ -1,0 +1,47 @@
+package nzbcast.server.playback
+
+import io.github.carterhudson.usenet.UsenetClient
+import io.github.carterhudson.usenet.ktor.StreamRegistry
+import nzbcast.server.Settings
+import org.koin.core.module.Module
+import org.koin.dsl.module
+import java.io.Closeable
+
+internal fun playbackModule(
+    settings: Settings,
+    streamBaseUrl: String,
+    onCreateCloseable: (Closeable) -> Unit,
+): Module = module {
+    single {
+        UsenetClient(
+            server = settings.usenet,
+            fallbacks = settings.usenetBlocks,
+        ).also(onCreateCloseable)
+    }
+    single { StreamRegistry() }
+    single {
+        PlaybackService(
+            sources = get(),
+            languages = settings.languages,
+            usenet = get(),
+            streams = get(),
+            streamBaseUrl = streamBaseUrl,
+            usenetServers = 1 + settings.usenetBlocks.size,
+            unavailable = get(),
+        )
+    }
+    single {
+        MediaProbe(
+            streams = get(),
+            streamBaseUrl = streamBaseUrl,
+        ).also(onCreateCloseable)
+    }
+    single {
+        PlayabilityCheck(
+            trending = get(),
+            tmdb = get(),
+            store = get(),
+            check = get<PlaybackService>()::check,
+        )
+    }
+}
