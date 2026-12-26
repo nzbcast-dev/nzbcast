@@ -49,7 +49,7 @@ internal data class SeriesItem(
     override val kind: BaseItemKind get() = BaseItemKind.SERIES
 }
 
-/** Builds a [SeriesItem] from a summary, remembering its poster in [images]. */
+/** Builds a [SeriesItem] from a summary, remembering its poster and backdrop in [images]. */
 internal fun TitleSummary.toSeriesItem(images: ItemImages): SeriesItem {
     val id = ItemRef.Series(tmdbId).id()
     return SeriesItem(
@@ -65,6 +65,13 @@ internal fun TitleSummary.toSeriesItem(images: ItemImages): SeriesItem {
                 url = posterUrl,
             )?.let { ImageType.PRIMARY to it },
         ).toMap(),
+        backdropImageTags = listOfNotNull(
+            images.put(
+                itemId = id,
+                kind = ImageType.BACKDROP,
+                url = backdropUrl,
+            ),
+        ),
         primaryImageAspectRatio = POSTER_ASPECT_RATIO,
         userData = UserItemDataDto(key = id),
     )
@@ -89,7 +96,7 @@ internal fun TitleDetail.toSeriesItem(images: ItemImages): SeriesItem {
             images.put(
                 itemId = id,
                 kind = ImageType.BACKDROP,
-                url = backdropUrl,
+                url = backdropUrl ?: summary.backdropUrl,
             ),
         ),
         imageTags = base.imageTags +

@@ -6,10 +6,12 @@ import nzbcast.jellyfin.ItemRef
 import nzbcast.jellyfin.id
 import nzbcast.jellyfin.browse.BrowseCatalog
 import nzbcast.jellyfin.browse.imageUrl
+import nzbcast.jellyfin.items.images.ImageType
 import nzbcast.jellyfin.items.images.ItemImages
 import nzbcast.shared.EpisodeSummary
 import nzbcast.shared.MediaType
 import nzbcast.shared.SeasonSummary
+import nzbcast.shared.TitleSummary
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -129,6 +131,73 @@ class ImageUrlTest {
                 kind = "Primary",
                 signedIn = true,
                 images = images,
+            ),
+        )
+    }
+
+    @Test
+    fun `summary series and movie items carry backdrop tags and remember backdrop URLs`() {
+        val showSummary = TitleSummary(
+            tmdbId = 10,
+            type = MediaType.SHOW,
+            name = "Sample Show",
+            year = 2024,
+            posterUrl = "https://image.tmdb.org/t/p/w342/show.jpg",
+            backdropUrl = "https://image.tmdb.org/t/p/w1280/show-bg.jpg",
+        )
+        val movieSummary = TitleSummary(
+            tmdbId = 20,
+            type = MediaType.MOVIE,
+            name = "Sample Movie",
+            year = 2024,
+            posterUrl = "https://image.tmdb.org/t/p/w342/movie.jpg",
+            backdropUrl = "https://image.tmdb.org/t/p/w1280/movie-bg.jpg",
+        )
+
+        val seriesItem = showSummary.toSeriesItem(images)
+        val movieItem = movieSummary.toMovieItem(images)
+
+        assertEquals(1, seriesItem.backdropImageTags.size)
+        assertEquals(
+            expected = "https://image.tmdb.org/t/p/w1280/show-bg.jpg",
+            actual = images.get(
+                itemId = seriesItem.id,
+                kind = ImageType.BACKDROP,
+            ),
+        )
+        assertEquals(1, movieItem.backdropImageTags.size)
+        assertEquals(
+            expected = "https://image.tmdb.org/t/p/w1280/movie-bg.jpg",
+            actual = images.get(
+                itemId = movieItem.id,
+                kind = ImageType.BACKDROP,
+            ),
+        )
+    }
+
+    @Test
+    fun `season items expose parent backdrop id and tag from the show`() {
+        val show = core.addTitle(
+            type = MediaType.SHOW,
+            tmdbId = 30,
+            backdropUrl = "https://image.tmdb.org/t/p/w1280/30-bg.jpg",
+        )
+        val season = SeasonSummary(
+            number = 1,
+            name = "Season 1",
+            episodeCount = 8,
+        ).toJellyfinItem(
+            show = show,
+            images = images,
+        )
+
+        assertEquals(ItemRef.Series(30).id(), season.parentBackdropItemId)
+        assertEquals(1, season.parentBackdropImageTags?.size)
+        assertEquals(
+            expected = "https://image.tmdb.org/t/p/w1280/30-bg.jpg",
+            actual = images.get(
+                itemId = ItemRef.Series(30).id(),
+                kind = ImageType.BACKDROP,
             ),
         )
     }

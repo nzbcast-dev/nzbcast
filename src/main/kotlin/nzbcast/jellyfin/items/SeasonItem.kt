@@ -28,6 +28,8 @@ internal data class SeasonItem(
     override val locationType: LocationType = LocationType.FILE_SYSTEM,
     val imageTags: Map<ImageType, String> = emptyMap(),
     val seriesPrimaryImageTag: String? = null,
+    val parentBackdropItemId: String? = null,
+    val parentBackdropImageTags: List<String>? = null,
     val primaryImageAspectRatio: Double? = null,
     override val userData: UserItemDataDto? = null,
 ) : JellyfinItem {
@@ -51,6 +53,11 @@ internal fun SeasonSummary.toJellyfinItem(
         kind = ImageType.PRIMARY,
         url = show.summary.posterUrl,
     )
+    val backdropTag = images.put(
+        itemId = seriesId,
+        kind = ImageType.BACKDROP,
+        url = show.backdropUrl ?: show.summary.backdropUrl,
+    )
 
     return SeasonItem(
         id = id,
@@ -62,6 +69,8 @@ internal fun SeasonSummary.toJellyfinItem(
         childCount = episodeCount,
         imageTags = listOfNotNull(posterTag?.let { ImageType.PRIMARY to it }).toMap(),
         seriesPrimaryImageTag = posterTag,
+        parentBackdropItemId = seriesId,
+        parentBackdropImageTags = listOfNotNull(backdropTag),
         primaryImageAspectRatio = POSTER_ASPECT_RATIO,
         userData = UserItemDataDto(
             key = id,

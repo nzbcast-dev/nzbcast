@@ -26,6 +26,8 @@ internal object JellyfinQuery {
     const val ADJACENT_TO = "AdjacentTo"
     const val MAX_WIDTH = "MaxWidth"
     const val FILL_WIDTH = "FillWidth"
+    const val MAX_HEIGHT = "MaxHeight"
+    const val FILL_HEIGHT = "FillHeight"
     const val SIZE = "Size"
     const val MEDIA_SOURCE_ID = "MediaSourceId"
     const val API_KEY = "api_key"

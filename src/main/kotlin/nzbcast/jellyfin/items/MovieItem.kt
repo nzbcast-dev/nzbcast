@@ -56,7 +56,7 @@ internal data class MovieItem(
     override val kind: BaseItemKind get() = BaseItemKind.MOVIE
 }
 
-/** Builds a [MovieItem] from a summary, remembering its poster in [images]. */
+/** Builds a [MovieItem] from a summary, remembering its poster and backdrop in [images]. */
 internal fun TitleSummary.toMovieItem(images: ItemImages): MovieItem {
     val id = ItemRef.Movie(tmdbId).id()
     val safeName = name.safePathPart()
@@ -76,6 +76,13 @@ internal fun TitleSummary.toMovieItem(images: ItemImages): MovieItem {
                 url = posterUrl,
             )?.let { ImageType.PRIMARY to it },
         ).toMap(),
+        backdropImageTags = listOfNotNull(
+            images.put(
+                itemId = id,
+                kind = ImageType.BACKDROP,
+                url = backdropUrl,
+            ),
+        ),
         primaryImageAspectRatio = POSTER_ASPECT_RATIO,
         userData = UserItemDataDto(key = id),
         mediaSources = listOf(
@@ -109,7 +116,7 @@ internal fun TitleDetail.toMovieItem(images: ItemImages): MovieItem {
             images.put(
                 itemId = id,
                 kind = ImageType.BACKDROP,
-                url = backdropUrl,
+                url = backdropUrl ?: summary.backdropUrl,
             ),
         ),
         imageTags = listOfNotNull(

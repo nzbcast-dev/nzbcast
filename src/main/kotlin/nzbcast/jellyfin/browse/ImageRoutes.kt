@@ -16,6 +16,7 @@ import nzbcast.jellyfin.http.jellyfinGet
 import nzbcast.jellyfin.http.jellyfinHead
 import nzbcast.jellyfin.http.jellyfinToken
 import nzbcast.jellyfin.http.query
+import nzbcast.jellyfin.items.images.ImageType
 import nzbcast.jellyfin.items.images.ItemImages
 import nzbcast.jellyfin.items.images.sizedFor
 
@@ -49,8 +50,13 @@ internal fun Route.imageRoutes(
         }
 
         val width = (query(JellyfinQuery.MAX_WIDTH) ?: query(JellyfinQuery.FILL_WIDTH))?.toIntOrNull()
+        val height = (query(JellyfinQuery.MAX_HEIGHT) ?: query(JellyfinQuery.FILL_HEIGHT))?.toIntOrNull()
         val result = imageFetcher.fetch(
-            url = url.sizedFor(width),
+            url = url.sizedFor(
+                requestedWidth = width,
+                requestedHeight = height,
+                kind = ImageType.parse(kind),
+            ),
             headOnly = headOnly,
         )
 
