@@ -1,4 +1,4 @@
-# Expects the built app distribution at build/install/server (`./gradlew installDist`).
+# Expects the built app distribution at app/build/install/server (`./gradlew :app:installDist`).
 FROM eclipse-temurin:21-jre-alpine
 
 # ffmpeg provides ffprobe, which reads track info from a stream before playback.
@@ -7,7 +7,7 @@ RUN apk add --no-cache ffmpeg \
     && mkdir -p /config /data /opt/nzbcast \
     && chown -R nzbcast:nzbcast /config /data
 
-COPY build/install/server /opt/nzbcast/server
+COPY app/build/install/server /opt/nzbcast/server
 
 ENV NZBCAST_CONFIG_DIR=/config \
     NZBCAST_DATA_DIR=/data

@@ -37,6 +37,11 @@ internal fun shouldLogUnanswered(path: String): Boolean =
  * The part of Jellyfin's API that Jellyfin apps such as Swiftfin need, served at both http://<server>:8700 and
  * http://<server>:8700/jellyfin. Requests it does not answer yet are logged, which is how the next piece is chosen.
  */
+fun Route.jellyfinApiRoutes(core: NzbCore) = jellyfinApiRoutes(
+    core = core,
+    imageFetcher = HttpImageFetcher(),
+)
+
 internal fun Route.jellyfinApiRoutes(
     core: NzbCore,
     imageFetcher: ImageFetcher = HttpImageFetcher(),
