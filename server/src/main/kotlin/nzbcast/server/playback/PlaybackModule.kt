@@ -3,6 +3,7 @@ package nzbcast.server.playback
 import io.github.carterhudson.usenet.UsenetClient
 import io.github.carterhudson.usenet.ktor.StreamRegistry
 import nzbcast.server.Settings
+import nzbcast.server.catalog.LibraryChanges
 import org.koin.core.module.Module
 import org.koin.dsl.module
 import java.io.Closeable
@@ -42,6 +43,7 @@ internal fun playbackModule(
             tmdb = get(),
             store = get(),
             check = get<PlaybackService>()::check,
+            onChanged = get<LibraryChanges>()::emit,
         )
     }
 }

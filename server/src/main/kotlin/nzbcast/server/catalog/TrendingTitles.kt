@@ -4,15 +4,18 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import nzbcast.server.catalog.tmdb.TmdbClient
 import nzbcast.server.catalog.tmdb.TmdbResult
+import nzbcast.server.logs.redactedMessage
 import nzbcast.shared.catalog.MediaType
 import nzbcast.shared.catalog.TitleSummary
 import nzbcast.shared.catalog.TrendingList
 import java.time.Duration
 import java.time.Instant
+import kotlin.time.toKotlinDuration
 
 private const val MAX_TITLES = 20
 
@@ -45,6 +48,7 @@ class TrendingTitles(
     private val sources: Set<TrendingSource>,
     private val hidden: suspend (MediaType) -> Set<Int> = { emptySet() },
     private val clock: () -> Instant = Instant::now,
+    private val onRefresh: () -> Unit = {},
 ) {
     private val providerIds = sources.flatMap { it.providerIds }.toSet()
     private val salesCount = TrendingSource.RENT_OR_BUY in sources
@@ -89,6 +93,22 @@ class TrendingTitles(
         return offered.take(offered.indexOfLast { it.tmdbId in shown } + 1)
     }
 
+    /** Refreshes each trending list once per [CACHE_TTL] so idle clients receive updates when lists change. */
+    suspend fun runRefreshLoop() {
+        while (true) {
+            delay(CACHE_TTL.toKotlinDuration())
+            TrendingList.entries.forEach { list ->
+                try {
+                    titles(list)
+                } catch (exception: CancellationException) {
+                    throw exception
+                } catch (exception: Exception) {
+                    println("Trending refresh failed ($list): ${exception.redactedMessage()}")
+                }
+            }
+        }
+    }
+
     /** Reads pages until [MAX_TITLES] offered titles are not in [hiddenIds], keeping what was read for [CACHE_TTL]. */
     private suspend fun load(
         list: TrendingList,
@@ -98,7 +118,9 @@ class TrendingTitles(
 
         // Held while loading, so requests that arrive together share one load.
         return cached.lock.withLock {
-            if (clock() >= cached.freshUntil) {
+            val expired = clock() >= cached.freshUntil
+            val previousIds = if (expired) cached.offered.map { it.tmdbId } else emptyList()
+            if (expired) {
                 cached.reset()
                 cached.freshUntil = clock() + CACHE_TTL
             }
@@ -113,6 +135,10 @@ class TrendingTitles(
             } catch (exception: Exception) {
                 cached.freshUntil = Instant.MIN
                 throw exception
+            }
+
+            if (expired && previousIds.isNotEmpty() && cached.offered.map { it.tmdbId } != previousIds) {
+                onRefresh()
             }
 
             cached.offered.toList()

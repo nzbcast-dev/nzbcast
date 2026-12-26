@@ -22,6 +22,7 @@ import nzbcast.server.logs.captureOutput
 import nzbcast.server.logs.reportFailures
 import nzbcast.server.logs.traceRequests
 import nzbcast.api.NzbCore
+import nzbcast.server.catalog.TrendingTitles
 import nzbcast.server.catalog.catalogModule
 import nzbcast.server.library.libraryModule
 import nzbcast.server.playback.PlayabilityCheck
@@ -231,6 +232,7 @@ fun appModule(
             access = access,
             prewarmNextEpisode = settings.prewarmNextEpisode,
             backgroundScope = backgroundScope,
+            changes = get(),
         )
     }
 }
@@ -288,6 +290,7 @@ fun Application.module(
             }
         if (settings.missing.isEmpty()) {
             koin.getOrNull<PlayabilityCheck>()?.let { check -> launch { check.run() } }
+            koin.getOrNull<TrendingTitles>()?.let { trending -> launch { trending.runRefreshLoop() } }
         }
         // None without the server's services, as in tests.
         koin.getOrNull<NzbCore>()?.let { core -> frontend(core) }

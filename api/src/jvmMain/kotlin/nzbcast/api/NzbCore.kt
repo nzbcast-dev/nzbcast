@@ -1,5 +1,7 @@
 package nzbcast.api
 
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import nzbcast.shared.catalog.AnimeFilter
 import nzbcast.shared.catalog.EpisodeSummary
 import nzbcast.shared.catalog.Genre
@@ -24,6 +26,10 @@ const val DEFAULT_TITLE_COUNT = 20
  * from Usenet. Calls to TMDB return [Outcome.Unavailable] when it cannot be reached.
  */
 interface NzbCore {
+    /** Emits whenever the visible catalog changes (trending refreshed or playability changed). */
+    val libraryChanges: Flow<Unit>
+        get() = emptyFlow()
+
     /** This week's trending titles in [list]. */
     suspend fun trending(list: TrendingList): Outcome<List<TitleSummary>>
 

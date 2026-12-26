@@ -5,6 +5,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import nzbcast.api.NzbCore
 import nzbcast.api.Outcome
@@ -12,6 +13,7 @@ import nzbcast.api.ProbedMedia
 import nzbcast.shared.playback.PlayTarget
 import nzbcast.api.TrackChoice
 import nzbcast.server.catalog.CatalogService
+import nzbcast.server.catalog.LibraryChanges
 import nzbcast.server.library.MyListStore
 import nzbcast.server.library.ProgressStore
 import nzbcast.server.library.SeriesReleaseGroupStore
@@ -55,8 +57,13 @@ class ServerCore(
     private val prewarmNextEpisode: Boolean = true,
     private val backgroundScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     private val clock: () -> Instant = Instant::now,
+    private val changes: LibraryChanges = LibraryChanges(),
 ) : NzbCore {
     private val prefetchedAt = ConcurrentHashMap<PlayTarget.Episode, Instant>()
+
+    override val libraryChanges: Flow<Unit>
+        get() = changes.events
+
     override suspend fun signIn(password: String): String? = access.signIn(password)
 
     override fun isSignedIn(token: String?): Boolean = access.isSignedIn(token)

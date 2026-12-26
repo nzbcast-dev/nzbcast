@@ -12,6 +12,7 @@ internal fun catalogModule(
     settings: Settings,
     onCreateCloseable: (Closeable) -> Unit,
 ): Module = module {
+    single { LibraryChanges() }
     single { TmdbClient(TmdbClient.httpClient(settings.tmdbReadToken)).also(onCreateCloseable) }
     single { TitleListCache() }
     single {
@@ -20,6 +21,7 @@ internal fun catalogModule(
             region = settings.region,
             sources = settings.trendingSources,
             hidden = get<PlayabilityStore>()::hidden,
+            onRefresh = get<LibraryChanges>()::emit,
         )
     }
     settings.omdbApiKey?.let { apiKey ->

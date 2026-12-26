@@ -29,6 +29,7 @@ class TrendingTitlesTest {
         region: String = "US",
         sources: Set<TrendingSource> = TrendingSource.ALL,
         anime: (Int) -> Boolean = { false },
+        onRefresh: () -> Unit = {},
         offers: (Int) -> String?,
     ) = TrendingTitles(
         tmdb = TmdbClient(
@@ -56,6 +57,7 @@ class TrendingTitlesTest {
         region = Region.fromSetting(region),
         sources = sources,
         clock = { now },
+        onRefresh = onRefresh,
     )
 
     private fun page(
@@ -213,5 +215,28 @@ class TrendingTitlesTest {
 
         failing = false
         assertEquals(2, titles.ids().first())
+    }
+
+    @Test
+    fun `notifies onRefresh only when an expired list changes`() = runTest {
+        var notifications = 0
+        var offerFirst = true
+        val titles = trending(
+            onRefresh = { notifications++ },
+        ) { id ->
+            if (id == 1 && !offerFirst) "{}" else """{"US":{"flatrate":[{"provider_id":8}]}}"""
+        }
+
+        titles.ids()
+        assertEquals(0, notifications)
+
+        now += Duration.ofHours(1)
+        titles.ids()
+        assertEquals(0, notifications)
+
+        offerFirst = false
+        now += Duration.ofHours(1)
+        titles.ids()
+        assertEquals(1, notifications)
     }
 }

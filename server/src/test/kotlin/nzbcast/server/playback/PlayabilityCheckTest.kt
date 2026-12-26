@@ -143,4 +143,29 @@ class PlayabilityCheckTest {
         assertEquals(emptySet(), afterSettings.hidden(MediaType.MOVIE))
         assertEquals((2..21).toSet(), afterSettings.recentlyChecked(MediaType.MOVIE))
     }
+
+    @Test
+    fun `notifies onChanged only when a title's hidden state changes`() = runTest {
+        var notifications = 0
+        suspend fun runCheck(answer: (PlayTarget) -> Playability) {
+            PlayabilityCheck(
+                trending = trending,
+                tmdb = tmdb,
+                store = store,
+                check = answer,
+                onChanged = { notifications++ },
+            ).checkAll(TrendingList.MOVIES)
+        }
+
+        runCheck { Playability.PLAYS }
+        assertEquals(0, notifications)
+
+        now += 7.days.inWholeMilliseconds
+        runCheck(failing(1))
+        assertEquals(1, notifications)
+
+        now += 7.days.inWholeMilliseconds
+        runCheck(failing(1))
+        assertEquals(1, notifications)
+    }
 }

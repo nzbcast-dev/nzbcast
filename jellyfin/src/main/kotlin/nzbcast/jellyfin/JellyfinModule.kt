@@ -4,6 +4,7 @@ import nzbcast.jellyfin.browse.browseModule
 import nzbcast.jellyfin.items.images.ItemImages
 import nzbcast.jellyfin.playback.PickedStreams
 import nzbcast.jellyfin.playback.PlaybackRoutes
+import nzbcast.jellyfin.system.SocketRoutes
 import nzbcast.jellyfin.system.SystemRoutes
 import nzbcast.jellyfin.userdata.UserDataRoutes
 import nzbcast.jellyfin.userdata.UserMarks
@@ -20,6 +21,7 @@ val jellyfinModule: Module = module {
     singleOf(::UserMarks)
 
     singleOf(::SystemRoutes)
+    singleOf(::SocketRoutes)
     singleOf(::UserDataRoutes)
     singleOf(::PlaybackRoutes)
     singleOf(::JellyfinRoutes)

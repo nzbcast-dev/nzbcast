@@ -26,6 +26,7 @@ class PlayabilityCheck(
     private val tmdb: TmdbClient,
     private val store: PlayabilityStore,
     private val check: suspend (PlayTarget) -> Playability,
+    private val onChanged: () -> Unit = {},
 ) {
     /** Runs a round a day until cancelled. */
     suspend fun run() {
@@ -52,11 +53,14 @@ class PlayabilityCheck(
 
             // Unknown keeps the last answer.
             if (playability != Playability.UNKNOWN) {
+                val wasHidden = title.tmdbId in store.hidden(list.type)
+                val plays = playability == Playability.PLAYS
                 store.record(
                     type = list.type,
                     tmdbId = title.tmdbId,
-                    plays = playability == Playability.PLAYS,
+                    plays = plays,
                 )
+                if (!plays != wasHidden) onChanged()
             }
         }
     }

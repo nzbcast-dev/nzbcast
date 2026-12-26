@@ -19,8 +19,8 @@ import nzbcast.jellyfin.http.jellyfinCors
 import nzbcast.jellyfin.http.jellyfinRoute
 import nzbcast.jellyfin.http.signInRequired
 import nzbcast.jellyfin.playback.PlaybackRoutes
+import nzbcast.jellyfin.system.SocketRoutes
 import nzbcast.jellyfin.system.SystemRoutes
-import nzbcast.jellyfin.system.socketRoutes
 import nzbcast.jellyfin.userdata.UserDataRoutes
 
 private val IGNORED_UNANSWERED_PATHS = setOf("/favicon.ico", "/robots.txt")
@@ -40,6 +40,7 @@ class JellyfinRoutes internal constructor(
     private val userData: UserDataRoutes,
     private val browse: BrowseRoutes,
     private val playback: PlaybackRoutes,
+    private val socket: SocketRoutes,
 ) {
     fun mount(route: Route) {
         route.mountJellyfin(basePath = "")
@@ -61,7 +62,7 @@ class JellyfinRoutes internal constructor(
                 userData.mount(this)
                 browse.mount(this)
                 playback.mount(this)
-                socketRoutes()
+                socket.mount(this)
 
                 if (basePath.isNotEmpty()) unansweredFallback()
             }
