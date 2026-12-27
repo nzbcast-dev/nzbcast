@@ -1,0 +1,93 @@
+package nzbcast.jellyfin.playback
+
+import kotlinx.coroutines.runBlocking
+import nzbcast.api.MediaChapter
+import nzbcast.api.MediaTrack
+import nzbcast.api.ProbedMedia
+import nzbcast.jellyfin.FakeCore
+import nzbcast.jellyfin.ItemRef
+import nzbcast.jellyfin.http.JellyfinJson
+import nzbcast.jellyfin.id
+import nzbcast.jellyfin.playback.segments.MediaSegmentPage
+import nzbcast.jellyfin.playback.segments.MediaSegmentType
+import nzbcast.shared.playback.PlayTarget
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class PlaybackMediaSegmentsTest {
+    private val core = FakeCore()
+    private val picked = PickedStreams(core)
+    private val routes = PlaybackRoutes(
+        core = core,
+        picked = picked,
+    )
+    private val episodeRef = ItemRef.Episode(
+        tmdbId = 42,
+        season = 1,
+        episode = 3,
+    )
+    private val episodeTarget = PlayTarget.Episode(
+        tmdbId = 42,
+        season = 1,
+        episode = 3,
+    )
+
+    @Test
+    fun `returns empty without starting a release when nothing is held`() = runBlocking {
+        val page = routes.mediaSegments(episodeRef.id())
+
+        assertEquals(MediaSegmentPage.EMPTY, page)
+        assertEquals(0, core.plays.size)
+    }
+
+    @Test
+    fun `returns segments for a held release and filters by includeTypes`() = runBlocking {
+        val streamId = picked.streamId(episodeTarget)!!
+        core.probes[streamId] = ProbedMedia(
+            container = "matroska,webm",
+            video = MediaTrack.Video(
+                index = 0,
+                codec = "h264",
+            ),
+            audio = emptyList(),
+            durationSeconds = 1440.0,
+            chapters = listOf(
+                MediaChapter(title = "Intro", startSeconds = 0.0, endSeconds = 80.0),
+                MediaChapter(title = "Main", startSeconds = 80.0, endSeconds = 1350.0),
+                MediaChapter(title = "Credits", startSeconds = 1350.0, endSeconds = 1440.0),
+            ),
+        )
+
+        val all = routes.mediaSegments(episodeRef.id())
+        val outroOnly = routes.mediaSegments(
+            itemId = episodeRef.id(),
+            includeTypes = setOf(MediaSegmentType.OUTRO),
+        )
+
+        assertEquals(listOf(MediaSegmentType.INTRO, MediaSegmentType.OUTRO), all.items.map { it.type })
+        assertEquals(listOf(MediaSegmentType.OUTRO), outroOnly.items.map { it.type })
+        assertEquals(1, outroOnly.totalRecordCount)
+    }
+
+    @Test
+    fun `serializes MediaSegmentPage with PascalCase Jellyfin fields`() = runBlocking {
+        val streamId = picked.streamId(episodeTarget)!!
+        core.probes[streamId] = ProbedMedia(
+            container = "matroska,webm",
+            video = MediaTrack.Video(
+                index = 0,
+                codec = "h264",
+            ),
+            audio = emptyList(),
+            durationSeconds = 1000.0,
+        )
+
+        val json = JellyfinJson.encodeToString(routes.mediaSegments(episodeRef.id()))
+
+        assertTrue(""""Type":"Outro"""" in json, json)
+        assertTrue(""""StartTicks":9000000000""" in json, json)
+        assertTrue(""""EndTicks":10000000000""" in json, json)
+        assertTrue(""""TotalRecordCount":1""" in json, json)
+    }
+}

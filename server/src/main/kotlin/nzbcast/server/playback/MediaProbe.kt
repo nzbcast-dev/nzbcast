@@ -55,7 +55,17 @@ class MediaProbe(
         url: String,
         fallbackSizeBytes: Long,
     ): ProbedMedia? = withContext(ioDispatcher) {
-        val process = ProcessBuilder("ffprobe", "-v", "error", "-show_format", "-show_streams", "-of", "json", url)
+        val process = ProcessBuilder(
+            "ffprobe",
+            "-v",
+            "error",
+            "-show_format",
+            "-show_streams",
+            "-show_chapters",
+            "-of",
+            "json",
+            url,
+        )
             .redirectError(ProcessBuilder.Redirect.DISCARD)
             .start()
         // Killing ffprobe is what ends the blocking read below; interrupting the thread would not.

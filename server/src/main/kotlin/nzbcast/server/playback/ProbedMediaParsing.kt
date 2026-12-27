@@ -1,21 +1,22 @@
 package nzbcast.server.playback
 
 import kotlinx.serialization.json.Json
+import nzbcast.api.MediaChapter
 import nzbcast.api.MediaTrack
 import nzbcast.api.ProbedMedia
-import nzbcast.server.playback.FfprobeOutput.CodecType
+import nzbcast.server.playback.FFProbeOutput.CodecType
 
 private val FfprobeJson = Json {
     ignoreUnknownKeys = true
     coerceInputValues = true
 }
 
-/** Reads `ffprobe -show_format -show_streams -of json` output; null when there is no video to play. */
+/** Reads `ffprobe -show_format -show_streams -show_chapters -of json` output; null when there is no video to play. */
 internal fun parseProbedMedia(
     json: String,
     fallbackSizeBytes: Long? = null,
 ): ProbedMedia? {
-    val output = runCatching { FfprobeJson.decodeFromString<FfprobeOutput>(json) }.getOrNull() ?: return null
+    val output = runCatching { FfprobeJson.decodeFromString<FFProbeOutput>(json) }.getOrNull() ?: return null
     val format = output.format ?: return null
     val container = format.formatName ?: return null
     val video = output.streams.firstOrNull { it.codecType == CodecType.VIDEO && !it.isAttachedPicture() }
@@ -26,18 +27,19 @@ internal fun parseProbedMedia(
         audio = output.streams.filter { it.codecType == CodecType.AUDIO }.map { it.toAudioTrack() },
         durationSeconds = format.duration?.toDoubleOrNull() ?: 0.0,
         subtitles = output.streams.filter { it.codecType == CodecType.SUBTITLE }.map { it.toSubtitleTrack() },
+        chapters = output.chapters.mapNotNull { it.toMediaChapter() },
         sizeBytes = format.size?.toLongOrNull() ?: fallbackSizeBytes,
         bitRate = format.bitRate?.toLongOrNull(),
     )
 }
 
 /** Cover art in MKV and MP4 shows up as a one-frame video stream. */
-private fun FfprobeOutput.Stream.isAttachedPicture(): Boolean = disposition?.attachedPicture == 1
+private fun FFProbeOutput.Stream.isAttachedPicture(): Boolean = disposition?.attachedPicture == 1
 
-private fun FfprobeOutput.Stream.bitRate(): Long? =
+private fun FFProbeOutput.Stream.bitRate(): Long? =
     bitRate?.toLongOrNull() ?: tags?.bitsPerSecond?.toLongOrNull()
 
-private fun FfprobeOutput.Stream.toVideoTrack(): MediaTrack.Video = MediaTrack.Video(
+private fun FFProbeOutput.Stream.toVideoTrack(): MediaTrack.Video = MediaTrack.Video(
     index = index,
     codec = codecName,
     language = tags?.language,
@@ -50,7 +52,7 @@ private fun FfprobeOutput.Stream.toVideoTrack(): MediaTrack.Video = MediaTrack.V
     frameRate = parseFrameRate(averageFrameRate) ?: parseFrameRate(realFrameRate),
 )
 
-private fun FfprobeOutput.Stream.toAudioTrack(): MediaTrack.Audio = MediaTrack.Audio(
+private fun FFProbeOutput.Stream.toAudioTrack(): MediaTrack.Audio = MediaTrack.Audio(
     index = index,
     codec = codecName,
     language = tags?.language,
@@ -68,7 +70,7 @@ private val FORCED_SUBTITLE_TITLE = Regex(
 private val HEARING_IMPAIRED_TITLE = Regex("""(?i)\b(sdh|cc|hoh|closed\s+captions?|hearing\s+impaired)\b""")
 private val COMMENTARY_TITLE = Regex("""(?i)\bcommentary\b""")
 
-private fun FfprobeOutput.Stream.toSubtitleTrack(): MediaTrack.Subtitle {
+private fun FFProbeOutput.Stream.toSubtitleTrack(): MediaTrack.Subtitle {
     val title = tags?.title
     return MediaTrack.Subtitle(
         index = index,
@@ -79,6 +81,18 @@ private fun FfprobeOutput.Stream.toSubtitleTrack(): MediaTrack.Subtitle {
         forced = disposition?.forced == 1 || title.isForcedSubtitleTitle(),
         hearingImpaired = disposition?.hearingImpaired == 1 || title.isHearingImpairedTitle(),
         commentary = disposition?.comment == 1 || title.isCommentaryTitle(),
+    )
+}
+
+private fun FFProbeOutput.Chapter.toMediaChapter(): MediaChapter? {
+    val start = startTime?.toDoubleOrNull() ?: return null
+    val end = endTime?.toDoubleOrNull() ?: return null
+    if (start < 0.0 || end <= start) return null
+
+    return MediaChapter(
+        title = tags?.title?.trim()?.takeIf { it.isNotEmpty() },
+        startSeconds = start,
+        endSeconds = end,
     )
 }
 

@@ -18,10 +18,13 @@ import nzbcast.jellyfin.http.jellyfinHead
 import nzbcast.jellyfin.http.jellyfinPost
 import nzbcast.jellyfin.http.jellyfinToken
 import nzbcast.jellyfin.http.query
+import nzbcast.jellyfin.http.queryValues
 import nzbcast.jellyfin.http.receiveJellyfin
 import nzbcast.jellyfin.http.respondJellyfin
 import nzbcast.jellyfin.itemRef
-import nzbcast.jellyfin.items.JellyfinItemPage
+import nzbcast.jellyfin.playback.segments.MediaSegmentPage
+import nzbcast.jellyfin.playback.segments.MediaSegmentType
+import nzbcast.jellyfin.playback.segments.toMediaSegments
 import nzbcast.jellyfin.playback.source.toMediaSource
 import nzbcast.jellyfin.title
 import nzbcast.jellyfin.titleKey
@@ -62,13 +65,44 @@ internal class PlaybackRoutes(
             call.respond(HttpStatusCode.NoContent)
         }
 
-        jellyfinGet(PlaybackPath.MEDIA_SEGMENTS) { call.respondJellyfin(JellyfinItemPage.EMPTY) }
+        jellyfinGet(PlaybackPath.MEDIA_SEGMENTS) { call.respondMediaSegments() }
         jellyfinDelete(PlaybackPath.ACTIVE_ENCODINGS) { call.respond(HttpStatusCode.NoContent) }
 
         jellyfinGet(PlaybackPath.PLAYBACK_INFO) { call.respondPlaybackInfo() }
         jellyfinPost(PlaybackPath.PLAYBACK_INFO) { call.respondPlaybackInfo() }
         jellyfinGet(PlaybackPath.VIDEO_STREAM) { call.respondStream() }
         jellyfinHead(PlaybackPath.VIDEO_STREAM) { call.respondStream() }
+    }
+
+    internal suspend fun mediaSegments(
+        itemId: String,
+        includeTypes: Set<MediaSegmentType> = emptySet(),
+    ): MediaSegmentPage {
+        val target = itemRef(itemId)?.playTarget() ?: return MediaSegmentPage.EMPTY
+        val pick = picked.held(target) ?: return MediaSegmentPage.EMPTY
+        val media = core.probe(pick.streamId) ?: return MediaSegmentPage.EMPTY
+
+        val segments = media.chapters.toMediaSegments(
+            itemId = itemId,
+            durationSeconds = media.durationSeconds,
+            isEpisode = target is PlayTarget.Episode,
+        )
+        val filtered = if (includeTypes.isEmpty()) segments else segments.filter { it.type in includeTypes }
+        return MediaSegmentPage(filtered)
+    }
+
+    private suspend fun ApplicationCall.respondMediaSegments() {
+        val itemId = parameters[JellyfinPath.PARAM_ITEM_ID].orEmpty()
+        val includeTypes = queryValues(JellyfinQuery.INCLUDE_SEGMENT_TYPES)
+            .mapNotNull(MediaSegmentType::fromQuery)
+            .toSet()
+
+        respondJellyfin(
+            mediaSegments(
+                itemId = itemId,
+                includeTypes = includeTypes,
+            ),
+        )
     }
 
     private suspend fun ApplicationCall.respondPlaybackInfo() {

@@ -1,5 +1,6 @@
 package nzbcast.server.playback
 
+import nzbcast.api.MediaChapter
 import nzbcast.api.MediaTrack
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -187,6 +188,46 @@ class ProbedMediaTest {
 
         assertEquals(30.0, parseProbedMedia(fallbackRate)?.video?.frameRate)
         assertNull(parseProbedMedia(bothZero)?.video?.frameRate)
+    }
+
+    @Test
+    fun `reads chapters and skips malformed or empty ranges`() {
+        val withChapters = """
+            {
+              "streams": [{"index": 0, "codec_name": "h264", "codec_type": "video"}],
+              "chapters": [
+                {"start_time": "0.000000", "end_time": "85.500000", "tags": {"title": " Intro "}},
+                {"start_time": "85.500000", "end_time": "1350.000000", "tags": {"title": ""}},
+                {"start_time": "1350.000000", "end_time": "1350.000000", "tags": {"title": "Zero Length"}},
+                {"start_time": "N/A", "end_time": "1400.000000", "tags": {"title": "Invalid"}},
+                {"start_time": "1350.000000", "end_time": "1440.000000", "tags": {"title": "Credits"}}
+              ],
+              "format": {"format_name": "matroska,webm", "duration": "1440.0"}
+            }
+        """.trimIndent()
+
+        val chapters = assertNotNull(parseProbedMedia(withChapters)).chapters
+
+        assertEquals(
+            expected = listOf(
+                MediaChapter(
+                    title = "Intro",
+                    startSeconds = 0.0,
+                    endSeconds = 85.5,
+                ),
+                MediaChapter(
+                    title = null,
+                    startSeconds = 85.5,
+                    endSeconds = 1350.0,
+                ),
+                MediaChapter(
+                    title = "Credits",
+                    startSeconds = 1350.0,
+                    endSeconds = 1440.0,
+                ),
+            ),
+            actual = chapters,
+        )
     }
 
     @Test

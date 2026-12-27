@@ -3,11 +3,12 @@ package nzbcast.server.playback
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/** The subset of `ffprobe -show_format -show_streams -of json` output that NzbCast reads. */
+/** The subset of `ffprobe -show_format -show_streams -show_chapters -of json` output that NzbCast reads. */
 @Serializable
-internal data class FfprobeOutput(
+internal data class FFProbeOutput(
     val format: Format? = null,
     val streams: List<Stream> = emptyList(),
+    val chapters: List<Chapter> = emptyList(),
 ) {
     @Serializable
     data class Format(
@@ -68,6 +69,15 @@ internal data class FfprobeOutput(
         @SerialName("hearing_impaired")
         val hearingImpaired: Int = 0,
         val comment: Int = 0,
+    )
+
+    @Serializable
+    data class Chapter(
+        @SerialName("start_time")
+        val startTime: String? = null,
+        @SerialName("end_time")
+        val endTime: String? = null,
+        val tags: Tags? = null,
     )
 
     @Serializable
