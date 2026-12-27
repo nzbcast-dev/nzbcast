@@ -103,6 +103,12 @@ interface NzbCore {
     /** The tracks and length of a stream, read with ffprobe once per stream; null when it holds no video. */
     suspend fun probe(streamId: String): ProbedMedia?
 
+    /** External intro/outro/recap timestamps for [target], or empty when unavailable. */
+    suspend fun segments(
+        target: PlayTarget,
+        durationSeconds: Double,
+    ): List<MediaSegment> = emptyList()
+
     /**
      * The audio and subtitle tracks to start [media] on, by the language settings and [target]'s original language;
      * null when the release lacks them, so another release should be tried.

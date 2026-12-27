@@ -230,6 +230,7 @@ fun appModule(
             streams = get(),
             mediaProbe = get(),
             access = access,
+            segmentLookup = get(),
             prewarmNextEpisode = settings.prewarmNextEpisode,
             backgroundScope = backgroundScope,
             changes = get(),

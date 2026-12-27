@@ -80,12 +80,19 @@ internal class PlaybackRoutes(
     ): MediaSegmentPage {
         val target = itemRef(itemId)?.playTarget() ?: return MediaSegmentPage.EMPTY
         val pick = picked.held(target) ?: return MediaSegmentPage.EMPTY
-        val media = core.probe(pick.streamId) ?: return MediaSegmentPage.EMPTY
+        (val durationSeconds, val chapters) = core.probe(pick.streamId) ?: return MediaSegmentPage.EMPTY
+        val externalSegments = core.segments(
+            target = target,
+            durationSeconds = durationSeconds,
+        )
+        val isAnime = target is PlayTarget.Episode && core.title(target.titleKey())?.anime == true
 
-        val segments = media.chapters.toMediaSegments(
+        val segments = chapters.toMediaSegments(
             itemId = itemId,
-            durationSeconds = media.durationSeconds,
+            durationSeconds = durationSeconds,
             isEpisode = target is PlayTarget.Episode,
+            isAnime = isAnime,
+            externalSegments = externalSegments,
         )
         val filtered = if (includeTypes.isEmpty()) segments else segments.filter { it.type in includeTypes }
         return MediaSegmentPage(filtered)

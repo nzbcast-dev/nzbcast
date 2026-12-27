@@ -2,6 +2,8 @@ package nzbcast.jellyfin.playback
 
 import kotlinx.coroutines.runBlocking
 import nzbcast.api.MediaChapter
+import nzbcast.api.MediaSegment
+import nzbcast.api.MediaSegmentKind
 import nzbcast.api.MediaTrack
 import nzbcast.api.ProbedMedia
 import nzbcast.jellyfin.FakeCore
@@ -89,5 +91,29 @@ class PlaybackMediaSegmentsTest {
         assertTrue(""""StartTicks":9000000000""" in json, json)
         assertTrue(""""EndTicks":10000000000""" in json, json)
         assertTrue(""""TotalRecordCount":1""" in json, json)
+    }
+
+    @Test
+    fun `uses external segments from core when chapters are unmarked`() = runBlocking {
+        val streamId = picked.streamId(episodeTarget)!!
+        core.probes[streamId] = ProbedMedia(
+            container = "matroska,webm",
+            video = MediaTrack.Video(
+                index = 0,
+                codec = "h264",
+            ),
+            audio = emptyList(),
+            durationSeconds = 1420.0,
+        )
+        core.segmentsByTarget[episodeTarget] = listOf(
+            MediaSegment(MediaSegmentKind.INTRO, 45.0, 135.0),
+            MediaSegment(MediaSegmentKind.OUTRO, 1330.0, 1420.0),
+        )
+
+        val page = routes.mediaSegments(episodeRef.id())
+
+        assertEquals(listOf(MediaSegmentType.INTRO, MediaSegmentType.OUTRO), page.items.map { it.type })
+        assertEquals(450_000_000L, page.items.first().startTicks)
+        assertEquals(13_300_000_000L, page.items.last().startTicks)
     }
 }

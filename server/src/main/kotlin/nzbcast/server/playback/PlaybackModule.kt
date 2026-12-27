@@ -4,6 +4,7 @@ import io.github.carterhudson.usenet.UsenetClient
 import io.github.carterhudson.usenet.ktor.StreamRegistry
 import nzbcast.server.Settings
 import nzbcast.server.catalog.LibraryChanges
+import nzbcast.server.playback.segments.SegmentLookupService
 import org.koin.core.module.Module
 import org.koin.dsl.module
 import java.io.Closeable
@@ -36,6 +37,12 @@ internal fun playbackModule(
             streams = get(),
             streamBaseUrl = streamBaseUrl,
         ).also(onCreateCloseable)
+    }
+    single {
+        SegmentLookupService(
+            catalog = get(),
+            http = get(),
+        )
     }
     single {
         PlayabilityCheck(

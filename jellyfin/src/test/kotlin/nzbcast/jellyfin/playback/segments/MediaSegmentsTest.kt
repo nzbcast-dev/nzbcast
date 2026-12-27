@@ -1,6 +1,8 @@
 package nzbcast.jellyfin.playback.segments
 
 import nzbcast.api.MediaChapter
+import nzbcast.api.MediaSegment
+import nzbcast.api.MediaSegmentKind
 import nzbcast.jellyfin.TICKS_PER_SECOND
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -64,6 +66,53 @@ class MediaSegmentsTest {
         assertEquals(MediaSegmentType.OUTRO, segments.single().type)
         assertEquals(900L * TICKS_PER_SECOND, segments.single().startTicks)
         assertEquals(1000L * TICKS_PER_SECOND, segments.single().endTicks)
+    }
+
+    @Test
+    fun `keeps named chapters over external timestamps and fills missing types from external`() {
+        val chapters = listOf(
+            MediaChapter(title = "Intro", startSeconds = 15.0, endSeconds = 105.0),
+            MediaChapter(title = "Chapter 2", startSeconds = 105.0, endSeconds = 1440.0),
+        )
+        val external = listOf(
+            MediaSegment(MediaSegmentKind.INTRO, 20.0, 110.0),
+            MediaSegment(MediaSegmentKind.OUTRO, 1340.0, 1430.0),
+        )
+
+        val segments = chapters.toMediaSegments(
+            itemId = "item-5",
+            durationSeconds = 1440.0,
+            isEpisode = true,
+            externalSegments = external,
+        )
+
+        assertEquals(listOf(MediaSegmentType.INTRO, MediaSegmentType.OUTRO), segments.map { it.type })
+        assertEquals(15L * TICKS_PER_SECOND, segments.first().startTicks)
+        assertEquals(1340L * TICKS_PER_SECOND, segments.last().startTicks)
+    }
+
+    @Test
+    fun `detects unnamed 90-second opening and ending chapters for anime episodes`() {
+        val chapters = listOf(
+            MediaChapter(title = "Chapter 01", startSeconds = 0.0, endSeconds = 95.0),
+            MediaChapter(title = "Chapter 02", startSeconds = 95.0, endSeconds = 185.0),
+            MediaChapter(title = "Chapter 03", startSeconds = 185.0, endSeconds = 1315.0),
+            MediaChapter(title = "Chapter 04", startSeconds = 1315.0, endSeconds = 1405.0),
+            MediaChapter(title = "Chapter 05", startSeconds = 1405.0, endSeconds = 1425.0),
+        )
+
+        val segments = chapters.toMediaSegments(
+            itemId = "item-6",
+            durationSeconds = 1425.0,
+            isEpisode = true,
+            isAnime = true,
+        )
+
+        assertEquals(listOf(MediaSegmentType.INTRO, MediaSegmentType.OUTRO), segments.map { it.type })
+        assertEquals(0L, segments.first().startTicks)
+        assertEquals(95L * TICKS_PER_SECOND, segments.first().endTicks)
+        assertEquals(1315L * TICKS_PER_SECOND, segments.last().startTicks)
+        assertEquals(1405L * TICKS_PER_SECOND, segments.last().endTicks)
     }
 
     @Test

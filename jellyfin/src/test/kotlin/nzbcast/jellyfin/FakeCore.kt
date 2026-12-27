@@ -1,5 +1,6 @@
 package nzbcast.jellyfin
 
+import nzbcast.api.MediaSegment
 import nzbcast.api.NzbCore
 import nzbcast.api.Outcome
 import nzbcast.api.ProbedMedia
@@ -45,6 +46,9 @@ internal class FakeCore : NzbCore {
 
     /** What ffprobe reads from a stream, by its id; a stream not here cannot be read. */
     val probes = mutableMapOf<String, ProbedMedia>()
+
+    /** External segments returned by [segments], by target. */
+    val segmentsByTarget = mutableMapOf<PlayTarget, List<MediaSegment>>()
 
     /** The tracks chosen for a stream's media; media not here lacks the ones wanted. */
     val trackChoices = mutableMapOf<ProbedMedia, TrackChoice>()
@@ -209,6 +213,11 @@ internal class FakeCore : NzbCore {
     }
 
     override suspend fun probe(streamId: String): ProbedMedia? = probes[streamId]
+
+    override suspend fun segments(
+        target: PlayTarget,
+        durationSeconds: Double,
+    ): List<MediaSegment> = segmentsByTarget[target].orEmpty()
 
     override suspend fun chooseTracks(
         target: PlayTarget,

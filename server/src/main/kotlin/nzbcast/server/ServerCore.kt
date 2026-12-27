@@ -7,6 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
+import nzbcast.api.MediaSegment
 import nzbcast.api.NzbCore
 import nzbcast.api.Outcome
 import nzbcast.api.ProbedMedia
@@ -20,6 +21,7 @@ import nzbcast.server.library.SeriesReleaseGroupStore
 import nzbcast.server.library.nextEpisode
 import nzbcast.server.playback.MediaProbe
 import nzbcast.server.playback.PlaybackService
+import nzbcast.server.playback.segments.SegmentLookupService
 import nzbcast.server.sources.SourceService
 import nzbcast.server.sources.parseReleaseGroup
 import nzbcast.shared.catalog.AnimeFilter
@@ -54,6 +56,7 @@ class ServerCore(
     private val streams: StreamRegistry,
     private val mediaProbe: MediaProbe,
     private val access: Access,
+    private val segmentLookup: SegmentLookupService? = null,
     private val prewarmNextEpisode: Boolean = true,
     private val backgroundScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     private val clock: () -> Instant = Instant::now,
@@ -194,6 +197,14 @@ class ServerCore(
     override fun isStreaming(streamId: String): Boolean = streams.get(streamId) != null
 
     override suspend fun probe(streamId: String): ProbedMedia? = mediaProbe.media(streamId)
+
+    override suspend fun segments(
+        target: PlayTarget,
+        durationSeconds: Double,
+    ): List<MediaSegment> = segmentLookup?.segments(
+        target = target,
+        durationSeconds = durationSeconds,
+    ).orEmpty()
 
     override suspend fun chooseTracks(
         target: PlayTarget,
