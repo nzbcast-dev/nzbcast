@@ -36,7 +36,10 @@ import kotlin.time.Duration.Companion.seconds
  * age ratings (release_dates holds a movie's, content_ratings a show's). */
 private const val DETAIL_EXTRAS = "external_ids,recommendations,images,release_dates,content_ratings"
 
-class TmdbClient(private val http: HttpClient) : Closeable {
+class TmdbClient(
+    private val http: HttpClient,
+    val artworkLanguage: String? = null,
+) : Closeable {
     /** This week's trending titles worldwide, 20 to a page. */
     suspend fun trending(
         type: MediaType,
@@ -107,14 +110,14 @@ class TmdbClient(private val http: HttpClient) : Closeable {
         )
     }.body()
 
-    suspend fun movie(id: Int): TmdbDetail = http.get("movie/$id") { detailExtras() }.body()
+    suspend fun movie(id: Int): TmdbDetail = http.get("movie/$id") { detailExtras(artworkLanguage) }.body()
 
     suspend fun season(
         showId: Int,
         season: Int,
     ): TmdbSeasonDetail = http.get("tv/$showId/season/$season").body()
 
-    suspend fun show(id: Int): TmdbDetail = http.get("tv/$id") { detailExtras() }.body()
+    suspend fun show(id: Int): TmdbDetail = http.get("tv/$id") { detailExtras(artworkLanguage) }.body()
 
     suspend fun episodeGroups(showId: Int): TmdbEpisodeGroups = http.get("tv/$showId/episode_groups").body()
 
@@ -215,14 +218,21 @@ private val TitleSort.minVotes: Int?
         TitleSort.RATING -> 200
     }
 
-private fun HttpRequestBuilder.detailExtras() {
+private fun HttpRequestBuilder.detailExtras(artworkLanguage: String?) {
     parameter(
         key = PARAM_APPEND_TO_RESPONSE,
         value = DETAIL_EXTRAS,
     )
+    val imageLanguages = if (!artworkLanguage.isNullOrBlank() && artworkLanguage != DEFAULT_IMAGE_LANGUAGE) {
+        "$artworkLanguage,$INCLUDE_IMAGE_LANGUAGES"
+    } else {
+        INCLUDE_IMAGE_LANGUAGES
+    }
     // Images come back only in these languages; null is a logo without words in any language.
     parameter(
         key = PARAM_INCLUDE_IMAGE_LANGUAGE,
-        value = INCLUDE_IMAGE_LANGUAGES,
+        value = imageLanguages,
     )
 }
+
+private const val DEFAULT_IMAGE_LANGUAGE = "en"

@@ -9,6 +9,7 @@ data class LanguagePreferences(
     val audio: Language?,
     val subtitles: Language,
     val subtitlesAlways: Boolean,
+    val preferHearingImpaired: Boolean = false,
 ) {
     /** The track codes of the audio to play a title in, given its [originalLanguage] (TMDB's ISO 639-1 code). */
     fun audioCodes(originalLanguage: String?): List<String> = audio?.trackCodes ?: trackCodes(originalLanguage ?: "en")

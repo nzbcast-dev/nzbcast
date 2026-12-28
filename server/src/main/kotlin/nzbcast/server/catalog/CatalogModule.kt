@@ -14,7 +14,12 @@ internal fun catalogModule(
     onCreateCloseable: (Closeable) -> Unit,
 ): Module = module {
     single { LibraryChanges() }
-    single { TmdbClient(TmdbClient.httpClient(settings.tmdbReadToken)).also(onCreateCloseable) }
+    single {
+        TmdbClient(
+            http = TmdbClient.httpClient(settings.tmdbReadToken),
+            artworkLanguage = settings.languages.audio?.code?.takeIf { settings.matchArtworkLanguage },
+        ).also(onCreateCloseable)
+    }
     single { TitleListCache() }
     single {
         TrendingTitles(

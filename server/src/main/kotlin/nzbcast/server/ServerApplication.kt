@@ -95,7 +95,9 @@ fun Application.configureServer(
                 }
             }
         if (settings.missing.isEmpty()) {
-            koin.getOrNull<PlayabilityCheck>()?.let { check -> launch { check.run() } }
+            if (settings.playabilityCheckEnabled) {
+                koin.getOrNull<PlayabilityCheck>()?.let { check -> launch { check.run() } }
+            }
             koin.getOrNull<TrendingTitles>()?.let { trending -> launch { trending.runRefreshLoop() } }
         }
         // None without the server's services, as in tests.

@@ -172,7 +172,7 @@ internal fun FlowContent.selectField(
         select {
             id = name
             this.name = name
-            for ((choice, choiceLabel) in choices) {
+            for ([choice, choiceLabel] in choices) {
                 option {
                     value = choice
                     selected = choice == selectedValue
@@ -221,6 +221,30 @@ internal fun FlowContent.checkboxGroupField(
             fieldName = name,
             errors = errors,
         )
+    }
+}
+
+internal fun FlowContent.checkboxField(
+    name: String,
+    label: String,
+    checked: Boolean,
+    hint: String? = null,
+    columns: Int = 6,
+) {
+    val classes =
+        "${SettingsHtml.Css.FIELD_GROUP} ${SettingsHtml.Css.span(columns)} ${SettingsHtml.Css.CHECKBOX_FIELD}"
+    div(classes) {
+        hiddenInput(name = name) { value = SettingsHtml.Doc.BOOL_FALSE }
+        label(SettingsHtml.Css.CHECKBOX_ROW) {
+            htmlFor = name
+            checkBoxInput(name = name) {
+                id = name
+                value = SettingsHtml.Doc.BOOL_TRUE
+                this.checked = checked
+            }
+            span { +label }
+        }
+        hint?.let { span(SettingsHtml.Css.HINT) { +it } }
     }
 }
 

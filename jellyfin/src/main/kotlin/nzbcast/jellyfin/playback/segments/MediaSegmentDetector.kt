@@ -24,7 +24,7 @@ private val COMMERCIAL_TITLE = Regex("""(?i)\b(commercial|ad\s+break|eyecatch)\b
 /**
  * Turns probed chapters and external timestamps into Jellyfin media segments. Named chapters win, external lookups
  * fill any missing segment types, anime episodes check for unnamed ~90s OP/ED chapters, episodes fall back to a short
- * final chapter, and any video still missing an outro falls back to its last 10%.
+ * final chapter, and when [fallbackOutroEnabled], any video still missing an outro falls back to its last 10%.
  */
 internal fun List<MediaChapter>.toMediaSegments(
     itemId: String,
@@ -32,6 +32,7 @@ internal fun List<MediaChapter>.toMediaSegments(
     isEpisode: Boolean,
     isAnime: Boolean = false,
     externalSegments: List<MediaSegment> = emptyList(),
+    fallbackOutroEnabled: Boolean = true,
 ): List<MediaSegmentDto> {
     val result = mapNotNull { chapter ->
         val type = chapter.title.toSegmentType() ?: return@mapNotNull null
@@ -71,10 +72,14 @@ internal fun List<MediaChapter>.toMediaSegments(
             itemId = itemId,
             durationSeconds = durationSeconds,
             isEpisode = isEpisode,
-        ) ?: tailOutro(
-            itemId = itemId,
-            durationSeconds = durationSeconds,
-        )
+        ) ?: if (fallbackOutroEnabled) {
+            tailOutro(
+                itemId = itemId,
+                durationSeconds = durationSeconds,
+            )
+        } else {
+            null
+        }
         if (fallbackOutro != null) result += fallbackOutro
     }
 

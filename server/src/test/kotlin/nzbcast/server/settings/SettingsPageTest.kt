@@ -170,7 +170,7 @@ class SettingsPageTest {
     }
 
     @Test
-    fun `GET settings renders all 4 section tabs, indexers, block servers, clear toggles, and test buttons`() =
+    fun `GET settings renders all 5 section tabs, indexers, block servers, clear toggles, and test buttons`() =
         testSettingsApplication(
             environmentContent = """
                 NZBCAST_PASSWORD=hunter2
@@ -208,7 +208,8 @@ class SettingsPageTest {
             }.bodyAsText()
 
             listOf(
-                "Metadata &amp; Playback",
+                "Catalog",
+                "Playback",
                 "Indexers",
                 "Usenet Servers",
                 "Access &amp; Network",
@@ -234,6 +235,15 @@ class SettingsPageTest {
                 "NZBCAST_REGION",
                 "NZBCAST_TRENDING_SOURCES",
                 "NZBCAST_PREWARM_NEXT_EPISODE",
+                "NZBCAST_PREFER_HEARING_IMPAIRED",
+                "NZBCAST_CLAMP_RELEASE_GROUPS",
+                "NZBCAST_PLAYABILITY_CHECK",
+                "NZBCAST_EXTERNAL_SEGMENTS",
+                "NZBCAST_FALLBACK_OUTRO",
+                "NZBCAST_ANIME_LIBRARY",
+                "NZBCAST_MATCH_ARTWORK_LANGUAGE",
+                "NZBCAST_SERVER_NAME",
+                "NZBCAST_LOG_REQUESTS",
                 "data-reset-failed=\"/settings/reset-failed\"",
             ).forEach { expected ->
                 assertTrue(

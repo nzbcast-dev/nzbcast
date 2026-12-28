@@ -197,4 +197,100 @@ class ServerCoreReleaseGroupTest {
             actual = seriesReleaseGroups.groupFor(tmdbId = 42),
         )
     }
+
+    @Test
+    fun `disabling release group clamping skips remembering finished episode groups`() = runTest {
+        val database = testDatabase()
+        val seriesReleaseGroups = SeriesReleaseGroupStore(database)
+        val progress = ProgressStore(database)
+        val myList = MyListStore(database)
+        val unavailable = UnavailableStore(database)
+        val showJson = """
+            {"id":42,"name":"Sample Series","original_language":"ja","genres":[],
+             "external_ids":{"tvdb_id":99},"seasons":[{"season_number":1,"name":"Season 1","episode_count":12}]}
+        """.trimIndent()
+        val sources = fakeSourceService(
+            failedReleases = FailedReleaseStore(database),
+            seriesReleaseGroups = seriesReleaseGroups,
+        ) { url ->
+            when {
+                url.encodedPath == "/api" -> newznabResults("[GroupA] Sample Series - 01 (1080p)")
+                url.encodedPath == "/3/tv/42" -> showJson
+                else -> null
+            }
+        }
+        val streams = StreamRegistry()
+        val tmdb = TmdbClient(
+            TmdbClient.httpClient(
+                readToken = "token",
+                engine = fakeEngine { null },
+            ),
+        )
+        val core = ServerCore(
+            catalog = CatalogService(
+                tmdb = tmdb,
+                omdb = null,
+                progress = progress,
+                myList = myList,
+                unavailable = unavailable,
+            ),
+            progress = progress,
+            myList = myList,
+            playback = PlaybackService(
+                sources = sources,
+                languages = {
+                    LanguagePreferences(
+                        audio = null,
+                        subtitles = Language.ENGLISH,
+                        subtitlesAlways = false,
+                    )
+                },
+                usenet = UsenetClient(
+                    NntpServer(
+                        host = "127.0.0.1",
+                        port = 9,
+                        tls = false,
+                        connections = 1,
+                    ),
+                ),
+                streams = streams,
+                streamBaseUrl = "http://127.0.0.1:8700",
+                usenetServers = 1,
+                unavailable = unavailable,
+            ),
+            sources = sources,
+            seriesReleaseGroups = seriesReleaseGroups,
+            streams = streams,
+            mediaProbe = MediaProbe(
+                streams = streams,
+                streamBaseUrl = "http://127.0.0.1:8700",
+            ),
+            access = Access(
+                password = null,
+                secret = ByteArray(32),
+            ),
+            clampReleaseGroups = false,
+            externalSegmentsEnabled = false,
+        )
+
+        val episodeOne = PlayTarget.Episode(tmdbId = 42, season = 1, episode = 1)
+        sources.sources(episodeOne)
+        core.recordProgress(
+            ProgressReport(
+                title = show,
+                target = episodeOne,
+                positionSeconds = 950.0,
+                durationSeconds = 1_000.0,
+                sourceId = "[GroupA] Sample Series - 01 (1080p)",
+            ),
+        )
+        assertNull(seriesReleaseGroups.groupFor(tmdbId = 42))
+        assertEquals(
+            expected = emptyList(),
+            actual = core.segments(
+                target = episodeOne,
+                durationSeconds = 1_440.0,
+            ),
+        )
+    }
 }

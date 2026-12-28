@@ -206,4 +206,49 @@ class TrackChoosingTest {
         )
         assertNull(choose(commentaryOnly))
     }
+
+    @Test
+    fun `prefers SDH ahead of regular dialogue when preferHearingImpaired is enabled`() {
+        val release = ProbedMedia(
+            container = "matroska,webm",
+            video = MediaTrack.Video(
+                index = 0,
+                codec = "hevc",
+            ),
+            audio = listOf(
+                MediaTrack.Audio(
+                    index = 1,
+                    codec = "aac",
+                    language = "jpn",
+                ),
+            ),
+            durationSeconds = 1440.0,
+            subtitles = listOf(
+                MediaTrack.Subtitle(
+                    index = 10,
+                    codec = "subrip",
+                    language = "eng",
+                    title = "English (Full)",
+                ),
+                MediaTrack.Subtitle(
+                    index = 11,
+                    codec = "subrip",
+                    language = "eng",
+                    title = "English (SDH)",
+                    hearingImpaired = true,
+                ),
+            ),
+        )
+
+        assertEquals(
+            expected = TrackChoice(audioIndex = 1, subtitleIndex = 11),
+            actual = chooseTracks(
+                media = release,
+                audioCodes = japanese,
+                subtitleCodes = english,
+                subtitlesAlways = false,
+                preferHearingImpaired = true,
+            ),
+        )
+    }
 }

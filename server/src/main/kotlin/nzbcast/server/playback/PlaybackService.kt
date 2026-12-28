@@ -153,6 +153,7 @@ class PlaybackService(
             audioCodes = currentLanguages.audioCodes(sources.originalLanguage(target)),
             subtitleCodes = currentLanguages.subtitles.trackCodes,
             subtitlesAlways = currentLanguages.subtitlesAlways,
+            preferHearingImpaired = currentLanguages.preferHearingImpaired,
         )
     }
 

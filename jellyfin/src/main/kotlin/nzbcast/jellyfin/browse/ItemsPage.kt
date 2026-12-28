@@ -47,7 +47,9 @@ internal suspend fun itemsPage(
         parent == null ||
             parent == ItemRef.ShowsView ||
             parent == ItemRef.MoviesView ||
-            parent == ItemRef.AnimeView -> query.trendingLists.flatMap { catalog.trending(it) }
+            parent == ItemRef.AnimeView ->
+            query.trendingLists(animeLibraryEnabled = core.frontendSettings().animeLibraryEnabled)
+                .flatMap { catalog.trending(it) }
         parent is ItemRef.Series && BaseItemKind.EPISODE in query.types -> {
             if (query.wantsPlainEpisodes) {
                 return catalog.episodePage(

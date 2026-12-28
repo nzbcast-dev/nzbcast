@@ -128,6 +128,9 @@ interface NzbCore {
     /** Updates the server's audio and subtitle language preferences and persists them. */
     suspend fun updatePlaybackPreferences(preferences: PlaybackPreferences) {}
 
+    /** Frontend-facing server preferences (display name, library visibility, segment fallback). */
+    fun frontendSettings(): FrontendSettings = FrontendSettings()
+
     /** The server path that serves the stream with HTTP ranges, such as /stream/{id}. */
     fun streamPath(streamId: String): String
 

@@ -148,11 +148,19 @@ NZBCAST_PASSWORD=...          # set on first run via /settings
 NZBCAST_LANGUAGE=en           # optional, audio language (omit for each title's original language)
 NZBCAST_SUBTITLE_LANGUAGE=en  # optional, subtitle language (defaults to NZBCAST_LANGUAGE, or en)
 NZBCAST_SUBTITLES=always      # optional, show subtitles even when audio matches your language
+NZBCAST_PREFER_HEARING_IMPAIRED=true # optional, prefer SDH/CC subtitles over standard dialogue (default false)
 NZBCAST_MAX_QUALITY=1080p     # optional, max resolution to prefer: 2160p, 1080p (default), or 720p
 NZBCAST_REGION=US             # optional, country whose streaming services decide what is trending (default US)
 NZBCAST_TRENDING_SOURCES=netflix,hulu # optional, services trending draws from: netflix, hulu, hbo, prime, disney,
                               # paramount, apple, peacock, and rent (movies to rent or buy); default all
+NZBCAST_ANIME_LIBRARY=true    # optional, show anime in a separate library instead of under Shows (default true)
+NZBCAST_MATCH_ARTWORK_LANGUAGE=true # optional, prefer TMDB title logos in NZBCAST_LANGUAGE (default false)
 NZBCAST_PREWARM_NEXT_EPISODE=true # optional, pre-warm next episode search near end of playback (default true)
+NZBCAST_CLAMP_RELEASE_GROUPS=true # optional, prefer the last finished episode's release group per series (default true)
+NZBCAST_PLAYABILITY_CHECK=true # optional, daily background check to hide dead trending titles (default true)
+NZBCAST_EXTERNAL_SEGMENTS=true # optional, look up intro/outro timestamps from IntroDB and AniSkip (default true)
+NZBCAST_FALLBACK_OUTRO=true   # optional, fall back to the last 10% for Skip Credits when no outro is found (default true)
+NZBCAST_SERVER_NAME=NzbCast   # optional, display name shown in Jellyfin apps (default NzbCast)
 NZBCAST_LOG_REQUESTS=true     # optional, log every HTTP request with auth tokens redacted (default false)
 NZBCAST_HOSTNAMES=...         # optional, extra allowed Host headers (comma- or space-separated)
 ```

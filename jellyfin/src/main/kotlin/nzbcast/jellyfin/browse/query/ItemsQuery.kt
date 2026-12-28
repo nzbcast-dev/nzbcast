@@ -118,10 +118,10 @@ internal data class ItemsQuery(
         }
 
     /** The trending titles to list: a library's own, or every kind wanted, anime last. */
-    val trendingLists: List<TrendingList>
-        get() = listOf(TrendingList.SHOWS, TrendingList.MOVIES, TrendingList.ANIME).filter { list ->
+    fun trendingLists(animeLibraryEnabled: Boolean = true): List<TrendingList> =
+        listOf(TrendingList.SHOWS, TrendingList.MOVIES, TrendingList.ANIME).filter { list ->
             list.type in titleTypes && when (parent) {
-                ItemRef.ShowsView -> list == TrendingList.SHOWS
+                ItemRef.ShowsView -> list == TrendingList.SHOWS || (!animeLibraryEnabled && list == TrendingList.ANIME)
                 ItemRef.AnimeView -> list == TrendingList.ANIME
                 else -> true
             }

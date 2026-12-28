@@ -7,7 +7,11 @@ internal enum class SettingsSection(
 ) {
     CATALOG(
         id = "catalog",
-        label = "Metadata & Playback",
+        label = "Catalog",
+    ),
+    PLAYBACK(
+        id = "playback",
+        label = "Playback",
     ),
     INDEXERS(
         id = "indexers",

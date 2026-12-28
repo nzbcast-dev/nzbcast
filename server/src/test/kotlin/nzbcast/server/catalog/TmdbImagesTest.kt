@@ -36,6 +36,26 @@ class TmdbImagesTest {
     }
 
     @Test
+    fun `preferred logo language wins over English and language-less logos`() {
+        val images = TmdbImages(
+            logos = listOf(
+                TmdbImage(filePath = "/plain.png"),
+                TmdbImage(filePath = "/english.png", language = "en"),
+                TmdbImage(filePath = "/japanese.png", language = "ja"),
+            ),
+        )
+
+        assertEquals(
+            expected = "/japanese.png",
+            actual = images.logoPath(preferredLanguage = "ja"),
+        )
+        assertEquals(
+            expected = "/english.png",
+            actual = images.logoPath(preferredLanguage = "fr"),
+        )
+    }
+
+    @Test
     fun `no logos`() {
         assertNull(TmdbImages().logoPath())
     }

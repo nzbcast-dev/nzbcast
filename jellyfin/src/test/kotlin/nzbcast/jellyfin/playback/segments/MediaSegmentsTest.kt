@@ -69,6 +69,18 @@ class MediaSegmentsTest {
     }
 
     @Test
+    fun `omits last 10 percent fallback when fallbackOutroEnabled is false`() {
+        val segments = emptyList<MediaChapter>().toMediaSegments(
+            itemId = "item-3b",
+            durationSeconds = 1000.0,
+            isEpisode = true,
+            fallbackOutroEnabled = false,
+        )
+
+        assertEquals(emptyList(), segments)
+    }
+
+    @Test
     fun `keeps named chapters over external timestamps and fills missing types from external`() {
         val chapters = listOf(
             MediaChapter(title = "Intro", startSeconds = 15.0, endSeconds = 105.0),

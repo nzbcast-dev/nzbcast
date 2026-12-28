@@ -17,14 +17,15 @@ internal fun chooseTracks(
     audioCodes: List<String>,
     subtitleCodes: List<String>,
     subtitlesAlways: Boolean,
+    preferHearingImpaired: Boolean = false,
 ): TrackChoice? {
     val audio = media.audio.firstOrNull { it.isIn(audioCodes) }
         ?: media.audio.firstOrNull { it.isUntagged() || audioCodes.isEmpty() }
         ?: return null
     val foreignAudio = audioCodes.isNotEmpty() && audioCodes.none { it in subtitleCodes }
     val full = media.subtitles.filterNot { it.forced || it.commentary }
-    val fullSubtitle = full.filter { it.isIn(subtitleCodes) }.bestFullSubtitle()
-        ?: full.filter { it.isUntagged() }.bestFullSubtitle()
+    val fullSubtitle = full.filter { it.isIn(subtitleCodes) }.bestFullSubtitle(preferHearingImpaired)
+        ?: full.filter { it.isUntagged() }.bestFullSubtitle(preferHearingImpaired)
     if (foreignAudio && fullSubtitle == null) return null
 
     val subtitle = if (foreignAudio || subtitlesAlways) {
@@ -40,15 +41,35 @@ internal fun chooseTracks(
     )
 }
 
-/** Prefers regular dialogue over dubtitles and hearing-impaired (SDH/CC) tracks, preserving container order on ties. */
-private fun List<MediaTrack.Subtitle>.bestFullSubtitle(): MediaTrack.Subtitle? =
-    minByOrNull { it.fullSubtitleRank() }
-
-private fun MediaTrack.Subtitle.fullSubtitleRank(): Int = when {
-    hearingImpaired -> 2
-    title.isDubtitleTitle() -> 1
-    else -> 0
+/** Prefers regular dialogue (or SDH/CC when [preferHearingImpaired]) over dubtitles, keeping container order on ties. */
+private fun List<MediaTrack.Subtitle>.bestFullSubtitle(preferHearingImpaired: Boolean): MediaTrack.Subtitle? {
+    val order = if (preferHearingImpaired) HEARING_IMPAIRED_SUBTITLE_ORDER else STANDARD_SUBTITLE_ORDER
+    return minByOrNull { order.indexOf(it.fullSubtitleKind()) }
 }
+
+private fun MediaTrack.Subtitle.fullSubtitleKind(): FullSubtitleKind = when {
+    hearingImpaired -> FullSubtitleKind.HEARING_IMPAIRED
+    title.isDubtitleTitle() -> FullSubtitleKind.DUBTITLE
+    else -> FullSubtitleKind.DIALOGUE
+}
+
+private enum class FullSubtitleKind {
+    DIALOGUE,
+    DUBTITLE,
+    HEARING_IMPAIRED,
+}
+
+private val STANDARD_SUBTITLE_ORDER = listOf(
+    FullSubtitleKind.DIALOGUE,
+    FullSubtitleKind.DUBTITLE,
+    FullSubtitleKind.HEARING_IMPAIRED,
+)
+
+private val HEARING_IMPAIRED_SUBTITLE_ORDER = listOf(
+    FullSubtitleKind.HEARING_IMPAIRED,
+    FullSubtitleKind.DIALOGUE,
+    FullSubtitleKind.DUBTITLE,
+)
 
 private fun String?.isDubtitleTitle(): Boolean =
     !isNullOrBlank() && DUBTITLE_TITLE.containsMatchIn(this)

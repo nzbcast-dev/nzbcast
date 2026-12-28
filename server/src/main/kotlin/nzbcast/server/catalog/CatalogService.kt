@@ -156,6 +156,7 @@ class CatalogService(
         val titleDetail = detail.toTitleDetail(
             type = type,
             ratings = imdbId?.let { omdb?.ratings(it) } ?: NO_RATINGS,
+            preferredLogoLanguage = tmdb.artworkLanguage,
         )
         val snapshot = progress.titleProgressSnapshot(
             type = type,
@@ -262,6 +263,7 @@ private const val MAX_SIMILAR = 20
 internal fun TmdbDetail.toTitleDetail(
     type: MediaType,
     ratings: Ratings,
+    preferredLogoLanguage: String? = null,
 ) = TitleDetail(
     summary = TitleSummary(
         tmdbId = id,
@@ -280,7 +282,7 @@ internal fun TmdbDetail.toTitleDetail(
     studio = (networks + productionCompanies).firstOrNull()?.name,
     latestEpisodeDate = lastEpisodeToAir?.airDate,
     backdropUrl = backdropPath?.let { "$BACKDROP_BASE_URL$it" },
-    logoUrl = images?.logoPath()?.let { "$LOGO_BASE_URL$it" },
+    logoUrl = images?.logoPath(preferredLanguage = preferredLogoLanguage)?.let { "$LOGO_BASE_URL$it" },
     imdbId = externalIds?.imdbId,
     // A handful of votes says little, so TMDB's score shows only past that.
     ratings = ratings.copy(tmdbPercent = if (voteCount >= MIN_TMDB_VOTES) (voteAverage * 10).roundToInt() else null),

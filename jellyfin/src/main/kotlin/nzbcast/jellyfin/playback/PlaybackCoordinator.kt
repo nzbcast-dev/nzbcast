@@ -154,6 +154,7 @@ internal class PlaybackCoordinator(
             isEpisode = target is PlayTarget.Episode,
             isAnime = isAnime,
             externalSegments = externalSegments,
+            fallbackOutroEnabled = core.frontendSettings().fallbackOutroEnabled,
         )
         val filtered = if (includeTypes.isEmpty()) segments else segments.filter { it.type in includeTypes }
         return MediaSegmentPage(filtered)

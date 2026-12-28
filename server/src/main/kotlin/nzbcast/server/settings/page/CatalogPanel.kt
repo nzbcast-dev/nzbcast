@@ -2,38 +2,27 @@ package nzbcast.server.settings.page
 
 import io.ktor.http.Parameters
 import kotlinx.html.FlowContent
-import kotlinx.html.checkBoxInput
 import kotlinx.html.div
 import kotlinx.html.h2
-import kotlinx.html.hiddenInput
 import kotlinx.html.id
-import kotlinx.html.label
 import kotlinx.html.p
 import kotlinx.html.section
-import kotlinx.html.span
 import nzbcast.server.catalog.Region
 import nzbcast.server.catalog.TrendingSource
 import nzbcast.server.parseEnabled
-import nzbcast.server.settings.AUDIO_LANGUAGE_CHOICES
-import nzbcast.server.settings.KEY_NZBCAST_LANGUAGE
-import nzbcast.server.settings.KEY_NZBCAST_MAX_QUALITY
-import nzbcast.server.settings.KEY_NZBCAST_PREWARM_NEXT_EPISODE
+import nzbcast.server.settings.KEY_NZBCAST_ANIME_LIBRARY
+import nzbcast.server.settings.KEY_NZBCAST_MATCH_ARTWORK_LANGUAGE
 import nzbcast.server.settings.KEY_NZBCAST_REGION
-import nzbcast.server.settings.KEY_NZBCAST_SUBTITLES
-import nzbcast.server.settings.KEY_NZBCAST_SUBTITLE_LANGUAGE
 import nzbcast.server.settings.KEY_NZBCAST_TRENDING_SOURCES
 import nzbcast.server.settings.KEY_OMDB_API_KEY
 import nzbcast.server.settings.KEY_TMDB_READ_TOKEN
-import nzbcast.server.settings.MAX_QUALITY_CHOICES
 import nzbcast.server.settings.REGION_CHOICES
-import nzbcast.server.settings.SUBTITLE_LANGUAGE_CHOICES
-import nzbcast.server.settings.SUBTITLE_MODE_CHOICES
-import nzbcast.server.settings.form.SettingsValidationResult
 import nzbcast.server.settings.TRENDING_SOURCE_CHOICES
 import nzbcast.server.settings.booleanOrNull
 import nzbcast.server.settings.clearKey
+import nzbcast.server.settings.form.SettingsValidationResult
+import nzbcast.server.settings.parseBooleanFlag
 import nzbcast.server.settings.trendingSourcesOrNull
-import nzbcast.server.sources.MaxQuality
 
 internal fun FlowContent.catalogPanel(
     savedValues: Map<String, String>,
@@ -46,8 +35,11 @@ internal fun FlowContent.catalogPanel(
     val hasSavedTmdbToken = !savedValues[KEY_TMDB_READ_TOKEN].isNullOrBlank()
     val hasSavedOmdbKey = !savedValues[KEY_OMDB_API_KEY].isNullOrBlank()
     val clearOmdbKey = KEY_OMDB_API_KEY.clearKey()
-    val prewarmNextEpisode = submittedForm?.booleanOrNull(KEY_NZBCAST_PREWARM_NEXT_EPISODE)
-        ?: savedValues[KEY_NZBCAST_PREWARM_NEXT_EPISODE].parseEnabled()
+    val matchArtworkLanguage = submittedForm?.booleanOrNull(KEY_NZBCAST_MATCH_ARTWORK_LANGUAGE)
+        ?: savedValues[KEY_NZBCAST_MATCH_ARTWORK_LANGUAGE]?.parseBooleanFlag()
+        ?: false
+    val animeLibraryEnabled = submittedForm?.booleanOrNull(KEY_NZBCAST_ANIME_LIBRARY)
+        ?: savedValues[KEY_NZBCAST_ANIME_LIBRARY].parseEnabled()
     val trendingSources = submittedForm?.trendingSourcesOrNull()
         ?: TrendingSource.fromSetting(savedValues[KEY_NZBCAST_TRENDING_SOURCES])
 
@@ -93,11 +85,18 @@ internal fun FlowContent.catalogPanel(
                         )
                     },
                 )
+                checkboxField(
+                    name = KEY_NZBCAST_MATCH_ARTWORK_LANGUAGE,
+                    label = "Match TMDB title logos to audio language",
+                    checked = matchArtworkLanguage,
+                    hint = "Prefer title logos in your chosen audio language before falling back to English " +
+                        "(no effect when Audio is Original language).",
+                )
             }
         }
 
         section {
-            h2 { +"Trending" }
+            h2 { +"Trending & Libraries" }
             p(SettingsHtml.Css.MUTED) {
                 +"What is popular now, from the services you pick, as offered in your region."
             }
@@ -116,65 +115,12 @@ internal fun FlowContent.catalogPanel(
                     choices = TRENDING_SOURCE_CHOICES,
                     errors = validation?.errorsForField(KEY_NZBCAST_TRENDING_SOURCES).orEmpty(),
                 )
-            }
-        }
-
-        section {
-            h2 { +"Playback" }
-            p(SettingsHtml.Css.MUTED) {
-                +"Audio preference also picks releases dubbed in that language. Subtitles show whenever the audio "
-                +"is in another language. Releases at or below max quality rank highest."
-            }
-            div(SettingsHtml.Css.FIELDS) {
-                selectField(
-                    name = KEY_NZBCAST_LANGUAGE,
-                    label = "Audio",
-                    selectedValue = scalar(KEY_NZBCAST_LANGUAGE),
-                    choices = AUDIO_LANGUAGE_CHOICES,
-                    columns = 3,
-                    errors = validation?.errorsForField(KEY_NZBCAST_LANGUAGE).orEmpty(),
+                checkboxField(
+                    name = KEY_NZBCAST_ANIME_LIBRARY,
+                    label = "Show separate Anime library",
+                    checked = animeLibraryEnabled,
+                    hint = "When off, anime shows appear under Shows instead of their own library.",
                 )
-                selectField(
-                    name = KEY_NZBCAST_SUBTITLE_LANGUAGE,
-                    label = "Subtitles in",
-                    selectedValue = scalar(KEY_NZBCAST_SUBTITLE_LANGUAGE),
-                    choices = SUBTITLE_LANGUAGE_CHOICES,
-                    columns = 3,
-                    errors = validation?.errorsForField(KEY_NZBCAST_SUBTITLE_LANGUAGE).orEmpty(),
-                )
-                selectField(
-                    name = KEY_NZBCAST_SUBTITLES,
-                    label = "Show subtitles",
-                    selectedValue = scalar(KEY_NZBCAST_SUBTITLES),
-                    choices = SUBTITLE_MODE_CHOICES,
-                    columns = 3,
-                    errors = validation?.errorsForField(KEY_NZBCAST_SUBTITLES).orEmpty(),
-                )
-                selectField(
-                    name = KEY_NZBCAST_MAX_QUALITY,
-                    label = "Max video quality",
-                    selectedValue = MaxQuality.fromSetting(scalar(KEY_NZBCAST_MAX_QUALITY)).code,
-                    choices = MAX_QUALITY_CHOICES,
-                    columns = 3,
-                    errors = validation?.errorsForField(KEY_NZBCAST_MAX_QUALITY).orEmpty(),
-                )
-                val prewarmClasses =
-                    "${SettingsHtml.Css.FIELD_GROUP} ${SettingsHtml.Css.span(6)} ${SettingsHtml.Css.CHECKBOX_FIELD}"
-                div(prewarmClasses) {
-                    hiddenInput(name = KEY_NZBCAST_PREWARM_NEXT_EPISODE) { value = SettingsHtml.Doc.BOOL_FALSE }
-                    label(SettingsHtml.Css.CHECKBOX_ROW) {
-                        htmlFor = KEY_NZBCAST_PREWARM_NEXT_EPISODE
-                        checkBoxInput(name = KEY_NZBCAST_PREWARM_NEXT_EPISODE) {
-                            id = KEY_NZBCAST_PREWARM_NEXT_EPISODE
-                            value = SettingsHtml.Doc.BOOL_TRUE
-                            checked = prewarmNextEpisode
-                        }
-                        span { +"Pre-warm next episode search" }
-                    }
-                    span(SettingsHtml.Css.HINT) {
-                        +"Search indexers for the next episode near the end of playback so auto-play starts faster."
-                    }
-                }
             }
         }
     }

@@ -90,7 +90,11 @@ internal class TitleLists(
                             type = type,
                             genreIds = genreIds,
                             anime = when (query.parent) {
-                                ItemRef.ShowsView -> AnimeFilter.EXCLUDED
+                                ItemRef.ShowsView -> if (core.frontendSettings().animeLibraryEnabled) {
+                                    AnimeFilter.EXCLUDED
+                                } else {
+                                    AnimeFilter.INCLUDED
+                                }
                                 ItemRef.AnimeView -> AnimeFilter.ONLY
                                 else -> AnimeFilter.INCLUDED
                             },

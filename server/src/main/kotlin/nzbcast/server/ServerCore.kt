@@ -2,6 +2,7 @@ package nzbcast.server
 
 import io.github.carterhudson.usenet.ktor.StreamRegistry
 import kotlinx.coroutines.flow.Flow
+import nzbcast.api.FrontendSettings
 import nzbcast.api.MediaSegment
 import nzbcast.api.NzbCore
 import nzbcast.api.Outcome
@@ -61,6 +62,9 @@ class ServerCore(
     private val segmentLookup: SegmentLookupService? = null,
     private val nextEpisodePrewarmer: NextEpisodePrewarmer? = null,
     private val changes: LibraryChanges = LibraryChanges(),
+    private val clampReleaseGroups: Boolean = true,
+    private val externalSegmentsEnabled: Boolean = true,
+    private val frontendSettings: FrontendSettings = FrontendSettings(),
 ) : NzbCore {
 
     override val libraryChanges: Flow<Unit>
@@ -121,7 +125,7 @@ class ServerCore(
     override suspend fun recordProgress(report: ProgressReport) {
         val finished = progress.record(report)
         nextEpisodePrewarmer?.maybePrewarm(report)
-        if (!finished) return
+        if (!finished || !clampReleaseGroups) return
         val episode = report.target as? PlayTarget.Episode ?: return
         val sourceId = report.sourceId ?: return
         val releaseName = sources.item(sourceId)?.title ?: return
@@ -167,10 +171,13 @@ class ServerCore(
     override suspend fun segments(
         target: PlayTarget,
         durationSeconds: Double,
-    ): List<MediaSegment> = segmentLookup?.segments(
-        target = target,
-        durationSeconds = durationSeconds,
-    ).orEmpty()
+    ): List<MediaSegment> {
+        if (!externalSegmentsEnabled) return emptyList()
+        return segmentLookup?.segments(
+            target = target,
+            durationSeconds = durationSeconds,
+        ).orEmpty()
+    }
 
     override suspend fun chooseTracks(
         target: PlayTarget,
@@ -197,9 +204,12 @@ class ServerCore(
                 audio = audio,
                 subtitles = subtitles,
                 subtitlesAlways = preferences.subtitlesAlways,
+                preferHearingImpaired = current.preferHearingImpaired,
             ),
         )
     }
+
+    override fun frontendSettings(): FrontendSettings = frontendSettings
 
     override fun streamPath(streamId: String): String = "/stream/$streamId"
 }

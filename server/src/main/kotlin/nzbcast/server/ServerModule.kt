@@ -9,6 +9,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import nzbcast.api.FrontendSettings
 import nzbcast.api.NzbCore
 import nzbcast.server.access.Access
 import nzbcast.server.catalog.catalogModule
@@ -94,6 +95,13 @@ fun serverModule(
             segmentLookup = get(),
             nextEpisodePrewarmer = prewarmer,
             changes = get(),
+            clampReleaseGroups = settings.clampReleaseGroups,
+            externalSegmentsEnabled = settings.externalSegmentsEnabled,
+            frontendSettings = FrontendSettings(
+                serverName = settings.serverName,
+                animeLibraryEnabled = settings.animeLibraryEnabled,
+                fallbackOutroEnabled = settings.fallbackOutroEnabled,
+            ),
         )
     }
 }

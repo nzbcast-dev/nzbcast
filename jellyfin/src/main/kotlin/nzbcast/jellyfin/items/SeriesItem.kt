@@ -86,11 +86,14 @@ internal fun TitleDetail.toSeriesUserData(): UserItemDataDto = UserItemDataDto(
 )
 
 /** Builds a [SeriesItem] from full title details, remembering its artwork in [images]. */
-internal fun TitleDetail.toSeriesItem(images: ItemImages): SeriesItem {
+internal fun TitleDetail.toSeriesItem(
+    images: ItemImages,
+    animeLibraryEnabled: Boolean = true,
+): SeriesItem {
     val id = ItemRef.Series(summary.tmdbId).id()
     val base = summary.toSeriesItem(images)
     return base.copy(
-        parentId = libraryView().id,
+        parentId = libraryView(animeLibraryEnabled = animeLibraryEnabled).id,
         overview = overview,
         genres = genres,
         communityRating = ratings.communityRating(),

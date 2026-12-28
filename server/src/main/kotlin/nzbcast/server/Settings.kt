@@ -1,6 +1,7 @@
 package nzbcast.server
 
 import io.github.carterhudson.usenet.NntpServer
+import nzbcast.api.FrontendSettings
 import nzbcast.server.catalog.Region
 import nzbcast.server.catalog.TrendingSource
 import nzbcast.server.settings.ALWAYS_SUBTITLE_MODE
@@ -10,13 +11,21 @@ import nzbcast.server.settings.DEFAULT_INDEXER_TIMEOUT_SECONDS
 import nzbcast.server.settings.DEFAULT_USENET_CONNECTIONS
 import nzbcast.server.settings.DEFAULT_USENET_PORT
 import nzbcast.server.settings.INDEXER_PREFIX
+import nzbcast.server.settings.KEY_NZBCAST_ANIME_LIBRARY
+import nzbcast.server.settings.KEY_NZBCAST_CLAMP_RELEASE_GROUPS
+import nzbcast.server.settings.KEY_NZBCAST_EXTERNAL_SEGMENTS
+import nzbcast.server.settings.KEY_NZBCAST_FALLBACK_OUTRO
 import nzbcast.server.settings.KEY_NZBCAST_HOSTNAMES
 import nzbcast.server.settings.KEY_NZBCAST_LANGUAGE
 import nzbcast.server.settings.KEY_NZBCAST_LOG_REQUESTS
+import nzbcast.server.settings.KEY_NZBCAST_MATCH_ARTWORK_LANGUAGE
 import nzbcast.server.settings.KEY_NZBCAST_MAX_QUALITY
 import nzbcast.server.settings.KEY_NZBCAST_PASSWORD
+import nzbcast.server.settings.KEY_NZBCAST_PLAYABILITY_CHECK
+import nzbcast.server.settings.KEY_NZBCAST_PREFER_HEARING_IMPAIRED
 import nzbcast.server.settings.KEY_NZBCAST_PREWARM_NEXT_EPISODE
 import nzbcast.server.settings.KEY_NZBCAST_REGION
+import nzbcast.server.settings.KEY_NZBCAST_SERVER_NAME
 import nzbcast.server.settings.KEY_NZBCAST_SUBTITLES
 import nzbcast.server.settings.KEY_NZBCAST_SUBTITLE_LANGUAGE
 import nzbcast.server.settings.KEY_NZBCAST_TRENDING_SOURCES
@@ -67,10 +76,17 @@ data class Settings(
     val languages: LanguagePreferences,
     val maxQuality: MaxQuality = MaxQuality.DEFAULT,
     val prewarmNextEpisode: Boolean = true,
+    val clampReleaseGroups: Boolean = true,
+    val playabilityCheckEnabled: Boolean = true,
+    val externalSegmentsEnabled: Boolean = true,
+    val fallbackOutroEnabled: Boolean = true,
     /** NZBCAST_LOG_REQUESTS: logs every completed HTTP request (with auth tokens redacted) when true. */
     val logRequests: Boolean = false,
     val region: Region = Region.DEFAULT,
     val trendingSources: Set<TrendingSource> = TrendingSource.ALL,
+    val animeLibraryEnabled: Boolean = true,
+    val matchArtworkLanguage: Boolean = false,
+    val serverName: String = FrontendSettings.DEFAULT_SERVER_NAME,
     val usenet: NntpServer,
     /**
      * Servers for articles [usenet] has lost, asked in order: block accounts on other backbones, or one provider's
@@ -157,12 +173,24 @@ data class Settings(
                         audio = audioLanguage,
                     ),
                     subtitlesAlways = environment[KEY_NZBCAST_SUBTITLES]?.trim() == ALWAYS_SUBTITLE_MODE,
+                    preferHearingImpaired =
+                        environment[KEY_NZBCAST_PREFER_HEARING_IMPAIRED]?.parseBooleanFlag() ?: false,
                 ),
                 maxQuality = MaxQuality.fromSetting(environment[KEY_NZBCAST_MAX_QUALITY]),
                 prewarmNextEpisode = environment[KEY_NZBCAST_PREWARM_NEXT_EPISODE].parseEnabled(),
+                clampReleaseGroups = environment[KEY_NZBCAST_CLAMP_RELEASE_GROUPS].parseEnabled(),
+                playabilityCheckEnabled = environment[KEY_NZBCAST_PLAYABILITY_CHECK].parseEnabled(),
+                externalSegmentsEnabled = environment[KEY_NZBCAST_EXTERNAL_SEGMENTS].parseEnabled(),
+                fallbackOutroEnabled = environment[KEY_NZBCAST_FALLBACK_OUTRO].parseEnabled(),
                 logRequests = environment[KEY_NZBCAST_LOG_REQUESTS]?.parseBooleanFlag() ?: false,
                 region = Region.fromSetting(environment[KEY_NZBCAST_REGION]),
                 trendingSources = TrendingSource.fromSetting(environment[KEY_NZBCAST_TRENDING_SOURCES]),
+                animeLibraryEnabled = environment[KEY_NZBCAST_ANIME_LIBRARY].parseEnabled(),
+                matchArtworkLanguage = environment[KEY_NZBCAST_MATCH_ARTWORK_LANGUAGE]?.parseBooleanFlag() ?: false,
+                serverName = environment[KEY_NZBCAST_SERVER_NAME]
+                    ?.trim()
+                    ?.takeIf { it.isNotEmpty() }
+                    ?: FrontendSettings.DEFAULT_SERVER_NAME,
                 usenet = NntpServer(
                     host = required(KEY_USENET_HOST).trim(),
                     port = usenetPort,

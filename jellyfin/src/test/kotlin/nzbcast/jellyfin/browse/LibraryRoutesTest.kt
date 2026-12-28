@@ -1,17 +1,24 @@
 package nzbcast.jellyfin.browse
 
 import kotlinx.coroutines.runBlocking
+import nzbcast.api.FrontendSettings
 import nzbcast.jellyfin.FakeCore
 import nzbcast.jellyfin.ItemRef
+import nzbcast.jellyfin.browse.query.ItemsQuery
 import nzbcast.jellyfin.id
 import nzbcast.jellyfin.items.EpisodeItem
 import nzbcast.jellyfin.items.MovieItem
+import nzbcast.jellyfin.items.SeriesItem
 import nzbcast.jellyfin.items.images.ItemImages
+import nzbcast.jellyfin.items.libraryViews
 import nzbcast.jellyfin.playback.PlaybackCoordinator
 import nzbcast.jellyfin.playback.PlaybackSessions
+import nzbcast.jellyfin.system.SystemRoutes
 import nzbcast.shared.catalog.EpisodeSummary
 import nzbcast.shared.catalog.MediaType
 import nzbcast.shared.catalog.SeasonSummary
+import nzbcast.shared.catalog.TrendingList
+import nzbcast.shared.library.ResumePoint
 import nzbcast.shared.playback.PlayTarget
 import nzbcast.shared.playback.Source
 import kotlin.test.Test
@@ -157,4 +164,97 @@ class LibraryRoutesTest {
 
         assertEquals(ItemLookup.Missing, lookup)
     }
+
+    @Test
+    fun `disabling the anime library moves anime into Shows across detail, trending, favorites, and resume`() =
+        runBlocking {
+            core.frontendSettings = FrontendSettings(
+                serverName = "Living Room",
+                animeLibraryEnabled = false,
+            )
+            val anime = core.addTitle(
+                type = MediaType.SHOW,
+                tmdbId = 21,
+                name = "Sample Anime",
+                anime = true,
+                inMyList = true,
+                resume = ResumePoint(
+                    target = PlayTarget.Episode(
+                        tmdbId = 21,
+                        season = 1,
+                        episode = 1,
+                    ),
+                    positionSeconds = 120.0,
+                ),
+            )
+            val drama = core.addTitle(
+                type = MediaType.SHOW,
+                tmdbId = 22,
+                name = "Sample Drama",
+                anime = false,
+            )
+            core.seasons[21 to 1] = listOf(
+                EpisodeSummary(
+                    season = 1,
+                    number = 1,
+                    name = "Episode 1",
+                    overview = "",
+                    airDate = null,
+                    stillUrl = null,
+                    runtimeMinutes = 24,
+                    positionSeconds = 120.0,
+                ),
+            )
+            core.trendingByList[TrendingList.SHOWS] = listOf(drama.summary)
+            core.trendingByList[TrendingList.ANIME] = listOf(anime.summary)
+            core.saved = listOf(anime.summary)
+            core.started = listOf(anime.summary)
+
+            assertEquals(
+                expected = listOf("Shows", "Movies"),
+                actual = libraryViews(animeLibraryEnabled = false).map { it.name },
+            )
+            assertEquals(
+                expected = "Living Room",
+                actual = SystemRoutes(core).user().serverName,
+            )
+
+            val found = assertIs<ItemLookup.Found>(routes.itemDetail(ItemRef.Series(21)))
+            val series = assertIs<SeriesItem>(found.item)
+            assertEquals(ItemRef.ShowsView.id(), series.parentId)
+
+            val catalog = BrowseCatalog(
+                core = core,
+                images = images,
+            )
+            val page = itemsPage(
+                query = ItemsQuery(parent = ItemRef.ShowsView),
+                core = core,
+                images = images,
+                catalog = catalog,
+            )
+            assertEquals(
+                expected = listOf("Sample Drama", "Sample Anime"),
+                actual = page?.items?.map { it.name },
+            )
+            assertEquals(
+                expected = listOf(ItemRef.ShowsView.id(), ItemRef.ShowsView.id()),
+                actual = page?.items?.map { assertIs<SeriesItem>(it).parentId },
+            )
+
+            val favorites = catalog.favorites(
+                ItemsQuery(
+                    parent = ItemRef.ShowsView,
+                    isFavorite = true,
+                ),
+            )
+            assertEquals(listOf("Sample Anime"), favorites.map { it.name })
+
+            val resume = core.continueItems(
+                images = images,
+                only = ItemRef.ShowsView,
+                started = true,
+            )
+            assertEquals(listOf("Episode 1"), resume.map { it.name })
+        }
 }

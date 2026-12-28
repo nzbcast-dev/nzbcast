@@ -47,10 +47,14 @@ internal suspend fun NzbCore.suggestions(
         needed = startIndex + limit,
     )
     val pageSummaries = candidates.drop(startIndex).take(limit)
+    val animeLibraryEnabled = frontendSettings().animeLibraryEnabled
     val items = coroutineScope {
         pageSummaries.map { summary ->
             async {
-                title(summary.titleKey())?.toJellyfinItem(images) ?: summary.toJellyfinItem(images)
+                title(summary.titleKey())?.toJellyfinItem(
+                    images = images,
+                    animeLibraryEnabled = animeLibraryEnabled,
+                ) ?: summary.toJellyfinItem(images)
             }
         }.awaitAll()
     }

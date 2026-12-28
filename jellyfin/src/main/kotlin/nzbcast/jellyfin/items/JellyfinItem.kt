@@ -58,9 +58,15 @@ internal fun TitleSummary.toJellyfinItem(images: ItemImages): JellyfinItem = whe
 }
 
 /** Builds a Jellyfin item from title details, remembering its pictures in [images]. */
-internal fun TitleDetail.toJellyfinItem(images: ItemImages): JellyfinItem = when (summary.type) {
+internal fun TitleDetail.toJellyfinItem(
+    images: ItemImages,
+    animeLibraryEnabled: Boolean = true,
+): JellyfinItem = when (summary.type) {
     MediaType.MOVIE -> toMovieItem(images)
-    MediaType.SHOW -> toSeriesItem(images)
+    MediaType.SHOW -> toSeriesItem(
+        images = images,
+        animeLibraryEnabled = animeLibraryEnabled,
+    )
 }
 
 /** Builds the viewer's [UserItemDataDto] for this title without registering images. */

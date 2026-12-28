@@ -35,10 +35,20 @@ internal class SystemRoutes(private val core: NzbCore) {
         basePath: String = "",
     ) = with(route) {
         jellyfinGet(SystemPath.PUBLIC_SYSTEM_INFO) {
-            call.respondJellyfin(PublicSystemInfo(localAddress = call.jellyfinAddress(basePath)))
+            call.respondJellyfin(
+                PublicSystemInfo(
+                    localAddress = call.jellyfinAddress(basePath),
+                    serverName = core.frontendSettings().serverName,
+                ),
+            )
         }
         jellyfinGet(SystemPath.SYSTEM_INFO) {
-            call.respondJellyfin(SystemInfo(localAddress = call.jellyfinAddress(basePath)))
+            call.respondJellyfin(
+                SystemInfo(
+                    localAddress = call.jellyfinAddress(basePath),
+                    serverName = core.frontendSettings().serverName,
+                ),
+            )
         }
         jellyfinGet(SystemPath.SYSTEM_ENDPOINT) { call.respondJellyfin(EndpointInfo()) }
         jellyfinGet(SystemPath.SYSTEM_PING) { call.respondText("\"${JellyfinServer.PRODUCT_NAME}\"") }
@@ -83,6 +93,7 @@ internal class SystemRoutes(private val core: NzbCore) {
     }
 
     internal fun user() = UserDto(
+        serverName = core.frontendSettings().serverName,
         hasPassword = true,
         hasConfiguredPassword = true,
         configuration = core.playbackPreferences().toUserConfiguration(),

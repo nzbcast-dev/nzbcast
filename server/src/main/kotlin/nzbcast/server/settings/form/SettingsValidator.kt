@@ -10,6 +10,7 @@ import nzbcast.server.settings.KEY_NZBCAST_MAX_QUALITY
 import nzbcast.server.settings.KEY_NZBCAST_PASSWORD
 import nzbcast.server.settings.KEY_NZBCAST_PASSWORD_CONFIRM
 import nzbcast.server.settings.KEY_NZBCAST_REGION
+import nzbcast.server.settings.KEY_NZBCAST_SERVER_NAME
 import nzbcast.server.settings.KEY_NZBCAST_SUBTITLES
 import nzbcast.server.settings.KEY_NZBCAST_SUBTITLE_LANGUAGE
 import nzbcast.server.settings.KEY_NZBCAST_TRENDING_SOURCES
@@ -198,7 +199,7 @@ internal object SettingsValidator {
         if (rawValue.hasLineBreak()) {
             errors += FieldError(
                 field = field,
-                section = SettingsSection.CATALOG,
+                section = SettingsSection.PLAYBACK,
                 message = "$label must not contain line breaks.",
             )
             return
@@ -207,7 +208,7 @@ internal object SettingsValidator {
         if (code.isNotEmpty() && Language.entries.none { it.code == code }) {
             errors += FieldError(
                 field = field,
-                section = SettingsSection.CATALOG,
+                section = SettingsSection.PLAYBACK,
                 message = errorMessage,
             )
         }
@@ -220,7 +221,7 @@ internal object SettingsValidator {
         if (rawMode.hasLineBreak()) {
             errors += FieldError(
                 field = KEY_NZBCAST_SUBTITLES,
-                section = SettingsSection.CATALOG,
+                section = SettingsSection.PLAYBACK,
                 message = "Subtitle mode must not contain line breaks.",
             )
             return
@@ -229,7 +230,7 @@ internal object SettingsValidator {
         if (trimmed.isNotEmpty() && trimmed != ALWAYS_SUBTITLE_MODE) {
             errors += FieldError(
                 field = KEY_NZBCAST_SUBTITLES,
-                section = SettingsSection.CATALOG,
+                section = SettingsSection.PLAYBACK,
                 message = "Select a valid subtitle mode.",
             )
         }
@@ -242,7 +243,7 @@ internal object SettingsValidator {
         if (rawQuality.hasLineBreak()) {
             errors += FieldError(
                 field = KEY_NZBCAST_MAX_QUALITY,
-                section = SettingsSection.CATALOG,
+                section = SettingsSection.PLAYBACK,
                 message = "Max video quality must not contain line breaks.",
             )
             return
@@ -251,7 +252,7 @@ internal object SettingsValidator {
         if (trimmed.isNotEmpty() && MaxQuality.entries.none { it.code == trimmed }) {
             errors += FieldError(
                 field = KEY_NZBCAST_MAX_QUALITY,
-                section = SettingsSection.CATALOG,
+                section = SettingsSection.PLAYBACK,
                 message = "Select a valid max video quality.",
             )
         }
@@ -528,6 +529,14 @@ internal object SettingsValidator {
         form: Parameters,
         errors: MutableList<FieldError>,
     ) {
+        val rawServerName = form[KEY_NZBCAST_SERVER_NAME]
+        if (rawServerName.hasLineBreak() || rawServerName.hasControlCharacters()) {
+            errors += FieldError(
+                field = KEY_NZBCAST_SERVER_NAME,
+                section = SettingsSection.ACCESS,
+                message = "Server name must not contain control characters.",
+            )
+        }
         val rawPassword = form[KEY_NZBCAST_PASSWORD]
         val rawConfirm = form[KEY_NZBCAST_PASSWORD_CONFIRM]
         if (rawPassword.hasLineBreak()) {

@@ -26,7 +26,11 @@ internal data class LibraryViewItem(
     override val kind: BaseItemKind get() = BaseItemKind.COLLECTION_FOLDER
 }
 
-internal fun libraryViews(): List<LibraryViewItem> = listOf(showsView(), moviesView(), animeView())
+internal fun libraryViews(animeLibraryEnabled: Boolean): List<LibraryViewItem> = if (animeLibraryEnabled) {
+    listOf(showsView(), moviesView(), animeView())
+} else {
+    listOf(showsView(), moviesView())
+}
 
 internal fun showsView(): LibraryViewItem = LibraryViewItem(
     id = ItemRef.ShowsView.id(),
@@ -47,8 +51,8 @@ internal fun animeView(): LibraryViewItem = LibraryViewItem(
 )
 
 /** The library this title is in. Anime movies are with the other movies. */
-internal fun TitleDetail.libraryView(): LibraryViewItem = when {
+internal fun TitleDetail.libraryView(animeLibraryEnabled: Boolean): LibraryViewItem = when {
     summary.type == MediaType.MOVIE -> moviesView()
-    anime -> animeView()
+    anime && animeLibraryEnabled -> animeView()
     else -> showsView()
 }

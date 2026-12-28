@@ -31,6 +31,7 @@ class SourceService(
     private val language: () -> Language?,
     private val failedReleases: FailedReleaseStore,
     private val seriesReleaseGroups: SeriesReleaseGroupStore,
+    private val clampReleaseGroups: Boolean = true,
     private val maxQuality: MaxQuality = MaxQuality.DEFAULT,
     private val clock: () -> Instant = Instant::now,
 ) {
@@ -56,7 +57,11 @@ class SourceService(
         search.items.forEach { itemsById[it.guid] = it }
         val original = search.originalLanguage
         val preferredLanguage = language()
-        val preferredGroup = (target as? PlayTarget.Episode)?.let { seriesReleaseGroups.groupFor(it.tmdbId) }
+        val preferredGroup = if (clampReleaseGroups) {
+            (target as? PlayTarget.Episode)?.let { seriesReleaseGroups.groupFor(it.tmdbId) }
+        } else {
+            null
+        }
         return Outcome.Ok(
             rankSources(
                 items = search.items,

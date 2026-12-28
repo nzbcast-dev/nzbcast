@@ -306,4 +306,39 @@ class SettingsTest {
         )
         assertFalse(disabled.prewarmNextEpisode)
     }
+
+    @Test
+    fun `behavior toggles and server name use defaults and honor environment overrides`() {
+        val defaults = Settings.fromEnvironment(mapOf("HOME" to "/nonexistent"))
+        assertEquals("NzbCast", defaults.serverName)
+        assertTrue(defaults.animeLibraryEnabled)
+        assertFalse(defaults.matchArtworkLanguage)
+        assertFalse(defaults.languages.preferHearingImpaired)
+        assertTrue(defaults.clampReleaseGroups)
+        assertTrue(defaults.playabilityCheckEnabled)
+        assertTrue(defaults.externalSegmentsEnabled)
+        assertTrue(defaults.fallbackOutroEnabled)
+
+        val custom = Settings.fromEnvironment(
+            mapOf(
+                "HOME" to "/nonexistent",
+                "NZBCAST_SERVER_NAME" to " Living Room ",
+                "NZBCAST_ANIME_LIBRARY" to "false",
+                "NZBCAST_MATCH_ARTWORK_LANGUAGE" to "true",
+                "NZBCAST_PREFER_HEARING_IMPAIRED" to "true",
+                "NZBCAST_CLAMP_RELEASE_GROUPS" to "false",
+                "NZBCAST_PLAYABILITY_CHECK" to "false",
+                "NZBCAST_EXTERNAL_SEGMENTS" to "false",
+                "NZBCAST_FALLBACK_OUTRO" to "false",
+            ),
+        )
+        assertEquals("Living Room", custom.serverName)
+        assertFalse(custom.animeLibraryEnabled)
+        assertTrue(custom.matchArtworkLanguage)
+        assertTrue(custom.languages.preferHearingImpaired)
+        assertFalse(custom.clampReleaseGroups)
+        assertFalse(custom.playabilityCheckEnabled)
+        assertFalse(custom.externalSegmentsEnabled)
+        assertFalse(custom.fallbackOutroEnabled)
+    }
 }

@@ -20,6 +20,7 @@ internal fun sourcesModule(settings: Settings): Module = module {
             language = { get<LanguagePreferencesStore>().current().audio },
             failedReleases = get(),
             seriesReleaseGroups = get(),
+            clampReleaseGroups = settings.clampReleaseGroups,
             maxQuality = settings.maxQuality,
         )
     }

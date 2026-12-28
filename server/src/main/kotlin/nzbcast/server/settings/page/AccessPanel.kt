@@ -1,5 +1,6 @@
 package nzbcast.server.settings.page
 
+import io.ktor.http.Parameters
 import kotlinx.html.ButtonType
 import kotlinx.html.FlowContent
 import kotlinx.html.button
@@ -11,14 +12,20 @@ import kotlinx.html.p
 import kotlinx.html.passwordInput
 import kotlinx.html.section
 import kotlinx.html.span
+import nzbcast.api.FrontendSettings
 import nzbcast.server.settings.KEY_NZBCAST_HOSTNAMES
+import nzbcast.server.settings.KEY_NZBCAST_LOG_REQUESTS
 import nzbcast.server.settings.KEY_NZBCAST_PASSWORD
 import nzbcast.server.settings.KEY_NZBCAST_PASSWORD_CONFIRM
+import nzbcast.server.settings.KEY_NZBCAST_SERVER_NAME
 import nzbcast.server.settings.ROUTE_RESET_FAILED
+import nzbcast.server.settings.booleanOrNull
 import nzbcast.server.settings.form.SettingsValidationResult
+import nzbcast.server.settings.parseBooleanFlag
 
 internal fun FlowContent.accessPanel(
     savedValues: Map<String, String>,
+    submittedForm: Parameters?,
     scalar: (String) -> String,
     validation: SettingsValidationResult?,
     missing: List<String>,
@@ -28,6 +35,9 @@ internal fun FlowContent.accessPanel(
     active: Boolean,
 ) {
     val passwordSet = hasPassword || !savedValues[KEY_NZBCAST_PASSWORD].isNullOrBlank()
+    val logRequests = submittedForm?.booleanOrNull(KEY_NZBCAST_LOG_REQUESTS)
+        ?: savedValues[KEY_NZBCAST_LOG_REQUESTS]?.parseBooleanFlag()
+        ?: false
     val healthSummary = if (missing.isEmpty()) {
         "Configured (ready)"
     } else {
@@ -44,6 +54,15 @@ internal fun FlowContent.accessPanel(
             h2 { +"Access & Network" }
             p(SettingsHtml.Css.MUTED) { +"Asked for by this page, the logs, and apps signing in with any user name." }
             div(SettingsHtml.Css.FIELDS) {
+                textField(
+                    name = KEY_NZBCAST_SERVER_NAME,
+                    label = "Server name",
+                    value = scalar(KEY_NZBCAST_SERVER_NAME),
+                    placeholder = FrontendSettings.DEFAULT_SERVER_NAME,
+                    hint = "Shown in Jellyfin apps when choosing or connecting to this server.",
+                    columns = 6,
+                    errors = validation?.errorsForField(KEY_NZBCAST_SERVER_NAME).orEmpty(),
+                )
                 secretField(
                     name = KEY_NZBCAST_PASSWORD,
                     label = "New password",
@@ -79,6 +98,12 @@ internal fun FlowContent.accessPanel(
                         "and LAN names.",
                     columns = 6,
                     errors = validation?.errorsForField(KEY_NZBCAST_HOSTNAMES).orEmpty(),
+                )
+                checkboxField(
+                    name = KEY_NZBCAST_LOG_REQUESTS,
+                    label = "Log every HTTP request",
+                    checked = logRequests,
+                    hint = "Records each completed request to /logs with auth tokens redacted. Useful for debugging.",
                 )
             }
             div(SettingsHtml.Css.INFO_BOX) {

@@ -27,6 +27,7 @@ internal suspend fun NzbCore.continueItems(
     only: ItemRef?,
     started: Boolean,
 ): List<JellyfinItem> = coroutineScope {
+    val animeLibraryEnabled = frontendSettings().animeLibraryEnabled
     continueWatching()
         .filter { (val type, val tmdbId) ->
             when (only) {
@@ -44,7 +45,7 @@ internal suspend fun NzbCore.continueItems(
                 val title = title(key) ?: return@async null
                 val inLibrary = when (only) {
                     ItemRef.ShowsView,
-                    ItemRef.AnimeView -> title.libraryView().id == only.id()
+                    ItemRef.AnimeView -> title.libraryView(animeLibraryEnabled = animeLibraryEnabled).id == only.id()
                     else -> true
                 }
 
@@ -54,7 +55,10 @@ internal suspend fun NzbCore.continueItems(
                         show = title,
                         images = images,
                     )
-                    else -> title.toJellyfinItem(images)
+                    else -> title.toJellyfinItem(
+                        images = images,
+                        animeLibraryEnabled = animeLibraryEnabled,
+                    )
                 }
             }
         }

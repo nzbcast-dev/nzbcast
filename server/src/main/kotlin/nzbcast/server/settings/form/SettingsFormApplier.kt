@@ -4,12 +4,21 @@ import io.ktor.http.Parameters
 import nzbcast.server.catalog.TrendingSource
 import nzbcast.server.settings.BLOCK_PREFIX
 import nzbcast.server.settings.INDEXER_PREFIX
+import nzbcast.server.settings.KEY_NZBCAST_ANIME_LIBRARY
+import nzbcast.server.settings.KEY_NZBCAST_CLAMP_RELEASE_GROUPS
+import nzbcast.server.settings.KEY_NZBCAST_EXTERNAL_SEGMENTS
+import nzbcast.server.settings.KEY_NZBCAST_FALLBACK_OUTRO
 import nzbcast.server.settings.KEY_NZBCAST_HOSTNAMES
 import nzbcast.server.settings.KEY_NZBCAST_LANGUAGE
+import nzbcast.server.settings.KEY_NZBCAST_LOG_REQUESTS
+import nzbcast.server.settings.KEY_NZBCAST_MATCH_ARTWORK_LANGUAGE
 import nzbcast.server.settings.KEY_NZBCAST_MAX_QUALITY
 import nzbcast.server.settings.KEY_NZBCAST_PASSWORD
+import nzbcast.server.settings.KEY_NZBCAST_PLAYABILITY_CHECK
+import nzbcast.server.settings.KEY_NZBCAST_PREFER_HEARING_IMPAIRED
 import nzbcast.server.settings.KEY_NZBCAST_PREWARM_NEXT_EPISODE
 import nzbcast.server.settings.KEY_NZBCAST_REGION
+import nzbcast.server.settings.KEY_NZBCAST_SERVER_NAME
 import nzbcast.server.settings.KEY_NZBCAST_SUBTITLES
 import nzbcast.server.settings.KEY_NZBCAST_SUBTITLE_LANGUAGE
 import nzbcast.server.settings.KEY_NZBCAST_TRENDING_SOURCES
@@ -94,9 +103,9 @@ private fun applyScalarSettings(
             values[name] = cleaned
         }
     }
-    form.booleanOrNull(KEY_USENET_TLS)?.let { values[KEY_USENET_TLS] = it.toString() }
-    form.booleanOrNull(KEY_NZBCAST_PREWARM_NEXT_EPISODE)
-        ?.let { values[KEY_NZBCAST_PREWARM_NEXT_EPISODE] = it.toString() }
+    for (name in BOOLEAN_SCALAR_KEYS) {
+        form.booleanOrNull(name)?.let { values[name] = it.toString() }
+    }
 
     form.trendingSourcesOrNull()?.let { sources ->
         values.putOrRemove(
@@ -250,6 +259,7 @@ private val PLAIN_SCALAR_KEYS = listOf(
     KEY_NZBCAST_SUBTITLES,
     KEY_NZBCAST_MAX_QUALITY,
     KEY_NZBCAST_REGION,
+    KEY_NZBCAST_SERVER_NAME,
     KEY_USENET_HOST,
     KEY_USENET_PORT,
     KEY_USENET_USER,
@@ -260,10 +270,24 @@ private val PLAIN_SCALAR_KEYS = listOf(
 private val OPTIONAL_REMOVABLE_KEYS = setOf(
     KEY_NZBCAST_MAX_QUALITY,
     KEY_NZBCAST_REGION,
+    KEY_NZBCAST_SERVER_NAME,
     KEY_USENET_PORT,
     KEY_USENET_USER,
     KEY_USENET_CONNECTIONS,
     KEY_NZBCAST_HOSTNAMES,
+)
+
+private val BOOLEAN_SCALAR_KEYS = listOf(
+    KEY_USENET_TLS,
+    KEY_NZBCAST_PREWARM_NEXT_EPISODE,
+    KEY_NZBCAST_PREFER_HEARING_IMPAIRED,
+    KEY_NZBCAST_CLAMP_RELEASE_GROUPS,
+    KEY_NZBCAST_PLAYABILITY_CHECK,
+    KEY_NZBCAST_EXTERNAL_SEGMENTS,
+    KEY_NZBCAST_FALLBACK_OUTRO,
+    KEY_NZBCAST_ANIME_LIBRARY,
+    KEY_NZBCAST_MATCH_ARTWORK_LANGUAGE,
+    KEY_NZBCAST_LOG_REQUESTS,
 )
 
 private val INDEXER_PERSISTED_SUFFIXES = listOf(

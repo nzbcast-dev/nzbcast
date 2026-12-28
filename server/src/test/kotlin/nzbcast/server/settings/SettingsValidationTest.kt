@@ -522,7 +522,7 @@ class SettingsValidationTest {
         )
         assertFalse(invalid.isValid)
         assertEquals(
-            expected = SettingsSection.CATALOG,
+            expected = SettingsSection.PLAYBACK,
             actual = invalid.firstErrorSection,
         )
         assertTrue(invalid.errorsForField("NZBCAST_MAX_QUALITY").isNotEmpty())
@@ -556,6 +556,53 @@ class SettingsValidationTest {
         assertTrue(errors("").isEmpty())
         assertTrue(errors("GB").isEmpty())
         assertTrue(errors("ZZ").isNotEmpty())
+    }
+
+    @Test
+    fun `server name rejects control characters and blank removes saved override`() {
+        val invalid = validateSettingsForm(
+            form = validFullForm(overrides = mapOf("NZBCAST_SERVER_NAME" to listOf("Bad\nName"))),
+            saved = emptyMap(),
+        )
+        assertFalse(invalid.isValid)
+        assertEquals(
+            expected = SettingsSection.ACCESS,
+            actual = invalid.firstErrorSection,
+        )
+        assertTrue(invalid.errorsForField("NZBCAST_SERVER_NAME").isNotEmpty())
+
+        val cleared = applySettingsFormValues(
+            form = validFullForm(overrides = mapOf("NZBCAST_SERVER_NAME" to listOf("  "))),
+            saved = mapOf("NZBCAST_SERVER_NAME" to "Living Room"),
+        )
+        assertFalse("NZBCAST_SERVER_NAME" in cleared)
+    }
+
+    @Test
+    fun `boolean toggles are persisted to server env`() {
+        val applied = applySettingsFormValues(
+            form = validFullForm(
+                overrides = mapOf(
+                    "NZBCAST_LOG_REQUESTS" to CHECKED_CHECKBOX_VALUES,
+                    "NZBCAST_PREFER_HEARING_IMPAIRED" to CHECKED_CHECKBOX_VALUES,
+                    "NZBCAST_CLAMP_RELEASE_GROUPS" to listOf("false"),
+                    "NZBCAST_PLAYABILITY_CHECK" to listOf("false"),
+                    "NZBCAST_EXTERNAL_SEGMENTS" to listOf("false"),
+                    "NZBCAST_FALLBACK_OUTRO" to listOf("false"),
+                    "NZBCAST_ANIME_LIBRARY" to listOf("false"),
+                    "NZBCAST_MATCH_ARTWORK_LANGUAGE" to CHECKED_CHECKBOX_VALUES,
+                ),
+            ),
+            saved = emptyMap(),
+        )
+        assertEquals("true", applied["NZBCAST_LOG_REQUESTS"])
+        assertEquals("true", applied["NZBCAST_PREFER_HEARING_IMPAIRED"])
+        assertEquals("false", applied["NZBCAST_CLAMP_RELEASE_GROUPS"])
+        assertEquals("false", applied["NZBCAST_PLAYABILITY_CHECK"])
+        assertEquals("false", applied["NZBCAST_EXTERNAL_SEGMENTS"])
+        assertEquals("false", applied["NZBCAST_FALLBACK_OUTRO"])
+        assertEquals("false", applied["NZBCAST_ANIME_LIBRARY"])
+        assertEquals("true", applied["NZBCAST_MATCH_ARTWORK_LANGUAGE"])
     }
 }
 

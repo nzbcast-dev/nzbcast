@@ -58,7 +58,12 @@ internal class BrowseCatalog(
         }
         is ItemRef.Series -> {
             val show = show(ref.tmdbId) ?: return ItemLookup.Unavailable
-            ItemLookup.Found(show.toJellyfinItem(images))
+            ItemLookup.Found(
+                show.toJellyfinItem(
+                    images = images,
+                    animeLibraryEnabled = core.frontendSettings().animeLibraryEnabled,
+                ),
+            )
         }
         is ItemRef.Season -> {
             val show = show(ref.tmdbId) ?: return ItemLookup.Unavailable
@@ -80,27 +85,46 @@ internal class BrowseCatalog(
     }
 
     /** Parent chain from immediate parent up to the library view; null when TMDB cannot be reached. */
-    suspend fun ancestors(ref: ItemRef): List<JellyfinItem>? = when (ref) {
-        ItemRef.ShowsView,
-        ItemRef.MoviesView,
-        ItemRef.AnimeView,
-        is ItemRef.Genre -> emptyList()
-        is ItemRef.Movie -> listOf(moviesView())
-        is ItemRef.Series -> show(ref.tmdbId)?.let { listOf(it.libraryView()) }
-        is ItemRef.Season -> show(ref.tmdbId)?.let { show ->
-            listOf(show.toJellyfinItem(images), show.libraryView())
-        }
-        is ItemRef.Episode -> show(ref.tmdbId)?.let { show ->
-            val season = show.seasonItems().firstOrNull { it.indexNumber == ref.season }
-            listOfNotNull(season, show.toJellyfinItem(images), show.libraryView())
+    suspend fun ancestors(ref: ItemRef): List<JellyfinItem>? {
+        val animeLibraryEnabled = core.frontendSettings().animeLibraryEnabled
+        return when (ref) {
+            ItemRef.ShowsView,
+            ItemRef.MoviesView,
+            ItemRef.AnimeView,
+            is ItemRef.Genre -> emptyList()
+            is ItemRef.Movie -> listOf(moviesView())
+            is ItemRef.Series -> show(ref.tmdbId)?.let { listOf(it.libraryView(animeLibraryEnabled)) }
+            is ItemRef.Season -> show(ref.tmdbId)?.let { show ->
+                listOf(
+                    show.toJellyfinItem(
+                        images = images,
+                        animeLibraryEnabled = animeLibraryEnabled,
+                    ),
+                    show.libraryView(animeLibraryEnabled),
+                )
+            }
+            is ItemRef.Episode -> show(ref.tmdbId)?.let { show ->
+                val season = show.seasonItems().firstOrNull { it.indexNumber == ref.season }
+                listOfNotNull(
+                    season,
+                    show.toJellyfinItem(
+                        images = images,
+                        animeLibraryEnabled = animeLibraryEnabled,
+                    ),
+                    show.libraryView(animeLibraryEnabled),
+                )
+            }
         }
     }
 
-    suspend fun trending(list: TrendingList): List<JellyfinItem> = core.trending(list).orEmpty().map { title ->
-        if (list == TrendingList.ANIME) {
-            title.toSeriesItem(images).copy(parentId = ItemRef.AnimeView.id())
-        } else {
-            title.toJellyfinItem(images)
+    suspend fun trending(list: TrendingList): List<JellyfinItem> {
+        val stampAnimeParent = list == TrendingList.ANIME && core.frontendSettings().animeLibraryEnabled
+        return core.trending(list).orEmpty().map { title ->
+            if (stampAnimeParent) {
+                title.toSeriesItem(images).copy(parentId = ItemRef.AnimeView.id())
+            } else {
+                title.toJellyfinItem(images)
+            }
         }
     }
 
@@ -117,7 +141,9 @@ internal class BrowseCatalog(
         }
 
         val library = query.parent
+        val animeLibraryEnabled = core.frontendSettings().animeLibraryEnabled
         if (library != ItemRef.ShowsView && library != ItemRef.AnimeView) return found
+        if (library == ItemRef.ShowsView && !animeLibraryEnabled) return found
 
         // My List does not say which shows are anime.
         return withDetails(found).filter { (it as? SeriesItem)?.parentId == library.id() }
@@ -128,13 +154,17 @@ internal class BrowseCatalog(
      * whether it was played. One TMDB cannot be reached for stays as it was.
      */
     suspend fun withDetails(items: List<JellyfinItem>): List<JellyfinItem> = coroutineScope {
+        val animeLibraryEnabled = core.frontendSettings().animeLibraryEnabled
         items.map { item ->
             async {
                 // Only an item built from full details has genres, even if none.
                 val listedOnly = item is TitleItem && item.genres == null
                 val key = if (listedOnly) itemRef(item.id)?.titleKey() else null
 
-                key?.let { core.title(it) }?.toJellyfinItem(images) ?: item
+                key?.let { core.title(it) }?.toJellyfinItem(
+                    images = images,
+                    animeLibraryEnabled = animeLibraryEnabled,
+                ) ?: item
             }
         }.awaitAll()
     }

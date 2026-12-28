@@ -61,7 +61,7 @@ class JellyfinRoutes internal constructor(
                     route = this,
                     basePath = basePath,
                 )
-                clientRoutes()
+                clientRoutes(animeLibraryEnabled = core.frontendSettings().animeLibraryEnabled)
                 continueWatching.mount(this)
                 suggestions.mount(this)
                 userData.mount(this)

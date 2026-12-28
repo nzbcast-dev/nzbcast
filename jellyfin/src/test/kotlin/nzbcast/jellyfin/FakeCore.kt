@@ -1,5 +1,6 @@
 package nzbcast.jellyfin
 
+import nzbcast.api.FrontendSettings
 import nzbcast.api.MediaSegment
 import nzbcast.api.NzbCore
 import nzbcast.api.Outcome
@@ -62,6 +63,9 @@ internal class FakeCore : NzbCore {
 
     var preferences = PlaybackPreferences()
     val preferenceUpdates = mutableListOf<PlaybackPreferences>()
+    var frontendSettings = FrontendSettings()
+
+    override fun frontendSettings(): FrontendSettings = frontendSettings
 
     fun addTitle(
         type: MediaType,

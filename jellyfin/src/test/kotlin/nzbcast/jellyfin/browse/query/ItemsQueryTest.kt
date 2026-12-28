@@ -12,12 +12,16 @@ import kotlin.test.assertTrue
 class ItemsQueryTest {
     @Test
     fun `each library lists only its own trending titles, and no library lists all of them`() {
-        assertEquals(listOf(TrendingList.SHOWS), ItemsQuery(parent = ItemRef.ShowsView).trendingLists)
-        assertEquals(listOf(TrendingList.MOVIES), ItemsQuery(parent = ItemRef.MoviesView).trendingLists)
-        assertEquals(listOf(TrendingList.ANIME), ItemsQuery(parent = ItemRef.AnimeView).trendingLists)
+        assertEquals(listOf(TrendingList.SHOWS), ItemsQuery(parent = ItemRef.ShowsView).trendingLists())
+        assertEquals(listOf(TrendingList.MOVIES), ItemsQuery(parent = ItemRef.MoviesView).trendingLists())
+        assertEquals(listOf(TrendingList.ANIME), ItemsQuery(parent = ItemRef.AnimeView).trendingLists())
         assertEquals(
             expected = listOf(TrendingList.SHOWS, TrendingList.MOVIES, TrendingList.ANIME),
-            actual = ItemsQuery().trendingLists,
+            actual = ItemsQuery().trendingLists(),
+        )
+        assertEquals(
+            expected = listOf(TrendingList.SHOWS, TrendingList.ANIME),
+            actual = ItemsQuery(parent = ItemRef.ShowsView).trendingLists(animeLibraryEnabled = false),
         )
     }
 

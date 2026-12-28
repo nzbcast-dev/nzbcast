@@ -131,6 +131,13 @@ internal fun HTML.settingsPage(
                     validation = validation,
                     active = activeSection == SettingsSection.CATALOG,
                 )
+                playbackPanel(
+                    savedValues = savedValues,
+                    submittedForm = submittedForm,
+                    scalar = ::scalar,
+                    validation = validation,
+                    active = activeSection == SettingsSection.PLAYBACK,
+                )
                 indexersPanel(
                     savedValues = savedValues,
                     indexers = indexers,
@@ -149,6 +156,7 @@ internal fun HTML.settingsPage(
                 )
                 accessPanel(
                     savedValues = savedValues,
+                    submittedForm = submittedForm,
                     scalar = ::scalar,
                     validation = validation,
                     missing = missing,

@@ -53,14 +53,24 @@ internal class LibraryRoutes(
                 val parent = call.query(JellyfinQuery.PARENT_ID)?.let(::itemRef)
                 val types = call.queryValues(JellyfinQuery.INCLUDE_ITEM_TYPES).mapNotNull(BaseItemKind::parse)
 
+                val animeLibraryEnabled = core.frontendSettings().animeLibraryEnabled
                 val latest = when (parent) {
                     ItemRef.MoviesView -> catalog.trending(TrendingList.MOVIES)
-                    ItemRef.ShowsView -> catalog.trending(TrendingList.SHOWS)
+                    ItemRef.ShowsView -> if (animeLibraryEnabled) {
+                        catalog.trending(TrendingList.SHOWS)
+                    } else {
+                        interleave(
+                            first = catalog.trending(TrendingList.SHOWS),
+                            second = catalog.trending(TrendingList.ANIME),
+                        )
+                    }
                     ItemRef.AnimeView -> catalog.trending(TrendingList.ANIME)
                     null -> when (types) {
                         listOf(BaseItemKind.MOVIE) -> catalog.trending(TrendingList.MOVIES)
-                        listOf(BaseItemKind.SERIES) ->
-                            catalog.trending(TrendingList.SHOWS) + catalog.trending(TrendingList.ANIME)
+                        listOf(BaseItemKind.SERIES) -> interleave(
+                            first = catalog.trending(TrendingList.SHOWS),
+                            second = catalog.trending(TrendingList.ANIME),
+                        )
                         else -> listOf(TrendingList.SHOWS, TrendingList.MOVIES, TrendingList.ANIME)
                             .flatMap { catalog.trending(it) }
                     }
@@ -120,5 +130,16 @@ internal class LibraryRoutes(
             )?.let { copy(mediaSources = it) } ?: this
             else -> this
         }
+    }
+}
+
+private fun <T> interleave(
+    first: List<T>,
+    second: List<T>,
+): List<T> = buildList(first.size + second.size) {
+    val max = maxOf(first.size, second.size)
+    for (index in 0 until max) {
+        first.getOrNull(index)?.let(::add)
+        second.getOrNull(index)?.let(::add)
     }
 }
