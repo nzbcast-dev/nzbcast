@@ -1,4 +1,4 @@
-package nzbcast.server
+package nzbcast.server.access
 
 import java.nio.file.Path
 import java.security.MessageDigest
@@ -15,6 +15,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import nzbcast.server.createOwnerOnlyFile
 
 /**
  * Who may use the server: whoever knows [password]. Until one is set (null) nobody may, and the settings page asks

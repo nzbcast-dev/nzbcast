@@ -15,6 +15,9 @@ import io.ktor.server.routing.routing
 import io.ktor.server.websocket.WebSockets
 import kotlinx.coroutines.launch
 import nzbcast.api.NzbCore
+import nzbcast.server.access.Access
+import nzbcast.server.access.knownHostsOnly
+import nzbcast.server.access.passwordRequired
 import nzbcast.server.catalog.TrendingTitles
 import nzbcast.server.logs.LogBuffer
 import nzbcast.server.logs.LogRoutes

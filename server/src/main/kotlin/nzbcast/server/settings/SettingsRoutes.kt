@@ -15,7 +15,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import nzbcast.server.Settings
-import nzbcast.server.isSameOrigin
+import nzbcast.server.access.isSameOrigin
 import nzbcast.server.library.FailedReleaseStore
 import nzbcast.server.library.UnavailableStore
 import nzbcast.server.parseEnabled

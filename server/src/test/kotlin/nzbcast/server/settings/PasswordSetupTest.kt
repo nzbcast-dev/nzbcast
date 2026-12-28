@@ -10,7 +10,7 @@ import io.ktor.http.parameters
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.routing
 import io.ktor.server.testing.testApplication
-import nzbcast.server.Access
+import nzbcast.server.access.Access
 import nzbcast.server.Settings
 import nzbcast.server.logs.LogBuffer
 import nzbcast.server.configureServer

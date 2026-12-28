@@ -1,10 +1,13 @@
-package nzbcast.server
+package nzbcast.server.access
 
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.testing.testApplication
+import nzbcast.server.Settings
+import nzbcast.server.configureServer
+import org.koin.dsl.module
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -21,7 +24,7 @@ class KnownHostsTest {
         )
         application {
             configureServer(
-                dependencies = org.koin.dsl.module {},
+                dependencies = module {},
                 settings = settings,
                 access = Access(
                     password = null,

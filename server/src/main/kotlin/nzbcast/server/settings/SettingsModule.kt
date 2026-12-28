@@ -1,7 +1,7 @@
 package nzbcast.server.settings
 
 import io.ktor.client.HttpClient
-import nzbcast.server.Access
+import nzbcast.server.access.Access
 import nzbcast.server.Settings
 import nzbcast.server.logs.LogRoutes
 import nzbcast.server.settings.testing.NntpProbe

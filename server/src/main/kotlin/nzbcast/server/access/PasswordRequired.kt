@@ -1,10 +1,9 @@
-package nzbcast.server
+package nzbcast.server.access
 
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.createRouteScopedPlugin
-import io.ktor.server.application.install
 import io.ktor.http.encodeURLParameter
 import io.ktor.server.request.uri
 import io.ktor.server.response.header

@@ -10,6 +10,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import nzbcast.api.NzbCore
+import nzbcast.server.access.Access
+import nzbcast.server.access.readOrCreateSecret
 import nzbcast.server.logs.LogBuffer
 import nzbcast.server.logs.captureOutput
 import org.koin.core.module.Module

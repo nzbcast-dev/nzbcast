@@ -3,6 +3,7 @@ package nzbcast.server
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import io.ktor.server.testing.testApplication
+import nzbcast.server.access.Access
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

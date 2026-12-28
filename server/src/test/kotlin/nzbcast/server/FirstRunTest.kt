@@ -5,6 +5,8 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
 import io.ktor.server.testing.testApplication
+import nzbcast.server.access.Access
+import nzbcast.server.access.readOrCreateSecret
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals

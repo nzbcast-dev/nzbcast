@@ -1,9 +1,10 @@
-package nzbcast.server
+package nzbcast.server.access
 
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
+import nzbcast.server.isPosix
 import java.nio.file.Files
 import java.nio.file.attribute.PosixFilePermissions
 import java.util.Base64

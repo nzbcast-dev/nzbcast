@@ -23,7 +23,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
-import nzbcast.server.Access
+import nzbcast.server.access.Access
 import nzbcast.server.Settings
 import nzbcast.server.configureServer
 import nzbcast.server.settings.testing.IndexerTestRequest

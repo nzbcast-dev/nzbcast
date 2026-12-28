@@ -1,4 +1,4 @@
-package nzbcast.server.catalog
+package nzbcast.server.library
 
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow

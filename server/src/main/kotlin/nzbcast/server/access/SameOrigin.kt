@@ -1,4 +1,4 @@
-package nzbcast.server
+package nzbcast.server.access
 
 import io.ktor.http.HttpHeaders
 import io.ktor.server.application.ApplicationCall

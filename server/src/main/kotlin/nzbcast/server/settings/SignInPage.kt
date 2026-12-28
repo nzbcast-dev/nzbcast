@@ -32,9 +32,9 @@ import kotlinx.html.submitInput
 import kotlinx.html.textInput
 import kotlinx.html.title
 import kotlinx.html.unsafe
-import nzbcast.server.Access
-import nzbcast.server.SESSION_COOKIE
-import nzbcast.server.isSameOrigin
+import nzbcast.server.access.Access
+import nzbcast.server.access.SESSION_COOKIE
+import nzbcast.server.access.isSameOrigin
 import nzbcast.server.settings.page.SETTINGS_STYLE
 import nzbcast.server.settings.page.SettingsHtml
 

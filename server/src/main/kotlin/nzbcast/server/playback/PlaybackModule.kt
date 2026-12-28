@@ -3,7 +3,7 @@ package nzbcast.server.playback
 import io.github.carterhudson.usenet.UsenetClient
 import io.github.carterhudson.usenet.ktor.StreamRegistry
 import nzbcast.server.Settings
-import nzbcast.server.catalog.LibraryChanges
+import nzbcast.server.library.LibraryChanges
 import nzbcast.server.playback.segments.SegmentLookupService
 import nzbcast.server.sources.LanguagePreferencesStore
 import org.koin.core.module.Module

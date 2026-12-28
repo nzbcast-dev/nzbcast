@@ -1,4 +1,4 @@
-package nzbcast.server
+package nzbcast.server.access
 
 import io.ktor.client.request.cookie
 import io.ktor.client.request.forms.submitForm
@@ -9,7 +9,10 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.parameters
 import io.ktor.http.setCookie
 import io.ktor.server.testing.testApplication
+import nzbcast.server.Settings
+import nzbcast.server.configureServer
 import nzbcast.server.logs.LogBuffer
+import org.koin.dsl.module
 import java.util.Base64
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
@@ -21,7 +24,7 @@ class PasswordRequiredTest {
         val settings = Settings.fromEnvironment(mapOf("HOME" to "/nonexistent", "NZBCAST_PASSWORD" to "secret"))
         application {
             configureServer(
-                dependencies = org.koin.dsl.module {
+                dependencies = module {
                     single { LogBuffer(file = createTempDirectory().resolve("server.log")) }
                 },
                 settings = settings,
@@ -54,7 +57,7 @@ class PasswordRequiredTest {
         val settings = Settings.fromEnvironment(mapOf("HOME" to "/nonexistent", "NZBCAST_PASSWORD" to "secret"))
         application {
             configureServer(
-                dependencies = org.koin.dsl.module {
+                dependencies = module {
                     single { LogBuffer(file = createTempDirectory().resolve("server.log")) }
                 },
                 settings = settings,

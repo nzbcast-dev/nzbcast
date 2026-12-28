@@ -16,7 +16,7 @@ import io.ktor.http.Parameters
 import io.ktor.http.parameters
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
-import nzbcast.server.Access
+import nzbcast.server.access.Access
 import nzbcast.server.Settings
 import nzbcast.server.library.FailedReleaseStore
 import nzbcast.server.library.LibraryDatabase

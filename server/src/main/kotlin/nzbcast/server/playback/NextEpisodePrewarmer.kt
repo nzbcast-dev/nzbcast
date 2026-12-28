@@ -1,4 +1,4 @@
-package nzbcast.server
+package nzbcast.server.playback
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope

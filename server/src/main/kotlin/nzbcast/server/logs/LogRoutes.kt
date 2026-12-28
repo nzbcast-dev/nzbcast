@@ -13,7 +13,7 @@ import io.ktor.server.response.respondText
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
-import nzbcast.server.isSameOrigin
+import nzbcast.server.access.isSameOrigin
 import nzbcast.server.settings.ROUTE_LOGS
 
 internal const val ROUTE_LOGS_DOWNLOAD = "/logs.txt"
