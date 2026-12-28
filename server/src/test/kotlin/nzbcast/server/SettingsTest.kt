@@ -341,4 +341,46 @@ class SettingsTest {
         assertFalse(custom.externalSegmentsEnabled)
         assertFalse(custom.fallbackOutroEnabled)
     }
+
+    @Test
+    fun `advanced playback tuning uses defaults, parses valid overrides, and clamps out-of-range values`() {
+        val defaults = Settings.fromEnvironment(mapOf("HOME" to "/nonexistent")).tuning
+        assertEquals(14, defaults.failureTtlDays)
+        assertEquals(90, defaults.watchedPercent)
+        assertEquals(85, defaults.prewarmPercent)
+        assertEquals(60, defaults.probeTimeoutSeconds)
+        assertEquals(3, defaults.parallelAttempts)
+
+        val custom = Settings.fromEnvironment(
+            mapOf(
+                "HOME" to "/nonexistent",
+                "NZBCAST_FAILURE_TTL_DAYS" to "7",
+                "NZBCAST_WATCHED_PERCENT" to "80",
+                "NZBCAST_PREWARM_PERCENT" to "75",
+                "NZBCAST_PROBE_TIMEOUT_SECONDS" to "45",
+                "NZBCAST_PARALLEL_ATTEMPTS" to "5",
+            ),
+        ).tuning
+        assertEquals(7, custom.failureTtlDays)
+        assertEquals(0.80, custom.watchedFraction)
+        assertEquals(0.75, custom.prewarmFraction)
+        assertEquals(45, custom.probeTimeoutSeconds)
+        assertEquals(5, custom.parallelAttempts)
+
+        val clamped = Settings.fromEnvironment(
+            mapOf(
+                "HOME" to "/nonexistent",
+                "NZBCAST_FAILURE_TTL_DAYS" to "0",
+                "NZBCAST_WATCHED_PERCENT" to "100",
+                "NZBCAST_PREWARM_PERCENT" to "10",
+                "NZBCAST_PROBE_TIMEOUT_SECONDS" to "999",
+                "NZBCAST_PARALLEL_ATTEMPTS" to "50",
+            ),
+        ).tuning
+        assertEquals(1, clamped.failureTtlDays)
+        assertEquals(99, clamped.watchedPercent)
+        assertEquals(75, clamped.prewarmPercent)
+        assertEquals(300, clamped.probeTimeoutSeconds)
+        assertEquals(10, clamped.parallelAttempts)
+    }
 }

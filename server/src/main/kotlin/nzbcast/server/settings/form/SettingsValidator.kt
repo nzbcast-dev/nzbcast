@@ -27,6 +27,7 @@ import nzbcast.server.settings.MAX_PORT
 import nzbcast.server.settings.MIN_CONNECTIONS
 import nzbcast.server.settings.MIN_INDEXER_TIMEOUT_SECONDS
 import nzbcast.server.settings.MIN_PORT
+import nzbcast.server.settings.TuningSetting
 import nzbcast.server.settings.SUFFIX_API_KEY
 import nzbcast.server.settings.SUFFIX_CONNECTIONS
 import nzbcast.server.settings.SUFFIX_HOST
@@ -62,6 +63,10 @@ internal object SettingsValidator {
         validateCatalogAndLanguages(
             form = form,
             saved = saved,
+            errors = errors,
+        )
+        validatePlaybackTuning(
+            form = form,
             errors = errors,
         )
         validateIndexers(
@@ -596,6 +601,22 @@ internal object SettingsValidator {
                 field = KEY_NZBCAST_HOSTNAMES,
                 section = SettingsSection.ACCESS,
                 message = "Invalid hostname or IP address: $invalid.",
+            )
+        }
+    }
+
+    private fun validatePlaybackTuning(
+        form: Parameters,
+        errors: MutableList<FieldError>,
+    ) {
+        for (setting in TuningSetting.entries) {
+            validateIntRange(
+                rawValue = form[setting.key],
+                field = setting.key,
+                section = SettingsSection.PLAYBACK,
+                label = setting.label,
+                range = setting.range,
+                errors = errors,
             )
         }
     }

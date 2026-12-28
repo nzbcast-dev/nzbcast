@@ -148,6 +148,17 @@ section {
   border-radius: 14px;
   background: var(--raised);
 }
+details summary {
+  font-size: 1.15rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+details summary:hover { color: var(--accent); }
+details summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
 .section-head {
   display: flex;
   flex-wrap: wrap;

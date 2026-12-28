@@ -22,6 +22,7 @@ import nzbcast.server.settings.KEY_NZBCAST_SERVER_NAME
 import nzbcast.server.settings.KEY_NZBCAST_SUBTITLES
 import nzbcast.server.settings.KEY_NZBCAST_SUBTITLE_LANGUAGE
 import nzbcast.server.settings.KEY_NZBCAST_TRENDING_SOURCES
+import nzbcast.server.settings.TuningSetting
 import nzbcast.server.settings.KEY_OMDB_API_KEY
 import nzbcast.server.settings.KEY_TMDB_READ_TOKEN
 import nzbcast.server.settings.KEY_USENET_CONNECTIONS
@@ -265,7 +266,7 @@ private val PLAIN_SCALAR_KEYS = listOf(
     KEY_USENET_USER,
     KEY_USENET_CONNECTIONS,
     KEY_NZBCAST_HOSTNAMES,
-)
+) + TuningSetting.entries.map { it.key }
 
 private val OPTIONAL_REMOVABLE_KEYS = setOf(
     KEY_NZBCAST_MAX_QUALITY,
@@ -275,7 +276,7 @@ private val OPTIONAL_REMOVABLE_KEYS = setOf(
     KEY_USENET_USER,
     KEY_USENET_CONNECTIONS,
     KEY_NZBCAST_HOSTNAMES,
-)
+) + TuningSetting.entries.map { it.key }
 
 private val BOOLEAN_SCALAR_KEYS = listOf(
     KEY_USENET_TLS,

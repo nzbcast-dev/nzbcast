@@ -14,19 +14,18 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import nzbcast.api.ProbedMedia
+import nzbcast.server.PlaybackTuning
 import java.io.Closeable
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
-import kotlin.time.Duration.Companion.seconds
-
-/** Longer than ffprobe takes to read a release's header over Usenet, short enough to give up on a dead one. */
-private val PROBE_TIMEOUT = 60.seconds
+import kotlin.time.Duration
 
 /** Reads what a registered stream holds with ffprobe, once per stream. */
 class MediaProbe(
     private val streams: StreamRegistry,
     private val streamBaseUrl: String,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val probeTimeout: Duration = PlaybackTuning().probeTimeout,
 ) : Closeable {
     private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
 
@@ -70,7 +69,7 @@ class MediaProbe(
             .start()
         // Killing ffprobe is what ends the blocking read below; interrupting the thread would not.
         val deadline = launch {
-            delay(PROBE_TIMEOUT)
+            delay(probeTimeout)
             process.destroyForcibly()
         }
         try {

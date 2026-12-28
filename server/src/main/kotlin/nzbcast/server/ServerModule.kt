@@ -77,6 +77,7 @@ fun serverModule(
                 catalog = get(),
                 sources = get(),
                 scope = backgroundScope,
+                prewarmFraction = settings.tuning.prewarmFraction,
             )
         } else {
             null

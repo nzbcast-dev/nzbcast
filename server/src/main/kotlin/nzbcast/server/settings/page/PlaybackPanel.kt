@@ -2,11 +2,13 @@ package nzbcast.server.settings.page
 
 import io.ktor.http.Parameters
 import kotlinx.html.FlowContent
+import kotlinx.html.details
 import kotlinx.html.div
 import kotlinx.html.h2
 import kotlinx.html.id
 import kotlinx.html.p
 import kotlinx.html.section
+import kotlinx.html.summary
 import nzbcast.server.parseEnabled
 import nzbcast.server.settings.AUDIO_LANGUAGE_CHOICES
 import nzbcast.server.settings.KEY_NZBCAST_CLAMP_RELEASE_GROUPS
@@ -22,6 +24,7 @@ import nzbcast.server.settings.KEY_NZBCAST_SUBTITLE_LANGUAGE
 import nzbcast.server.settings.MAX_QUALITY_CHOICES
 import nzbcast.server.settings.SUBTITLE_LANGUAGE_CHOICES
 import nzbcast.server.settings.SUBTITLE_MODE_CHOICES
+import nzbcast.server.settings.TuningSetting
 import nzbcast.server.settings.booleanOrNull
 import nzbcast.server.settings.form.SettingsValidationResult
 import nzbcast.server.settings.parseBooleanFlag
@@ -47,6 +50,9 @@ internal fun FlowContent.playbackPanel(
         ?: savedValues[KEY_NZBCAST_EXTERNAL_SEGMENTS].parseEnabled()
     val fallbackOutro = submittedForm?.booleanOrNull(KEY_NZBCAST_FALLBACK_OUTRO)
         ?: savedValues[KEY_NZBCAST_FALLBACK_OUTRO].parseEnabled()
+    val hasTuningErrors = validation != null && TuningSetting.entries.any { setting ->
+        validation.errorsForField(setting.key).isNotEmpty()
+    }
 
     div(SettingsHtml.Css.TAB_PANEL) {
         id = SettingsHtml.Id.panel(SettingsSection.PLAYBACK)
@@ -138,6 +144,30 @@ internal fun FlowContent.playbackPanel(
                     checked = fallbackOutro,
                     hint = "Offer a Skip Credits marker near the end when no outro chapter or timestamp is found.",
                 )
+            }
+        }
+
+        section {
+            details {
+                if (hasTuningErrors) open = true
+                summary { +"Advanced tuning" }
+                p(SettingsHtml.Css.MUTED) {
+                    +"Defaults work for most setups. Leave a field blank to use its default."
+                }
+                div(SettingsHtml.Css.FIELDS) {
+                    for (setting in TuningSetting.entries) {
+                        textField(
+                            name = setting.key,
+                            label = setting.fieldLabel,
+                            value = scalar(setting.key),
+                            placeholder = setting.default.toString(),
+                            hint = setting.hint,
+                            columns = 3,
+                            numeric = true,
+                            errors = validation?.errorsForField(setting.key).orEmpty(),
+                        )
+                    }
+                }
             }
         }
     }

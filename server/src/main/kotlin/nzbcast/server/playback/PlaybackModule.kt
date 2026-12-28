@@ -31,12 +31,14 @@ internal fun playbackModule(
             streamBaseUrl = streamBaseUrl,
             usenetServers = 1 + settings.usenetBlocks.size,
             unavailable = get(),
+            parallelAttempts = settings.tuning.parallelAttempts,
         )
     }
     single {
         MediaProbe(
             streams = get(),
             streamBaseUrl = streamBaseUrl,
+            probeTimeout = settings.tuning.probeTimeout,
         ).also(onCreateCloseable)
     }
     single {

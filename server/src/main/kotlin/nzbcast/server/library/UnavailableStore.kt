@@ -1,5 +1,6 @@
 package nzbcast.server.library
 
+import nzbcast.server.PlaybackTuning
 import nzbcast.shared.playback.PlayTarget
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
@@ -18,7 +19,7 @@ import org.jetbrains.exposed.v1.jdbc.upsert
 class UnavailableStore(
     private val database: Database,
     private val forgetBefore: Long = 0,
-    private val maxAgeMillis: Long = DEFAULT_FAILURE_TTL_MILLIS,
+    private val maxAgeMillis: Long = PlaybackTuning().failureTtlMillis,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     suspend fun mark(target: PlayTarget) = database.query {

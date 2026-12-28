@@ -66,6 +66,7 @@ class SettingsRoutes(
                     hasPassword = !settings.password.isNullOrBlank(),
                     failedReleaseCount = failedCount,
                     unavailableTitleCount = unavailableCount,
+                    failureTtlDays = settings.tuning.failureTtlDays,
                 )
             }
         }
@@ -116,6 +117,7 @@ class SettingsRoutes(
                         hasPassword = !settings.password.isNullOrBlank(),
                         failedReleaseCount = failedCount,
                         unavailableTitleCount = unavailableCount,
+                        failureTtlDays = settings.tuning.failureTtlDays,
                     )
                 }
             }

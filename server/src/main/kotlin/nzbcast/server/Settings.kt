@@ -39,6 +39,7 @@ import nzbcast.server.settings.KEY_USENET_TLS
 import nzbcast.server.settings.KEY_USENET_USER
 import nzbcast.server.settings.MAX_INDEXER_TIMEOUT_SECONDS
 import nzbcast.server.settings.MIN_INDEXER_TIMEOUT_SECONDS
+import nzbcast.server.settings.TuningSetting
 import nzbcast.server.settings.PLAIN_NNTP_PORT
 import nzbcast.server.settings.SUFFIX_API_KEY
 import nzbcast.server.settings.SUFFIX_CONNECTIONS
@@ -80,6 +81,7 @@ data class Settings(
     val playabilityCheckEnabled: Boolean = true,
     val externalSegmentsEnabled: Boolean = true,
     val fallbackOutroEnabled: Boolean = true,
+    val tuning: PlaybackTuning = PlaybackTuning(),
     /** NZBCAST_LOG_REQUESTS: logs every completed HTTP request (with auth tokens redacted) when true. */
     val logRequests: Boolean = false,
     val region: Region = Region.DEFAULT,
@@ -182,6 +184,13 @@ data class Settings(
                 playabilityCheckEnabled = environment[KEY_NZBCAST_PLAYABILITY_CHECK].parseEnabled(),
                 externalSegmentsEnabled = environment[KEY_NZBCAST_EXTERNAL_SEGMENTS].parseEnabled(),
                 fallbackOutroEnabled = environment[KEY_NZBCAST_FALLBACK_OUTRO].parseEnabled(),
+                tuning = PlaybackTuning(
+                    failureTtlDays = environment.parseTuning(TuningSetting.FAILURE_TTL_DAYS),
+                    watchedPercent = environment.parseTuning(TuningSetting.WATCHED_PERCENT),
+                    prewarmPercent = environment.parseTuning(TuningSetting.PREWARM_PERCENT),
+                    probeTimeoutSeconds = environment.parseTuning(TuningSetting.PROBE_TIMEOUT_SECONDS),
+                    parallelAttempts = environment.parseTuning(TuningSetting.PARALLEL_ATTEMPTS),
+                ),
                 logRequests = environment[KEY_NZBCAST_LOG_REQUESTS]?.parseBooleanFlag() ?: false,
                 region = Region.fromSetting(environment[KEY_NZBCAST_REGION]),
                 trendingSources = TrendingSource.fromSetting(environment[KEY_NZBCAST_TRENDING_SOURCES]),
@@ -343,11 +352,24 @@ private fun numbers(
 internal fun String?.parseEnabled(): Boolean =
     this?.parseBooleanFlag() != false
 
-internal fun String?.parseTimeoutSeconds(): Int =
-    this?.trim()?.toIntOrNull()?.coerceIn(
-        minimumValue = MIN_INDEXER_TIMEOUT_SECONDS,
-        maximumValue = MAX_INDEXER_TIMEOUT_SECONDS,
-    ) ?: DEFAULT_INDEXER_TIMEOUT_SECONDS
+internal fun String?.parseTimeoutSeconds(): Int = parseIntInRange(
+    default = DEFAULT_INDEXER_TIMEOUT_SECONDS,
+    range = MIN_INDEXER_TIMEOUT_SECONDS..MAX_INDEXER_TIMEOUT_SECONDS,
+)
+
+internal fun String?.parseIntInRange(
+    default: Int,
+    range: IntRange,
+): Int = this?.trim()?.toIntOrNull()?.coerceIn(
+    minimumValue = range.first,
+    maximumValue = range.last,
+) ?: default
+
+private fun Map<String, String>.parseTuning(setting: TuningSetting): Int =
+    this[setting.key].parseIntInRange(
+        default = setting.default,
+        range = setting.range,
+    )
 
 internal fun String?.parseTls(port: Int): Boolean =
     this?.trim()?.lowercase()?.toBooleanStrictOrNull() ?: (port != PLAIN_NNTP_PORT)

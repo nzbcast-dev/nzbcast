@@ -33,6 +33,7 @@ internal fun FlowContent.accessPanel(
     failedReleaseCount: Long,
     unavailableTitleCount: Long,
     active: Boolean,
+    failureTtlDays: Int,
 ) {
     val passwordSet = hasPassword || !savedValues[KEY_NZBCAST_PASSWORD].isNullOrBlank()
     val logRequests = submittedForm?.booleanOrNull(KEY_NZBCAST_LOG_REQUESTS)
@@ -43,6 +44,11 @@ internal fun FlowContent.accessPanel(
     } else {
         "Unconfigured (missing: ${missing.joinToString(", ")})"
     }
+
+    val expiryPeriod = formatCount(
+        count = failureTtlDays.toLong(),
+        singular = "day",
+    )
 
     div(SettingsHtml.Css.TAB_PANEL) {
         id = SettingsHtml.Id.panel(SettingsSection.ACCESS)
@@ -114,8 +120,8 @@ internal fun FlowContent.accessPanel(
         section {
             h2 { +"Maintenance" }
             p(SettingsHtml.Css.MUTED) {
-                +"Dead releases and unavailable titles expire automatically after 14 days. Clear them now to retry "
-                +"newer posts immediately."
+                +"Dead releases and unavailable titles expire automatically after $expiryPeriod or when settings "
+                +"are saved. Clear them now to retry newer posts immediately."
             }
             div(SettingsHtml.Css.INFO_BOX) {
                 span {

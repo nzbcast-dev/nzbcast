@@ -11,6 +11,7 @@ import org.jetbrains.exposed.v1.jdbc.upsert
 import org.jetbrains.exposed.v1.jdbc.batchUpsert
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.statements.UpdateBuilder
+import nzbcast.server.PlaybackTuning
 import nzbcast.shared.catalog.MediaType
 import nzbcast.shared.playback.PlayTarget
 import nzbcast.shared.library.ProgressReport
@@ -19,11 +20,11 @@ import nzbcast.shared.catalog.SeasonSummary
 import nzbcast.shared.catalog.TitleSummary
 import nzbcast.shared.library.WatchedChange
 
-/** Anything past this share of its runtime counts as watched (end credits). */
-private const val WATCHED_FRACTION = 0.9
-
 /** Watch progress: resume points, watched marks and Continue watching. */
-class ProgressStore(private val database: Database) {
+class ProgressStore(
+    private val database: Database,
+    private val watchedFraction: Double = PlaybackTuning().watchedFraction,
+) {
     data class TitleSnapshot(
         val watchedEpisodeCounts: Map<Int, Int>,
         val resume: ResumePoint?,
@@ -72,7 +73,7 @@ class ProgressStore(private val database: Database) {
             }
             .any { it[ProgressTable.watched] }
         val finished = report.durationSeconds > 0 &&
-            report.positionSeconds >= report.durationSeconds * WATCHED_FRACTION
+            report.positionSeconds >= report.durationSeconds * watchedFraction
         ProgressTable.upsert {
             it.progressRow(
                 title = report.title,

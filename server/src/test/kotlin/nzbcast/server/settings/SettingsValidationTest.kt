@@ -604,6 +604,51 @@ class SettingsValidationTest {
         assertEquals("false", applied["NZBCAST_ANIME_LIBRARY"])
         assertEquals("true", applied["NZBCAST_MATCH_ARTWORK_LANGUAGE"])
     }
+
+    @Test
+    fun `advanced playback tuning validates ranges under Playback and blank clears saved overrides`() {
+        val invalid = validateSettingsForm(
+            form = validFullForm(
+                overrides = mapOf(
+                    "NZBCAST_FAILURE_TTL_DAYS" to listOf("0"),
+                    "NZBCAST_WATCHED_PERCENT" to listOf("100"),
+                    "NZBCAST_PREWARM_PERCENT" to listOf("74"),
+                    "NZBCAST_PROBE_TIMEOUT_SECONDS" to listOf("29"),
+                    "NZBCAST_PARALLEL_ATTEMPTS" to listOf("11"),
+                ),
+            ),
+            saved = emptyMap(),
+        )
+        assertFalse(invalid.isValid)
+        assertEquals(
+            expected = SettingsSection.PLAYBACK,
+            actual = invalid.firstErrorSection,
+        )
+        listOf(
+            "NZBCAST_FAILURE_TTL_DAYS",
+            "NZBCAST_WATCHED_PERCENT",
+            "NZBCAST_PREWARM_PERCENT",
+            "NZBCAST_PROBE_TIMEOUT_SECONDS",
+            "NZBCAST_PARALLEL_ATTEMPTS",
+        ).forEach { field ->
+            assertTrue(
+                actual = invalid.errorsForField(field).isNotEmpty(),
+                message = "Expected validation error for $field",
+            )
+        }
+
+        val cleared = applySettingsFormValues(
+            form = validFullForm(
+                overrides = mapOf(
+                    "NZBCAST_FAILURE_TTL_DAYS" to listOf(""),
+                    "NZBCAST_PARALLEL_ATTEMPTS" to listOf("4"),
+                ),
+            ),
+            saved = mapOf("NZBCAST_FAILURE_TTL_DAYS" to "7"),
+        )
+        assertFalse("NZBCAST_FAILURE_TTL_DAYS" in cleared)
+        assertEquals("4", cleared["NZBCAST_PARALLEL_ATTEMPTS"])
+    }
 }
 
 private val CHECKED_CHECKBOX_VALUES = listOf(

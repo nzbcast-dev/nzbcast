@@ -19,6 +19,7 @@ import io.github.carterhudson.usenet.UsenetClient
 import io.github.carterhudson.usenet.UsenetFile
 import io.github.carterhudson.usenet.ktor.StreamRegistry
 import nzbcast.shared.playback.PlayRequest
+import nzbcast.server.PlaybackTuning
 import nzbcast.server.UpstreamService
 import nzbcast.server.library.UnavailableStore
 import nzbcast.server.logs.redactedMessage
@@ -40,9 +41,6 @@ private val CHECK_ATTEMPT_TIMEOUT = 1.minutes
 /** The service an attempt names when the release itself will never play, as opposed to a service being down. */
 private const val DEAD_RELEASE = "Release"
 
-/** Releases tried at once; the first that is ready plays and the others are cancelled. */
-private const val PARALLEL_ATTEMPTS = 3
-
 /** Dead releases usually fail in seconds, so keep trying until this much time has gone, not a fixed few. */
 private val SEARCH_BUDGET = 3.minutes
 
@@ -58,6 +56,7 @@ class PlaybackService(
     /** The provider and its block accounts: a release is dead only when every one of them lacks an article. */
     private val usenetServers: Int,
     private val unavailable: UnavailableStore,
+    private val parallelAttempts: Int = PlaybackTuning().parallelAttempts,
 ) {
     /**
      * Tries the chosen source, or the ranked list from the top, until one yields a playable file.
@@ -86,7 +85,7 @@ class PlaybackService(
         val started = TimeSource.Monotonic.markNow()
         val playing = firstSuccess(
             candidates = candidates,
-            parallelism = PARALLEL_ATTEMPTS,
+            parallelism = parallelAttempts,
             grace = BETTER_RELEASE_GRACE,
             keepStarting = { started.elapsedNow() < SEARCH_BUDGET },
             onUnavailable = { _, outcome -> if (outcome.service != DEAD_RELEASE) unreachable = outcome },

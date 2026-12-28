@@ -9,19 +9,26 @@ internal fun libraryModule(settings: Settings): Module = module {
     val forgetBefore = settings.environmentFile.toFile().lastModified()
 
     single { LibraryDatabase.open(settings.libraryFile) }
-    single { ProgressStore(get()) }
+    single {
+        ProgressStore(
+            database = get(),
+            watchedFraction = settings.tuning.watchedFraction,
+        )
+    }
     single { MyListStore(get()) }
     single { SeriesReleaseGroupStore(get()) }
     single {
         FailedReleaseStore(
             database = get(),
             forgetBefore = forgetBefore,
+            maxAgeMillis = settings.tuning.failureTtlMillis,
         )
     }
     single {
         UnavailableStore(
             database = get(),
             forgetBefore = forgetBefore,
+            maxAgeMillis = settings.tuning.failureTtlMillis,
         )
     }
     single {

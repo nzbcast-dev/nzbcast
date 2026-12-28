@@ -44,6 +44,7 @@ internal fun HTML.settingsPage(
     hasPassword: Boolean,
     failedReleaseCount: Long = 0L,
     unavailableTitleCount: Long = 0L,
+    failureTtlDays: Int,
 ) {
     fun scalar(key: String): String =
         submittedForm?.get(key) ?: savedValues[key].orEmpty()
@@ -164,6 +165,7 @@ internal fun HTML.settingsPage(
                     failedReleaseCount = failedReleaseCount,
                     unavailableTitleCount = unavailableTitleCount,
                     active = activeSection == SettingsSection.ACCESS,
+                    failureTtlDays = failureTtlDays,
                 )
             }
             footer { submitInput { value = "Save and restart" } }

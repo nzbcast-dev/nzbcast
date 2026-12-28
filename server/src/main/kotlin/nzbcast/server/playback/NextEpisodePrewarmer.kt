@@ -4,6 +4,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import nzbcast.api.Outcome
+import nzbcast.server.PlaybackTuning
 import nzbcast.server.catalog.CatalogService
 import nzbcast.server.library.nextEpisode
 import nzbcast.server.sources.SourceService
@@ -14,12 +15,11 @@ import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 
-private const val PREWARM_FRACTION = 0.85
 private val PREWARM_COOLDOWN: Duration = Duration.ofMinutes(10)
 private const val MAX_TRACKED_EPISODES = 256
 
 /**
- * Warms indexer searches for the next episode in the background once playback crosses [PREWARM_FRACTION].
+ * Warms indexer searches for the next episode in the background once playback crosses [prewarmFraction].
  * Tracks recently warmed episodes in a bounded map to avoid repeating work within [PREWARM_COOLDOWN].
  */
 class NextEpisodePrewarmer(
@@ -28,13 +28,14 @@ class NextEpisodePrewarmer(
     private val scope: CoroutineScope,
     private val clock: () -> Instant = Instant::now,
     private val maxTrackedEpisodes: Int = MAX_TRACKED_EPISODES,
+    private val prewarmFraction: Double = PlaybackTuning().prewarmFraction,
 ) {
     private val prefetchedAt = ConcurrentHashMap<PlayTarget.Episode, Instant>()
 
     fun maybePrewarm(report: ProgressReport) {
         val episode = report.target as? PlayTarget.Episode ?: return
         if (report.durationSeconds <= 0) return
-        if (report.positionSeconds < report.durationSeconds * PREWARM_FRACTION) return
+        if (report.positionSeconds < report.durationSeconds * prewarmFraction) return
 
         val now = clock()
         if (!claimCooldown(episode = episode, now = now)) return

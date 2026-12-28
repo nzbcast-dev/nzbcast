@@ -240,6 +240,11 @@ class SettingsPageTest {
                 "NZBCAST_PLAYABILITY_CHECK",
                 "NZBCAST_EXTERNAL_SEGMENTS",
                 "NZBCAST_FALLBACK_OUTRO",
+                "NZBCAST_FAILURE_TTL_DAYS",
+                "NZBCAST_WATCHED_PERCENT",
+                "NZBCAST_PREWARM_PERCENT",
+                "NZBCAST_PROBE_TIMEOUT_SECONDS",
+                "NZBCAST_PARALLEL_ATTEMPTS",
                 "NZBCAST_ANIME_LIBRARY",
                 "NZBCAST_MATCH_ARTWORK_LANGUAGE",
                 "NZBCAST_SERVER_NAME",
@@ -697,6 +702,50 @@ class SettingsPageTest {
             assertEquals(0L, unavailable.count())
         }
     }
+
+    @Test
+    fun `POST settings with invalid advanced tuning returns 400 and expands the Advanced details section`() =
+        testSettingsApplication(
+            environmentContent = """
+                NZBCAST_PASSWORD=hunter2
+                TMDB_READ_TOKEN=tmdb-secret
+                NEWZNAB_URL=https://indexer.example/api
+                NEWZNAB_API_KEY=idx-secret
+                USENET_HOST=news.example.com
+            """.trimIndent() + "\n",
+        ) { _ ->
+            val response = client.submitForm(
+                url = "/settings",
+                formParameters = formParameters(
+                    listOf(
+                        "TMDB_READ_TOKEN" to "",
+                        "NEWZNAB_SOURCE_SLOT" to "1",
+                        "NEWZNAB_URL" to "https://indexer.example/api",
+                        "NEWZNAB_API_KEY" to "",
+                        "NEWZNAB_ENABLED" to "true",
+                        "USENET_HOST" to "news.example.com",
+                        "NZBCAST_PROBE_TIMEOUT_SECONDS" to "10",
+                    ),
+                ),
+            ) {
+                basicAuth(
+                    username = "me",
+                    password = "hunter2",
+                )
+                header(
+                    key = HttpHeaders.Host,
+                    value = "localhost",
+                )
+                header(
+                    key = HttpHeaders.Origin,
+                    value = "http://localhost",
+                )
+            }
+            val body = response.bodyAsText()
+            assertEquals(HttpStatusCode.BadRequest, response.status)
+            assertTrue("<details open=\"open\">" in body)
+            assertTrue("Probe timeout must be a whole number from 30 to 300." in body)
+        }
 
     private fun testSettingsApplication(
         environmentContent: String,
