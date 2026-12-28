@@ -86,6 +86,9 @@ enum class Language(
     /** The setting's value, such as "fr". */
     val code: String get() = trackCodes.first()
 
+    /** The ISO 639-2/B three-letter code, such as "eng" or "fre". */
+    val iso6392Code: String get() = trackCodes[1]
+
     companion object {
         /** English when the setting is unset or unknown. */
         fun fromCode(code: String?): Language {
@@ -94,6 +97,17 @@ enum class Language(
                 ?.lowercase()
 
             return entries.firstOrNull { it.code == wanted } ?: ENGLISH
+        }
+
+        /** Matches any ISO 639-1 or ISO 639-2 code in [trackCodes]; null when blank or unknown. */
+        fun fromTrackCode(code: String?): Language? {
+            val wanted = code
+                ?.trim()
+                ?.lowercase()
+                ?.takeIf { it.isNotEmpty() }
+                ?: return null
+
+            return entries.firstOrNull { wanted in it.trackCodes }
         }
 
         /** The Audio setting: null, when it is blank, plays each title in its original language. */

@@ -37,6 +37,8 @@ import nzbcast.server.settings.testing.SettingsTestRoutes
 import nzbcast.server.settings.SignInRoutes
 import nzbcast.server.settings.restartSoon
 import nzbcast.server.settings.settingsRoutesModule
+import nzbcast.server.settings.writeLanguagePreferences
+import nzbcast.server.sources.LanguagePreferencesStore
 import nzbcast.server.sources.sourcesModule
 import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.*
@@ -206,6 +208,17 @@ fun appModule(
     )
 
     single {
+        LanguagePreferencesStore(
+            initial = settings.languages,
+            persist = { updated ->
+                writeLanguagePreferences(
+                    file = settings.environmentFile,
+                    preferences = updated,
+                )
+            },
+        )
+    }
+    single {
         HttpClient(io.ktor.client.engine.cio.CIO) {
             expectSuccess = true
             install(io.ktor.client.plugins.contentnegotiation.ContentNegotiation) {
@@ -230,6 +243,7 @@ fun appModule(
             streams = get(),
             mediaProbe = get(),
             access = access,
+            languagePreferences = get(),
             segmentLookup = get(),
             prewarmNextEpisode = settings.prewarmNextEpisode,
             backgroundScope = backgroundScope,

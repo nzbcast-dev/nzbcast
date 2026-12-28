@@ -52,7 +52,7 @@ fun fakeSourceService(
             apiKey = indexerApiKey,
         ),
     ),
-    language = language,
+    language = { language },
     failedReleases = failedReleases,
     seriesReleaseGroups = seriesReleaseGroups,
     maxQuality = maxQuality,

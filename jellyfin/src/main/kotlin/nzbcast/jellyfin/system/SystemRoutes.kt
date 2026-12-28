@@ -18,7 +18,10 @@ import nzbcast.jellyfin.http.respondJellyfin
 import nzbcast.jellyfin.system.auth.AuthenticateUserByName
 import nzbcast.jellyfin.system.auth.AuthenticationResult
 import nzbcast.jellyfin.system.auth.SessionInfoDto
+import nzbcast.jellyfin.system.user.UserConfiguration
 import nzbcast.jellyfin.system.user.UserDto
+import nzbcast.jellyfin.system.user.toPlaybackPreferences
+import nzbcast.jellyfin.system.user.toUserConfiguration
 
 private const val DEFAULT_DEVICE_ID = "nzbcast"
 
@@ -65,13 +68,26 @@ internal class SystemRoutes(private val core: NzbCore) {
 
         jellyfinGet(SystemPath.CURRENT_USER) { call.respondJellyfin(user()) }
         jellyfinGet(JellyfinPath.USERS_PREFIX) { call.respondJellyfin(user()) }
+        jellyfinPost(SystemPath.USER_CONFIGURATION) {
+            updateConfiguration(call.receiveJellyfin())
+            call.respond(HttpStatusCode.NoContent)
+        }
+        jellyfinPost(SystemPath.USER_CONFIGURATION_BY_ID) {
+            updateConfiguration(call.receiveJellyfin())
+            call.respond(HttpStatusCode.NoContent)
+        }
     }
-}
 
-private fun user() = UserDto(
-    hasPassword = true,
-    hasConfiguredPassword = true,
-)
+    internal suspend fun updateConfiguration(configuration: UserConfiguration) {
+        core.updatePlaybackPreferences(configuration.toPlaybackPreferences())
+    }
+
+    internal fun user() = UserDto(
+        hasPassword = true,
+        hasConfiguredPassword = true,
+        configuration = core.playbackPreferences().toUserConfiguration(),
+    )
+}
 
 /** The address clients reach this API at, as they asked for it. */
 internal fun ApplicationCall.jellyfinAddress(basePath: String = ""): String =

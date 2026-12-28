@@ -3,6 +3,7 @@ package nzbcast.jellyfin
 import nzbcast.api.MediaSegment
 import nzbcast.api.NzbCore
 import nzbcast.api.Outcome
+import nzbcast.api.PlaybackPreferences
 import nzbcast.api.ProbedMedia
 import nzbcast.api.TrackChoice
 import nzbcast.shared.catalog.AnimeFilter
@@ -52,6 +53,9 @@ internal class FakeCore : NzbCore {
 
     /** The tracks chosen for a stream's media; media not here lacks the ones wanted. */
     val trackChoices = mutableMapOf<ProbedMedia, TrackChoice>()
+
+    var preferences = PlaybackPreferences()
+    val preferenceUpdates = mutableListOf<PlaybackPreferences>()
 
     fun addTitle(
         type: MediaType,
@@ -223,6 +227,13 @@ internal class FakeCore : NzbCore {
         target: PlayTarget,
         media: ProbedMedia,
     ): TrackChoice? = trackChoices[media]
+
+    override fun playbackPreferences(): PlaybackPreferences = preferences
+
+    override suspend fun updatePlaybackPreferences(preferences: PlaybackPreferences) {
+        this.preferences = preferences
+        preferenceUpdates += preferences
+    }
 
     override fun streamPath(streamId: String): String = "/stream/$streamId"
 

@@ -93,4 +93,38 @@ class LanguagePreferencesTest {
             actual = preferences.audioCodes(originalLanguage = "ja"),
         )
     }
+
+    @Test
+    fun `fromTrackCode matches ISO 639-1 and ISO 639-2 codes`() {
+        assertEquals(
+            expected = Language.FRENCH,
+            actual = Language.fromTrackCode("fre"),
+        )
+        assertEquals(
+            expected = Language.FRENCH,
+            actual = Language.fromTrackCode("FRA"),
+        )
+        assertEquals(
+            expected = Language.FRENCH,
+            actual = Language.fromTrackCode("fr"),
+        )
+        assertNull(Language.fromTrackCode(""))
+        assertNull(Language.fromTrackCode("jpn"))
+    }
+
+    @Test
+    fun `iso6392Code returns the three-letter bibliographic code`() {
+        assertEquals(
+            expected = "eng",
+            actual = Language.ENGLISH.iso6392Code,
+        )
+        assertEquals(
+            expected = "fre",
+            actual = Language.FRENCH.iso6392Code,
+        )
+        assertEquals(
+            expected = "ger",
+            actual = Language.GERMAN.iso6392Code,
+        )
+    }
 }

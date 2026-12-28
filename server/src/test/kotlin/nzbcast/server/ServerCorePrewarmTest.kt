@@ -91,11 +91,13 @@ class ServerCorePrewarmTest {
             myList = myList,
             playback = PlaybackService(
                 sources = sources,
-                languages = LanguagePreferences(
-                    audio = null,
-                    subtitles = Language.ENGLISH,
-                    subtitlesAlways = false,
-                ),
+                languages = {
+                    LanguagePreferences(
+                        audio = null,
+                        subtitles = Language.ENGLISH,
+                        subtitlesAlways = false,
+                    )
+                },
                 usenet = UsenetClient(
                     NntpServer(
                         host = "127.0.0.1",

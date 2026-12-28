@@ -118,6 +118,12 @@ interface NzbCore {
         media: ProbedMedia,
     ): TrackChoice?
 
+    /** The server's current audio and subtitle language preferences. */
+    fun playbackPreferences(): PlaybackPreferences = PlaybackPreferences()
+
+    /** Updates the server's audio and subtitle language preferences and persists them. */
+    suspend fun updatePlaybackPreferences(preferences: PlaybackPreferences) {}
+
     /** The server path that serves the stream with HTTP ranges, such as /stream/{id}. */
     fun streamPath(streamId: String): String
 

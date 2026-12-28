@@ -51,7 +51,7 @@ private val BETTER_RELEASE_GRACE = 10.seconds
 
 class PlaybackService(
     private val sources: SourceService,
-    private val languages: LanguagePreferences,
+    private val languages: () -> LanguagePreferences,
     private val usenet: UsenetClient,
     private val streams: StreamRegistry,
     private val streamBaseUrl: String,
@@ -96,14 +96,15 @@ class PlaybackService(
             val [source, streamUrl] = playing
             println("Playing ${source.releaseName}")
             unavailable.clear(request.target)
-            val audioCodes = languages.audioCodes(sources.originalLanguage(request.target))
+            val currentLanguages = languages()
+            val audioCodes = currentLanguages.audioCodes(sources.originalLanguage(request.target))
             return PlayResult.Started(
                 streamUrl = streamUrl,
                 source = source,
                 languageCodes = audioCodes,
-                subtitleCodes = languages.subtitles.trackCodes,
-                subtitlesAlways = languages.subtitlesAlways ||
-                    audioCodes.isNotEmpty() && audioCodes.none { it in languages.subtitles.trackCodes },
+                subtitleCodes = currentLanguages.subtitles.trackCodes,
+                subtitlesAlways = currentLanguages.subtitlesAlways ||
+                    audioCodes.isNotEmpty() && audioCodes.none { it in currentLanguages.subtitles.trackCodes },
             )
         }
         val failure = playFailure(
@@ -144,12 +145,15 @@ class PlaybackService(
     suspend fun chooseTracks(
         target: PlayTarget,
         media: ProbedMedia,
-    ): TrackChoice? = chooseTracks(
-        media = media,
-        audioCodes = languages.audioCodes(sources.originalLanguage(target)),
-        subtitleCodes = languages.subtitles.trackCodes,
-        subtitlesAlways = languages.subtitlesAlways,
-    )
+    ): TrackChoice? {
+        val currentLanguages = languages()
+        return chooseTracks(
+            media = media,
+            audioCodes = currentLanguages.audioCodes(sources.originalLanguage(target)),
+            subtitleCodes = currentLanguages.subtitles.trackCodes,
+            subtitlesAlways = currentLanguages.subtitlesAlways,
+        )
+    }
 
     /** Opens [source] and registers its stream, for the stream's address. */
     private suspend fun attempt(source: Source): Outcome<String> = when (val opened = open(source)) {

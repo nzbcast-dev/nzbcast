@@ -17,7 +17,7 @@ internal fun sourcesModule(settings: Settings): Module = module {
                     timeout = indexer.timeoutSeconds.seconds,
                 )
             },
-            language = settings.languages.audio,
+            language = { get<LanguagePreferencesStore>().current().audio },
             failedReleases = get(),
             seriesReleaseGroups = get(),
             maxQuality = settings.maxQuality,

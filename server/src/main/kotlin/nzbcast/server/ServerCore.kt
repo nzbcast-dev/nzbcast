@@ -10,6 +10,7 @@ import kotlinx.coroutines.launch
 import nzbcast.api.MediaSegment
 import nzbcast.api.NzbCore
 import nzbcast.api.Outcome
+import nzbcast.api.PlaybackPreferences
 import nzbcast.api.ProbedMedia
 import nzbcast.shared.playback.PlayTarget
 import nzbcast.api.TrackChoice
@@ -22,6 +23,9 @@ import nzbcast.server.library.nextEpisode
 import nzbcast.server.playback.MediaProbe
 import nzbcast.server.playback.PlaybackService
 import nzbcast.server.playback.segments.SegmentLookupService
+import nzbcast.server.sources.Language
+import nzbcast.server.sources.LanguagePreferences
+import nzbcast.server.sources.LanguagePreferencesStore
 import nzbcast.server.sources.SourceService
 import nzbcast.server.sources.parseReleaseGroup
 import nzbcast.shared.catalog.AnimeFilter
@@ -56,6 +60,13 @@ class ServerCore(
     private val streams: StreamRegistry,
     private val mediaProbe: MediaProbe,
     private val access: Access,
+    private val languagePreferences: LanguagePreferencesStore = LanguagePreferencesStore(
+        initial = LanguagePreferences(
+            audio = null,
+            subtitles = Language.ENGLISH,
+            subtitlesAlways = false,
+        ),
+    ),
     private val segmentLookup: SegmentLookupService? = null,
     private val prewarmNextEpisode: Boolean = true,
     private val backgroundScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
@@ -214,5 +225,32 @@ class ServerCore(
         media = media,
     )
 
+    override fun playbackPreferences(): PlaybackPreferences =
+        languagePreferences.current().toPlaybackPreferences()
+
+    override suspend fun updatePlaybackPreferences(preferences: PlaybackPreferences) {
+        val current = languagePreferences.current()
+        val audio = if (preferences.audioLanguage.isNullOrBlank()) {
+            null
+        } else {
+            Language.fromTrackCode(preferences.audioLanguage) ?: current.audio
+        }
+        val subtitles = Language.fromTrackCode(preferences.subtitleLanguage) ?: current.subtitles
+
+        languagePreferences.update(
+            LanguagePreferences(
+                audio = audio,
+                subtitles = subtitles,
+                subtitlesAlways = preferences.subtitlesAlways,
+            ),
+        )
+    }
+
     override fun streamPath(streamId: String): String = "/stream/$streamId"
 }
+
+private fun LanguagePreferences.toPlaybackPreferences(): PlaybackPreferences = PlaybackPreferences(
+    audioLanguage = audio?.iso6392Code,
+    subtitleLanguage = subtitles.iso6392Code,
+    subtitlesAlways = subtitlesAlways,
+)

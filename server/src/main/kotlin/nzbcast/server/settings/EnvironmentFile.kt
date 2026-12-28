@@ -1,6 +1,7 @@
 package nzbcast.server.settings
 
 import nzbcast.server.createOwnerOnlyFile
+import nzbcast.server.sources.LanguagePreferences
 import java.nio.file.Path
 import kotlin.io.path.exists
 import kotlin.io.path.readLines
@@ -36,6 +37,30 @@ internal fun writeEnvironment(
         createOwnerOnlyFile(file)
     }
     file.writeText(lines.joinToString(separator = "\n", postfix = "\n"))
+}
+
+/** Persists [preferences] to server.env, preserving unrelated keys and removing default-valued language keys. */
+internal fun writeLanguagePreferences(
+    file: Path,
+    preferences: LanguagePreferences,
+) {
+    val values = buildMap {
+        preferences.audio?.let { put(KEY_NZBCAST_LANGUAGE, it.code) }
+        put(KEY_NZBCAST_SUBTITLE_LANGUAGE, preferences.subtitles.code)
+        if (preferences.subtitlesAlways) {
+            put(KEY_NZBCAST_SUBTITLES, ALWAYS_SUBTITLE_MODE)
+        }
+    }
+    val removed = buildSet {
+        if (preferences.audio == null) add(KEY_NZBCAST_LANGUAGE)
+        if (!preferences.subtitlesAlways) add(KEY_NZBCAST_SUBTITLES)
+    }
+
+    writeEnvironment(
+        file = file,
+        values = values,
+        removed = removed,
+    )
 }
 
 /** A value on one line, as server.env holds it. */

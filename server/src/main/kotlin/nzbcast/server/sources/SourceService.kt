@@ -28,7 +28,7 @@ class SourceService(
     /** Searched together, their results merged; see [mergeResults]. */
     private val indexers: List<NewznabClient>,
     /** The Audio setting; null plays each title in its original language. */
-    private val language: Language?,
+    private val language: () -> Language?,
     private val failedReleases: FailedReleaseStore,
     private val seriesReleaseGroups: SeriesReleaseGroupStore,
     private val maxQuality: MaxQuality = MaxQuality.DEFAULT,
@@ -55,15 +55,16 @@ class SourceService(
         }
         search.items.forEach { itemsById[it.guid] = it }
         val original = search.originalLanguage
+        val preferredLanguage = language()
         val preferredGroup = (target as? PlayTarget.Episode)?.let { seriesReleaseGroups.groupFor(it.tmdbId) }
         return Outcome.Ok(
             rankSources(
                 items = search.items,
                 failedIds = failedReleases.all(),
                 now = ZonedDateTime.now(),
-                language = language ?: Language.entries.firstOrNull { it.code == original },
+                language = preferredLanguage ?: Language.entries.firstOrNull { it.code == original },
                 // Untagged releases carry the original audio.
-                untaggedFits = language == null || language.code == original,
+                untaggedFits = preferredLanguage == null || preferredLanguage.code == original,
                 preferredReleaseGroup = preferredGroup,
                 maxQuality = maxQuality,
             ),
