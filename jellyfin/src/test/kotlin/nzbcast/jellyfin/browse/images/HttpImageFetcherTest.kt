@@ -1,4 +1,4 @@
-package nzbcast.jellyfin.browse
+package nzbcast.jellyfin.browse.images
 
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -9,8 +9,6 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.runBlocking
-import nzbcast.jellyfin.browse.images.HttpImageFetcher
-import nzbcast.jellyfin.browse.images.ImageFetchResult
 import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertContentEquals

@@ -1,8 +1,5 @@
-package nzbcast.jellyfin.browse
+package nzbcast.jellyfin.browse.query
 
-import nzbcast.jellyfin.browse.query.ItemSortBy
-import nzbcast.jellyfin.browse.query.SortOrder
-import nzbcast.jellyfin.browse.query.sortedFor
 import nzbcast.jellyfin.items.MovieItem
 import nzbcast.jellyfin.items.SeriesItem
 import nzbcast.jellyfin.items.UserItemDataDto

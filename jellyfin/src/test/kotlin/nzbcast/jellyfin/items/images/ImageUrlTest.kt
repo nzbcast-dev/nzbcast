@@ -1,12 +1,13 @@
-package nzbcast.jellyfin.items
+package nzbcast.jellyfin.items.images
 
 import kotlinx.coroutines.runBlocking
 import nzbcast.jellyfin.FakeCore
 import nzbcast.jellyfin.ItemRef
 import nzbcast.jellyfin.id
 import nzbcast.jellyfin.browse.BrowseCatalog
-import nzbcast.jellyfin.items.images.ImageType
-import nzbcast.jellyfin.items.images.ItemImages
+import nzbcast.jellyfin.items.toJellyfinItem
+import nzbcast.jellyfin.items.toMovieItem
+import nzbcast.jellyfin.items.toSeriesItem
 import nzbcast.shared.catalog.EpisodeSummary
 import nzbcast.shared.catalog.MediaType
 import nzbcast.shared.catalog.SeasonSummary
