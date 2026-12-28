@@ -24,6 +24,42 @@ private const val WATCHED_FRACTION = 0.9
 
 /** Watch progress: resume points, watched marks and Continue watching. */
 class ProgressStore(private val database: Database) {
+    data class TitleSnapshot(
+        val watchedEpisodeCounts: Map<Int, Int>,
+        val resume: ResumePoint?,
+        val lastPlayedAt: Long?,
+        val isMovieWatched: Boolean,
+    )
+
+    /** Reads all progress for one title in a single query. */
+    suspend fun titleProgressSnapshot(
+        type: MediaType,
+        tmdbId: Int,
+        seasons: List<SeasonSummary>,
+    ): TitleSnapshot {
+        val rows = database.query {
+            titleProgress(
+                type = type,
+                tmdbId = tmdbId,
+            )
+        }
+        return TitleSnapshot(
+            watchedEpisodeCounts = if (type == MediaType.SHOW) {
+                rows.filter { it[ProgressTable.watched] }
+                    .groupingBy { it[ProgressTable.season] }
+                    .eachCount()
+            } else {
+                emptyMap()
+            },
+            resume = computeResumePoint(
+                rows = rows,
+                type = type,
+                seasons = seasons,
+            ),
+            lastPlayedAt = rows.maxOfOrNull { it[ProgressTable.updatedAt] },
+            isMovieWatched = type == MediaType.MOVIE && rows.any { it[ProgressTable.watched] },
+        )
+    }
     /** Playing a watched item again keeps it watched. Returns true when this report reached the watched threshold. */
     suspend fun record(report: ProgressReport): Boolean = database.query {
         val [season, episode] = report.target.seasonAndEpisode()
@@ -133,10 +169,6 @@ class ProgressStore(private val database: Database) {
         }
     }
 
-    suspend fun isMovieWatched(tmdbId: Int): Boolean = database.query {
-        titleProgress(MediaType.MOVIE, tmdbId).any { it[ProgressTable.watched] }
-    }
-
     /**
      * Titles to pick up again, most recent first: anything stopped part way, plus shows whose last episode was
      * finished (their next episode waits). Titles removed from the row stay out until played again. A show with no
@@ -175,7 +207,24 @@ class ProgressStore(private val database: Database) {
         tmdbId: Int,
         seasons: List<SeasonSummary>,
     ): ResumePoint? {
-        val rows = database.query { titleProgress(type, tmdbId) }
+        val rows = database.query {
+            titleProgress(
+                type = type,
+                tmdbId = tmdbId,
+            )
+        }
+        return computeResumePoint(
+            rows = rows,
+            type = type,
+            seasons = seasons,
+        )
+    }
+
+    private fun computeResumePoint(
+        rows: List<ResultRow>,
+        type: MediaType,
+        seasons: List<SeasonSummary>,
+    ): ResumePoint? {
         val latest = rows.maxByOrNull { it[ProgressTable.updatedAt] } ?: return null
         // Specials are not a place in the story.
         val furthestWatched = rows
@@ -191,7 +240,15 @@ class ProgressStore(private val database: Database) {
             )
         }
         val episode = furthestWatched?.target() as? PlayTarget.Episode ?: return null
-        return nextEpisode(episode, seasons)?.let { ResumePoint(it, positionSeconds = 0.0) }
+        return nextEpisode(
+            current = episode,
+            seasons = seasons,
+        )?.let {
+            ResumePoint(
+                target = it,
+                positionSeconds = 0.0,
+            )
+        }
     }
 
     /** When any of the title was last played or marked watched, in epoch milliseconds; null when none of it was. */

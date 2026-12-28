@@ -131,6 +131,56 @@ class LibraryStoresTest {
     }
 
     @Test
+    fun `titleProgressSnapshot returns watched counts, resume, lastPlayedAt, and movie watched in one read`() =
+        runTest {
+            watch(season = 1, episode = 1, positionSeconds = 1_000.0)
+            watch(season = 1, episode = 2, positionSeconds = 400.0)
+
+            val showSnapshot = library.titleProgressSnapshot(
+                type = MediaType.SHOW,
+                tmdbId = 7,
+                seasons = seasons,
+            )
+            assertEquals(mapOf(1 to 1), showSnapshot.watchedEpisodeCounts)
+            assertEquals(
+                expected = ResumePoint(
+                    target = PlayTarget.Episode(tmdbId = 7, season = 1, episode = 2),
+                    positionSeconds = 400.0,
+                    durationSeconds = 1_000.0,
+                    sourceId = "release-a",
+                ),
+                actual = showSnapshot.resume,
+            )
+            assertTrue(showSnapshot.lastPlayedAt != null)
+            assertFalse(showSnapshot.isMovieWatched)
+
+            val movie = TitleSummary(
+                tmdbId = 99,
+                type = MediaType.MOVIE,
+                name = "Sample Movie",
+                year = 2024,
+                posterUrl = null,
+            )
+            library.record(
+                ProgressReport(
+                    title = movie,
+                    target = PlayTarget.Movie(tmdbId = 99),
+                    positionSeconds = 950.0,
+                    durationSeconds = 1_000.0,
+                ),
+            )
+            val movieSnapshot = library.titleProgressSnapshot(
+                type = MediaType.MOVIE,
+                tmdbId = 99,
+                seasons = emptyList(),
+            )
+            assertEquals(emptyMap(), movieSnapshot.watchedEpisodeCounts)
+            assertNull(movieSnapshot.resume)
+            assertTrue(movieSnapshot.lastPlayedAt != null)
+            assertTrue(movieSnapshot.isMovieWatched)
+        }
+
+    @Test
     fun `My List adds and removes`() = runTest {
         myList.add(show)
         assertEquals(listOf(show), myList.all())

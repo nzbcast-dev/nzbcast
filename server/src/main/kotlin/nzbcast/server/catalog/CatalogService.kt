@@ -157,26 +157,25 @@ class CatalogService(
             type = type,
             ratings = imdbId?.let { omdb?.ratings(it) } ?: NO_RATINGS,
         )
-        val watchedCounts = if (type == MediaType.SHOW) progress.watchedEpisodeCounts(tmdbId) else emptyMap()
-        val seasons = titleDetail.seasons.map { it.copy(watchedEpisodeCount = watchedCounts[it.number] ?: 0) }
+        val snapshot = progress.titleProgressSnapshot(
+            type = type,
+            tmdbId = tmdbId,
+            seasons = titleDetail.seasons,
+        )
+        val seasons = titleDetail.seasons.map {
+            it.copy(watchedEpisodeCount = snapshot.watchedEpisodeCounts[it.number] ?: 0)
+        }
         titleDetail.copy(
             seasons = seasons,
             inMyList = myList.contains(
                 type = type,
                 tmdbId = tmdbId,
             ),
-            resume = progress.resumePoint(
-                type = type,
-                tmdbId = tmdbId,
-                seasons = titleDetail.seasons,
-            ),
-            lastPlayedAt = progress.lastPlayedAt(
-                type = type,
-                tmdbId = tmdbId,
-            ),
+            resume = snapshot.resume,
+            lastPlayedAt = snapshot.lastPlayedAt,
             unavailable = type == MediaType.MOVIE && unavailable.isMovieUnavailable(tmdbId),
             watched = when (type) {
-                MediaType.MOVIE -> progress.isMovieWatched(tmdbId)
+                MediaType.MOVIE -> snapshot.isMovieWatched
                 MediaType.SHOW -> seasons.regular().let { regular ->
                     regular.isNotEmpty() && regular.all { it.watchedEpisodeCount >= it.episodeCount }
                 }
