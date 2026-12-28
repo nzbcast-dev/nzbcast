@@ -27,7 +27,6 @@ import nzbcast.server.settings.SUFFIX_API_KEY
 import nzbcast.server.settings.SUFFIX_HOST
 import nzbcast.server.settings.SUFFIX_PASS
 import nzbcast.server.settings.SUFFIX_URL
-import nzbcast.server.settings.TmdbTestRequest
 import nzbcast.server.settings.blockKey
 import nzbcast.server.settings.clean
 import nzbcast.server.settings.elapsedMilliseconds
@@ -35,6 +34,7 @@ import nzbcast.server.settings.form.isValidHostOrIp
 import nzbcast.server.settings.form.isValidHttpUrl
 import nzbcast.server.settings.hasLineBreak
 import nzbcast.server.settings.indexerKey
+import nzbcast.server.settings.resolveTargetBoundSecret
 import nzbcast.server.settings.sanitizeSecrets
 import nzbcast.server.sources.NewznabClient
 import nzbcast.shared.IndexerStatus
@@ -255,22 +255,27 @@ private fun resolveIndexerKey(
     submittedUrl: String,
     saved: Map<String, String>,
 ): String? {
-    val cleanTyped = typedKey?.clean()?.takeIf { it.isNotEmpty() }
-    if (cleanTyped != null) return cleanTyped
-    val slot = savedSlot?.takeIf { it >= 1 } ?: return null
-    val savedUrl = saved[
-        indexerKey(
-            slot = slot,
-            suffix = SUFFIX_URL,
-        ),
-    ]?.trim() ?: return null
-    if (savedUrl != submittedUrl) return null
-    return saved[
-        indexerKey(
-            slot = slot,
-            suffix = SUFFIX_API_KEY,
-        ),
-    ]?.clean()?.takeIf { it.isNotEmpty() }
+    val slot = savedSlot?.takeIf { it >= 1 }
+    return resolveTargetBoundSecret(
+        typed = typedKey,
+        submittedTarget = submittedUrl,
+        savedTarget = slot?.let {
+            saved[
+                indexerKey(
+                    slot = it,
+                    suffix = SUFFIX_URL,
+                ),
+            ]
+        },
+        savedSecret = slot?.let {
+            saved[
+                indexerKey(
+                    slot = it,
+                    suffix = SUFFIX_API_KEY,
+                ),
+            ]
+        },
+    )
 }
 
 private fun resolveUsenetPassword(
@@ -278,32 +283,34 @@ private fun resolveUsenetPassword(
     submittedHost: String,
     saved: Map<String, String>,
 ): String? {
-    val cleanTyped = request.password?.clean()?.takeIf { it.isNotEmpty() }
-    if (cleanTyped != null) return cleanTyped
-    return when (val savedAccount = request.savedAccount()) {
-        is SavedPrimaryUsenetAccount -> {
-            val savedHost = saved[KEY_USENET_HOST]?.trim() ?: return null
-            if (savedHost != submittedHost) return null
-            saved[KEY_USENET_PASS]?.clean()?.takeIf { it.isNotEmpty() }
-        }
+    val [savedTarget, savedSecret] = when (val savedAccount = request.savedAccount()) {
+        is SavedPrimaryUsenetAccount -> saved[KEY_USENET_HOST] to saved[KEY_USENET_PASS]
         is SavedBlockUsenetAccount -> {
-            val slot = savedAccount.slot.takeIf { it >= 1 } ?: return null
-            val savedHost = saved[
-                blockKey(
-                    slot = slot,
-                    suffix = SUFFIX_HOST,
-                ),
-            ]?.trim() ?: return null
-            if (savedHost != submittedHost) return null
-            saved[
-                blockKey(
-                    slot = slot,
-                    suffix = SUFFIX_PASS,
-                ),
-            ]?.clean()?.takeIf { it.isNotEmpty() }
+            val slot = savedAccount.slot.takeIf { it >= 1 }
+            slot?.let {
+                saved[
+                    blockKey(
+                        slot = it,
+                        suffix = SUFFIX_HOST,
+                    ),
+                ]
+            } to slot?.let {
+                saved[
+                    blockKey(
+                        slot = it,
+                        suffix = SUFFIX_PASS,
+                    ),
+                ]
+            }
         }
-        null -> null
+        null -> null to null
     }
+    return resolveTargetBoundSecret(
+        typed = request.password,
+        submittedTarget = submittedHost,
+        savedTarget = savedTarget,
+        savedSecret = savedSecret,
+    )
 }
 
 private fun String?.sanitizeDetail(vararg secrets: String?): String? = this

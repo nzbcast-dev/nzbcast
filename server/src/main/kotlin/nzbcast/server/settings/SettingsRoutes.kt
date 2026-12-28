@@ -2,7 +2,6 @@ package nzbcast.server.settings
 
 import io.ktor.client.HttpClient
 import io.ktor.http.HttpStatusCode
-import io.ktor.http.Parameters
 import io.ktor.server.html.respondHtml
 import io.ktor.server.request.receiveParameters
 import io.ktor.server.response.respond
@@ -139,18 +138,6 @@ class SettingsRoutes(
 
     private suspend fun unavailableTitleCount(): Long = unavailable?.count() ?: 0L
 }
-
-/**
- * server.env's [saved] values with the [form]'s changes. A blank key or password keeps the saved one, but only while
- * the address it was saved for stays the same: it is never sent to another server.
- */
-internal fun changedSettings(
-    form: Parameters,
-    saved: Map<String, String>,
-): Map<String, String> = SettingsValidator.changedSettings(
-    form = form,
-    saved = saved,
-)
 
 /** Whether the saved primary indexer answers with its key; null if disabled or until URL and key are set. */
 private suspend fun HttpClient.indexerStatus(values: Map<String, String>): IndexerStatus? {

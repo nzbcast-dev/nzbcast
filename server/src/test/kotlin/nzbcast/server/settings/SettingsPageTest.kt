@@ -22,6 +22,7 @@ import nzbcast.server.library.FailedReleaseStore
 import nzbcast.server.library.LibraryDatabase
 import nzbcast.server.library.UnavailableStore
 import nzbcast.server.configureServer
+import nzbcast.server.settings.form.SettingsValidator
 import nzbcast.shared.playback.PlayTarget
 import java.nio.file.Path
 import kotlin.io.path.createDirectories
@@ -59,18 +60,28 @@ class SettingsPageTest {
         val saved = mapOf(
             "NEWZNAB_URL" to "https://indexer.example/api",
             "NEWZNAB_API_KEY" to "key",
+            "NEWZNAB_ENABLED" to "true",
             "USENET_HOST" to "news.example.com",
             "USENET_PASS" to "pass",
             "USENET_BLOCK_1_HOST" to "block.example.com",
             "USENET_BLOCK_1_PASS" to "block-pass",
+            "USENET_BLOCK_1_TLS" to "true",
+            "USENET_BLOCK_1_ENABLED" to "true",
         )
-        val unchanged = changedSettings(
+        val unchanged = SettingsValidator.applySettingsForm(
             form = formParameters(
                 listOf(
+                    "NEWZNAB_SOURCE_SLOT" to "1",
                     "NEWZNAB_URL" to "https://indexer.example/api",
                     "NEWZNAB_API_KEY" to "",
+                    "NEWZNAB_ENABLED" to "true",
                     "USENET_HOST" to "news.example.com",
                     "USENET_PASS" to "",
+                    "USENET_BLOCK_1_SOURCE_SLOT" to "1",
+                    "USENET_BLOCK_1_HOST" to "block.example.com",
+                    "USENET_BLOCK_1_PASS" to "",
+                    "USENET_BLOCK_1_TLS" to "true",
+                    "USENET_BLOCK_1_ENABLED" to "true",
                 ),
             ),
             saved = saved,
@@ -80,13 +91,18 @@ class SettingsPageTest {
             actual = unchanged,
         )
 
-        val moved = changedSettings(
+        val moved = SettingsValidator.applySettingsForm(
             form = formParameters(
                 listOf(
+                    "NEWZNAB_SOURCE_SLOT" to "1",
                     "NEWZNAB_URL" to "https://attacker.example/api",
+                    "NEWZNAB_ENABLED" to "true",
                     "USENET_HOST" to "news.attacker.example",
                     "USENET_PASS" to "",
+                    "USENET_BLOCK_1_SOURCE_SLOT" to "1",
                     "USENET_BLOCK_1_HOST" to "block.attacker.example",
+                    "USENET_BLOCK_1_TLS" to "true",
+                    "USENET_BLOCK_1_ENABLED" to "true",
                 ),
             ),
             saved = saved,
@@ -94,8 +110,11 @@ class SettingsPageTest {
         assertEquals(
             expected = mapOf(
                 "NEWZNAB_URL" to "https://attacker.example/api",
+                "NEWZNAB_ENABLED" to "true",
                 "USENET_HOST" to "news.attacker.example",
                 "USENET_BLOCK_1_HOST" to "block.attacker.example",
+                "USENET_BLOCK_1_TLS" to "true",
+                "USENET_BLOCK_1_ENABLED" to "true",
             ),
             actual = moved,
         )
@@ -103,9 +122,10 @@ class SettingsPageTest {
 
     @Test
     fun `a new address keeps the key given with it`() {
-        val values = changedSettings(
+        val values = SettingsValidator.applySettingsForm(
             form = formParameters(
                 listOf(
+                    "NEWZNAB_SOURCE_SLOT" to "1",
                     "NEWZNAB_URL" to "https://other.example/api",
                     "NEWZNAB_API_KEY" to "new-key",
                 ),
@@ -262,8 +282,6 @@ class SettingsPageTest {
                 url = "/settings",
                 formParameters = formParameters(
                     listOf(
-                        "INDEXERS_MANAGED" to "1",
-                        "BLOCKS_MANAGED" to "1",
                         "TMDB_READ_TOKEN" to "",
                         "NEWZNAB_SOURCE_SLOT" to "1",
                         "NEWZNAB_NAME" to "PrimaryEdited",
@@ -370,8 +388,6 @@ class SettingsPageTest {
                 url = "/settings",
                 formParameters = formParameters(
                     listOf(
-                        "INDEXERS_MANAGED" to "1",
-                        "BLOCKS_MANAGED" to "1",
                         "TMDB_READ_TOKEN" to "",
                         "OMDB_API_KEY" to "",
                         "CLEAR_OMDB_API_KEY" to "true",
@@ -709,7 +725,7 @@ class SettingsPageTest {
     }
 
     private fun formParameters(entries: List<Pair<String, String>>): Parameters = parameters {
-        entries.forEach { (name, value) ->
+        entries.forEach { [name, value] ->
             append(
                 name = name,
                 value = value,

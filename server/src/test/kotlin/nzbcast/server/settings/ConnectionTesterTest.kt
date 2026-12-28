@@ -32,6 +32,7 @@ import nzbcast.server.settings.testing.NntpProbe
 import nzbcast.server.settings.testing.OmdbTestRequest
 import nzbcast.server.settings.testing.SocketNntpProbe
 import nzbcast.server.settings.testing.TestResult
+import nzbcast.server.settings.testing.TmdbTestRequest
 import nzbcast.server.settings.testing.UsenetTestRequest
 import nzbcast.server.settings.testing.handleIndexerTest
 import nzbcast.server.settings.testing.handleOmdbTest

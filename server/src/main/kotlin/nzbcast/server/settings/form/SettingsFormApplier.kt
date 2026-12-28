@@ -32,22 +32,18 @@ import nzbcast.server.settings.SUFFIX_TIMEOUT
 import nzbcast.server.settings.SUFFIX_TLS
 import nzbcast.server.settings.SUFFIX_URL
 import nzbcast.server.settings.SUFFIX_USER
+import nzbcast.server.settings.blockKey
 import nzbcast.server.settings.blockPrefix
 import nzbcast.server.settings.booleanOrNull
 import nzbcast.server.settings.clean
 import nzbcast.server.settings.clearKey
+import nzbcast.server.settings.indexerKey
 import nzbcast.server.settings.indexerPrefix
 import nzbcast.server.settings.isChecked
+import nzbcast.server.settings.resolveTargetBoundSecret
 import nzbcast.server.settings.trendingSourcesOrNull
-import kotlin.collections.minusAssign
 
-/**
- * Applies [form] onto [saved] for server.env persistence.
- *
- * Supports both full UI submissions (carrying [SettingsValidator.INDEXERS_MANAGED_MARKER] /
- * [SettingsValidator.BLOCKS_MANAGED_MARKER], which compact and remove deleted rows) and partial test/legacy
- * submissions that omit unmanaged sections.
- */
+/** Applies [form] onto [saved] for server.env persistence, compacting indexer and block server slots. */
 internal fun applySettingsFormValues(
     form: Parameters,
     saved: Map<String, String>,
@@ -111,13 +107,17 @@ private fun applyScalarSettings(
 
     // Primary Usenet password with anti-exfiltration and explicit clear support.
     val submittedHost = form[KEY_USENET_HOST]?.clean() ?: saved[KEY_USENET_HOST]?.trim().orEmpty()
-    val savedHost = saved[KEY_USENET_HOST]?.trim().orEmpty()
-    val typedPassword = form[KEY_USENET_PASS]?.clean().orEmpty()
-    when {
-        form.isChecked(KEY_USENET_PASS.clearKey()) -> values -= KEY_USENET_PASS
-        typedPassword.isNotEmpty() -> values[KEY_USENET_PASS] = typedPassword
-        submittedHost != savedHost -> values -= KEY_USENET_PASS
-    }
+    val resolvedPassword = resolveTargetBoundSecret(
+        typed = form[KEY_USENET_PASS],
+        cleared = form.isChecked(KEY_USENET_PASS.clearKey()),
+        submittedTarget = submittedHost,
+        savedTarget = saved[KEY_USENET_HOST],
+        savedSecret = saved[KEY_USENET_PASS],
+    )
+    values.putOrRemove(
+        key = KEY_USENET_PASS,
+        value = resolvedPassword.orEmpty(),
+    )
 }
 
 private fun applyIndexers(
@@ -126,71 +126,14 @@ private fun applyIndexers(
     values: MutableMap<String, String>,
 ) {
     val rows = parseIndexerRows(form)
-    if (SettingsValidator.INDEXERS_MANAGED_MARKER in form.names()) {
-        values.keys.removeAll { INDEXER_KEY_PATTERN.matches(it) }
-        rows.forEachIndexed { index, row ->
-            writeIndexerRow(
-                targetSlot = index + 1,
-                row = row,
-                saved = saved,
-                values = values,
-            )
-        }
-        return
-    }
-
-    // Partial-form compatibility: update only indexer slots mentioned in the form.
-    for (row in rows) {
-        applyPartialIndexerRow(
+    values.keys.removeAll { INDEXER_KEY_PATTERN.matches(it) }
+    rows.forEachIndexed { index, row ->
+        writeIndexerRow(
+            targetSlot = index + 1,
             row = row,
-            form = form,
             saved = saved,
             values = values,
         )
-    }
-}
-
-private fun applyPartialIndexerRow(
-    row: IndexerFormRow,
-    form: Parameters,
-    saved: Map<String, String>,
-    values: MutableMap<String, String>,
-) {
-    val prefix = indexerPrefix(row.slot)
-    if ("${prefix}${SUFFIX_URL}" in form.names()) {
-        values["${prefix}${SUFFIX_URL}"] = row.url.clean()
-    }
-    if ("${prefix}${SUFFIX_NAME}" in form.names()) {
-        values.putOrRemove(
-            key = "${prefix}${SUFFIX_NAME}",
-            value = row.name.clean(),
-        )
-    }
-    if ("${prefix}${SUFFIX_TIMEOUT}" in form.names()) {
-        values.putOrRemove(
-            key = "${prefix}${SUFFIX_TIMEOUT}",
-            value = row.timeout.clean(),
-        )
-    }
-    form.booleanOrNull("${prefix}${SUFFIX_ENABLED}")?.let { values["${prefix}${SUFFIX_ENABLED}"] = it.toString() }
-
-    val apiKeyName = "${prefix}${SUFFIX_API_KEY}"
-    val typedKey = row.apiKey.clean()
-    when {
-        row.clearApiKey -> values -= apiKeyName
-        typedKey.isNotEmpty() -> values[apiKeyName] = typedKey
-        else -> {
-            val retained = retainedIndexerKeyForSlot(
-                row = row,
-                submittedUrl = values["${prefix}${SUFFIX_URL}"]?.trim().orEmpty(),
-                saved = saved,
-            )
-            if (retained != null) {
-                values[apiKeyName] = retained
-            } else {
-                values -= apiKeyName
-            }
-        }
     }
 }
 
@@ -210,16 +153,27 @@ private fun writeIndexerRow(
     if (timeout.isNotEmpty()) values["${prefix}${SUFFIX_TIMEOUT}"] = timeout
     values["${prefix}${SUFFIX_ENABLED}"] = row.enabled.toString()
 
-    val typedKey = row.apiKey.clean()
-    val apiKey = when {
-        row.clearApiKey -> null
-        typedKey.isNotEmpty() -> typedKey
-        else -> retainedIndexerKeyForSlot(
-            row = row,
-            submittedUrl = url,
-            saved = saved,
-        )
-    }
+    val apiKey = resolveTargetBoundSecret(
+        typed = row.apiKey,
+        cleared = row.clearApiKey,
+        submittedTarget = url,
+        savedTarget = row.sourceSlot?.let { slot ->
+            saved[
+                indexerKey(
+                    slot = slot,
+                    suffix = SUFFIX_URL,
+                ),
+            ]
+        },
+        savedSecret = row.sourceSlot?.let { slot ->
+            saved[
+                indexerKey(
+                    slot = slot,
+                    suffix = SUFFIX_API_KEY,
+                ),
+            ]
+        },
+    )
     if (apiKey != null) values["${prefix}${SUFFIX_API_KEY}"] = apiKey
 }
 
@@ -229,82 +183,14 @@ private fun applyBlocks(
     values: MutableMap<String, String>,
 ) {
     val rows = parseBlockRows(form)
-    if (SettingsValidator.BLOCKS_MANAGED_MARKER in form.names()) {
-        values.keys.removeAll { BLOCK_KEY_PATTERN.matches(it) }
-        rows.forEachIndexed { index, row ->
-            writeBlockRow(
-                targetSlot = index + 1,
-                row = row,
-                saved = saved,
-                values = values,
-            )
-        }
-        return
-    }
-
-    // Partial-form compatibility: preserve omitted block slots, drop slots with blank HOST, keep secrets safe.
-    for (row in rows) {
-        applyPartialBlockRow(
+    values.keys.removeAll { BLOCK_KEY_PATTERN.matches(it) }
+    rows.forEachIndexed { index, row ->
+        writeBlockRow(
+            targetSlot = index + 1,
             row = row,
-            form = form,
             saved = saved,
             values = values,
         )
-    }
-}
-
-private fun applyPartialBlockRow(
-    row: BlockFormRow,
-    form: Parameters,
-    saved: Map<String, String>,
-    values: MutableMap<String, String>,
-) {
-    val prefix = blockPrefix(row.slot)
-    val hostInForm = "${prefix}${SUFFIX_HOST}" in form.names()
-    val submittedHost = if (hostInForm) row.host.clean() else saved["${prefix}${SUFFIX_HOST}"]?.trim().orEmpty()
-    if (hostInForm && submittedHost.isEmpty()) {
-        values.keys.removeAll { key -> key.startsWith(prefix) }
-        return
-    }
-    if (hostInForm) values["${prefix}${SUFFIX_HOST}"] = submittedHost
-    if ("${prefix}${SUFFIX_PORT}" in form.names()) {
-        values.putOrRemove(
-            key = "${prefix}${SUFFIX_PORT}",
-            value = row.port.clean(),
-        )
-    }
-    form.booleanOrNull("${prefix}${SUFFIX_TLS}")?.let { values["${prefix}${SUFFIX_TLS}"] = it.toString() }
-    if ("${prefix}${SUFFIX_USER}" in form.names()) {
-        values.putOrRemove(
-            key = "${prefix}${SUFFIX_USER}",
-            value = row.username.clean(),
-        )
-    }
-    if ("${prefix}${SUFFIX_CONNECTIONS}" in form.names()) {
-        values.putOrRemove(
-            key = "${prefix}${SUFFIX_CONNECTIONS}",
-            value = row.connections.clean(),
-        )
-    }
-    form.booleanOrNull("${prefix}${SUFFIX_ENABLED}")?.let { values["${prefix}${SUFFIX_ENABLED}"] = it.toString() }
-
-    val passwordKey = "${prefix}${SUFFIX_PASS}"
-    val typedPassword = row.password.clean()
-    when {
-        row.clearPassword -> values -= passwordKey
-        typedPassword.isNotEmpty() -> values[passwordKey] = typedPassword
-        else -> {
-            val retained = retainedBlockPasswordForSlot(
-                row = row,
-                submittedHost = submittedHost,
-                saved = saved,
-            )
-            if (retained != null) {
-                values[passwordKey] = retained
-            } else {
-                values -= passwordKey
-            }
-        }
     }
 }
 
@@ -323,16 +209,27 @@ private fun writeBlockRow(
     row.connections.clean().takeIf { it.isNotEmpty() }?.let { values["${prefix}${SUFFIX_CONNECTIONS}"] = it }
     values["${prefix}${SUFFIX_ENABLED}"] = row.enabled.toString()
 
-    val typedPassword = row.password.clean()
-    val password = when {
-        row.clearPassword -> null
-        typedPassword.isNotEmpty() -> typedPassword
-        else -> retainedBlockPasswordForSlot(
-            row = row,
-            submittedHost = host,
-            saved = saved,
-        )
-    }
+    val password = resolveTargetBoundSecret(
+        typed = row.password,
+        cleared = row.clearPassword,
+        submittedTarget = host,
+        savedTarget = row.sourceSlot?.let { slot ->
+            saved[
+                blockKey(
+                    slot = slot,
+                    suffix = SUFFIX_HOST,
+                ),
+            ]
+        },
+        savedSecret = row.sourceSlot?.let { slot ->
+            saved[
+                blockKey(
+                    slot = slot,
+                    suffix = SUFFIX_PASS,
+                ),
+            ]
+        },
+    )
     if (password != null) values["${prefix}${SUFFIX_PASS}"] = password
 }
 

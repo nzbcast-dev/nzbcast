@@ -90,12 +90,6 @@ internal fun HTML.settingsPage(
                 +"Please fix the highlighted settings before saving."
             }
         }
-        div(SettingsHtml.Css.ERROR_BANNER) {
-            id = SettingsHtml.Id.CLIENT_ERROR_BANNER
-            attributes[SettingsHtml.Attr.ROLE] = SettingsHtml.Role.ALERT
-            attributes[SettingsHtml.Attr.HIDDEN] = ""
-            +"Please fix the highlighted settings before saving."
-        }
         form(
             action = ROUTE_SETTINGS,
             method = FormMethod.post,
@@ -165,6 +159,10 @@ internal fun HTML.settingsPage(
                 )
             }
             footer { submitInput { value = "Save and restart" } }
+            script(type = SettingsHtml.Doc.MIME_JSON) {
+                id = SettingsHtml.Id.SETTINGS_CONFIG
+                unsafe { raw(SETTINGS_CLIENT_CONFIG_JSON) }
+            }
             script { unsafe { raw(SETTINGS_SCRIPT) } }
         }
     }

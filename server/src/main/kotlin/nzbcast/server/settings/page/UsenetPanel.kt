@@ -39,7 +39,6 @@ import nzbcast.server.settings.SUFFIX_SOURCE_SLOT
 import nzbcast.server.settings.SUFFIX_TLS
 import nzbcast.server.settings.SUFFIX_USER
 import nzbcast.server.settings.form.SettingsValidationResult
-import nzbcast.server.settings.form.SettingsValidator
 import nzbcast.server.settings.blockKey
 import nzbcast.server.settings.blockPrefix
 import nzbcast.server.settings.booleanOrNull
@@ -148,7 +147,6 @@ internal fun FlowContent.usenetPanel(
                 +"Optional. Asked in order for articles the primary provider has lost. Pick ones on other "
                 +"backbones, or one provider's servers in other regions."
             }
-            hiddenInput(name = SettingsValidator.BLOCKS_MANAGED_MARKER) { value = FLAG_TRUE }
             p(SettingsHtml.Css.MUTED) {
                 id = SettingsHtml.Id.BLOCKS_EMPTY
                 if (blocks.isNotEmpty()) attributes[SettingsHtml.Attr.HIDDEN] = ""
@@ -213,20 +211,11 @@ private fun FlowContent.blockCard(
             ),
         ]
     }?.isNotBlank() == true
-    val savedHost = row.sourceSlot?.takeUnless { isTemplate }?.let { source ->
-        savedValues[
-            blockKey(
-                slot = source,
-                suffix = SUFFIX_HOST,
-            ),
-        ]?.trim()
-    }.orEmpty()
     val cardTitle = row.host.trim().ifEmpty { "Block Server #$displayPosition" }
 
     div(SettingsHtml.Css.ITEM_CARD) {
         attributes[SettingsHtml.Attr.DATA_BLOCK_CARD] = ""
         attributes[SettingsHtml.Attr.DATA_SAVED_HAS_PASS] = if (hasSavedPassword) FLAG_TRUE else FLAG_FALSE
-        attributes[SettingsHtml.Attr.DATA_SAVED_HOST] = savedHost
 
         hiddenInput {
             attributes[SettingsHtml.Attr.DATA_PART] = SUFFIX_SOURCE_SLOT

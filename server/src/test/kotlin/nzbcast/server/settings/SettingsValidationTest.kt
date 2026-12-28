@@ -2,7 +2,6 @@ package nzbcast.server.settings
 
 import io.ktor.http.Parameters
 import nzbcast.server.catalog.TrendingSource
-import io.ktor.http.parametersOf
 import nzbcast.server.settings.form.SettingsValidator
 import nzbcast.server.settings.form.applySettingsFormValues
 import nzbcast.server.settings.form.validateSettingsForm
@@ -19,8 +18,6 @@ class SettingsValidationTest {
         without: Set<String> = emptySet(),
     ): Parameters {
         val base = linkedMapOf(
-            "INDEXERS_MANAGED" to listOf("1"),
-            "BLOCKS_MANAGED" to listOf("1"),
             "TMDB_READ_TOKEN" to listOf("tmdb-token"),
             "OMDB_API_KEY" to listOf(""),
             "NZBCAST_LANGUAGE" to listOf("en"),
@@ -446,38 +443,13 @@ class SettingsValidationTest {
         assertNull(updated["USENET_BLOCK_2_HOST"])
         assertNull(updated["USENET_BLOCK_2_PASS"])
 
-        // Removing the last block server with BLOCKS_MANAGED=1 clears all USENET_BLOCK_* keys.
+        // Removing the last block server clears all USENET_BLOCK_* keys.
         val noBlocksForm = validFullForm()
         val clearedBlocks = SettingsValidator.applySettingsForm(
             form = noBlocksForm,
             saved = saved,
         )
         assertTrue(clearedBlocks.keys.none { it.startsWith("USENET_BLOCK_") })
-    }
-
-    @Test
-    fun `partial form without managed markers preserves omitted block servers`() {
-        val saved = mapOf(
-            "NEWZNAB_URL" to "https://indexer.example/api",
-            "NEWZNAB_API_KEY" to "key",
-            "USENET_HOST" to "news.example.com",
-            "USENET_PASS" to "pass",
-            "USENET_BLOCK_1_HOST" to "block.example.com",
-            "USENET_BLOCK_1_PASS" to "block-pass",
-        )
-        val partial = parametersOf(
-            "NEWZNAB_URL" to listOf("https://indexer.example/api"),
-            "NEWZNAB_API_KEY" to listOf(""),
-            "USENET_HOST" to listOf("news.example.com"),
-            "USENET_PASS" to listOf(""),
-        )
-        assertEquals(
-            expected = saved,
-            actual = SettingsValidator.applySettingsForm(
-                form = partial,
-                saved = saved,
-            ),
-        )
     }
 
     @Test

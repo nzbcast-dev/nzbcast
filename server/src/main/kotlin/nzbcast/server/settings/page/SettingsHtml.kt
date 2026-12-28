@@ -16,6 +16,7 @@ internal object SettingsHtml {
         const val TEST_KIND_OMDB = "omdb"
         const val TEST_KIND_PRIMARY_USENET = "primary"
         const val TEST_KIND_BLOCK_USENET = "block"
+        const val MIME_JSON = "application/json"
     }
 
     object Css {
@@ -57,9 +58,6 @@ internal object SettingsHtml {
         const val TEST_ROW = "test-row"
         const val TEST_ACTION = "test-action"
         const val TEST_RESULT = "test-result"
-        const val TEST_RESULT_OK = "$TEST_RESULT ok"
-        const val TEST_RESULT_FAIL = "$TEST_RESULT fail"
-        const val TEST_RESULT_LOADING = "$TEST_RESULT loading"
         const val ADD_ROW = "add-row"
         const val BUTTON_SECONDARY = "button-secondary"
         const val BUTTON_ACCENT = "button-accent"
@@ -69,9 +67,6 @@ internal object SettingsHtml {
         const val HEALTH_CHECK = "health-check"
         const val HEALTH_LABEL = "health-label"
         const val HEALTH_ICON = "health-icon"
-        const val HEALTH_ICON_OK = "$HEALTH_ICON is-ok"
-        const val HEALTH_ICON_LOADING = "$HEALTH_ICON is-loading"
-        const val HEALTH_ICON_FAIL = "$HEALTH_ICON is-fail"
 
         fun span(columns: Int): String = "span$columns"
     }
@@ -129,9 +124,7 @@ internal object SettingsHtml {
         const val DATA_REMOVE_INDEXER = "data-remove-indexer"
         const val DATA_REMOVE_BLOCK = "data-remove-block"
         const val DATA_SAVED_HAS_KEY = "data-saved-has-key"
-        const val DATA_SAVED_URL = "data-saved-url"
         const val DATA_SAVED_HAS_PASS = "data-saved-has-pass"
-        const val DATA_SAVED_HOST = "data-saved-host"
         const val DATA_HEALTH_CHECK = "data-health-check"
         const val DATA_HEALTH_ICON = "data-health-icon"
         const val DATA_RESET_FAILED = "data-reset-failed"
@@ -139,8 +132,8 @@ internal object SettingsHtml {
 
     object Id {
         const val SETTINGS_FORM = "settings-form"
+        const val SETTINGS_CONFIG = "settings-config"
         const val SERVER_ERROR_BANNER = "server-error-banner"
-        const val CLIENT_ERROR_BANNER = "client-error-banner"
         const val INDEXERS_LIST_ERROR = "indexers-list-error"
         const val INDEXER_LIST = "indexer-list"
         const val INDEXER_TEMPLATE = "indexer-template"

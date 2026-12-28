@@ -24,7 +24,6 @@ import nzbcast.server.settings.SUFFIX_SOURCE_SLOT
 import nzbcast.server.settings.SUFFIX_TIMEOUT
 import nzbcast.server.settings.SUFFIX_URL
 import nzbcast.server.settings.form.SettingsValidationResult
-import nzbcast.server.settings.form.SettingsValidator
 import nzbcast.server.settings.clearKey
 import nzbcast.server.settings.indexerKey
 import nzbcast.server.settings.indexerPrefix
@@ -52,7 +51,6 @@ internal fun FlowContent.indexersPanel(
                     }
                 }
             }
-            hiddenInput(name = SettingsValidator.INDEXERS_MANAGED_MARKER) { value = FLAG_TRUE }
             fieldErrorSpan(
                 fieldName = INDEXERS_ERROR_FIELD,
                 errors = validation?.errorsForField(INDEXERS_ERROR_FIELD).orEmpty(),
@@ -120,20 +118,11 @@ private fun FlowContent.indexerCard(
             ),
         ]
     }?.isNotBlank() == true
-    val savedUrl = row.sourceSlot?.takeUnless { isTemplate }?.let { source ->
-        savedValues[
-            indexerKey(
-                slot = source,
-                suffix = SUFFIX_URL,
-            ),
-        ]?.trim()
-    }.orEmpty()
     val cardTitle = row.name.trim().ifEmpty { row.url.trim().ifEmpty { "Indexer #$displayPosition" } }
 
     div(SettingsHtml.Css.ITEM_CARD) {
         attributes[SettingsHtml.Attr.DATA_INDEXER_CARD] = ""
         attributes[SettingsHtml.Attr.DATA_SAVED_HAS_KEY] = if (hasSavedKey) FLAG_TRUE else FLAG_FALSE
-        attributes[SettingsHtml.Attr.DATA_SAVED_URL] = savedUrl
 
         hiddenInput {
             attributes[SettingsHtml.Attr.DATA_PART] = SUFFIX_SOURCE_SLOT

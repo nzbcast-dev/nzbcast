@@ -41,6 +41,7 @@ import nzbcast.server.settings.hasLineBreak
 import nzbcast.server.settings.indexerKey
 import nzbcast.server.settings.indexerPrefix
 import nzbcast.server.settings.page.SettingsSection
+import nzbcast.server.settings.resolveTargetBoundSecret
 import nzbcast.server.settings.trendingSourcesOrNull
 import nzbcast.server.sources.Language
 import nzbcast.server.sources.MaxQuality
@@ -49,9 +50,6 @@ import kotlin.collections.plusAssign
 
 /** Validates submitted settings forms and delegates parsing and server.env mapping to focused helpers. */
 internal object SettingsValidator {
-    const val INDEXERS_MANAGED_MARKER = "INDEXERS_MANAGED"
-    const val BLOCKS_MANAGED_MARKER = "BLOCKS_MANAGED"
-
     fun validate(
         form: Parameters,
         saved: Map<String, String>,
@@ -96,14 +94,6 @@ internal object SettingsValidator {
         form: Parameters,
         saved: Map<String, String>,
     ): Map<String, String> = applySettingsFormValues(
-        form = form,
-        saved = saved,
-    )
-
-    fun changedSettings(
-        form: Parameters,
-        saved: Map<String, String>,
-    ): Map<String, String> = applySettingsForm(
         form = form,
         saved = saved,
     )
@@ -380,28 +370,31 @@ internal object SettingsValidator {
             return
         }
         val trimmedUrl = row.url.trim()
-        val hasTypedKey = !row.clearApiKey && row.apiKey.trim().isNotEmpty()
-        val hasRetainedKey = !row.clearApiKey &&
-            row.apiKey.trim().isEmpty() &&
-            retainedIndexerKeyForSlot(
-                row = row,
-                submittedUrl = trimmedUrl,
-                saved = saved,
-            ) != null
-        if (hasTypedKey || hasRetainedKey) return
-
         val savedKey = row.sourceSlot?.let { slot ->
-            saved[indexerKey(
-                slot = slot,
-                suffix = SUFFIX_API_KEY,
-            )]
+            saved[
+                indexerKey(
+                    slot = slot,
+                    suffix = SUFFIX_API_KEY,
+                ),
+            ]
         }
         val savedUrl = row.sourceSlot?.let { slot ->
-            saved[indexerKey(
-                slot = slot,
-                suffix = SUFFIX_URL,
-            )]?.trim()
+            saved[
+                indexerKey(
+                    slot = slot,
+                    suffix = SUFFIX_URL,
+                ),
+            ]?.trim()
         }
+        val resolvedKey = resolveTargetBoundSecret(
+            typed = row.apiKey,
+            cleared = row.clearApiKey,
+            submittedTarget = trimmedUrl,
+            savedTarget = savedUrl,
+            savedSecret = savedKey,
+        )
+        if (resolvedKey != null) return
+
         val urlChanged = !savedKey.isNullOrBlank() && savedUrl != trimmedUrl
         val message = if (urlChanged) {
             "Enter an API key for the new indexer URL."

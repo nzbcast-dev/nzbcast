@@ -22,7 +22,6 @@ import nzbcast.server.settings.SUFFIX_TIMEOUT
 import nzbcast.server.settings.SUFFIX_TLS
 import nzbcast.server.settings.SUFFIX_URL
 import nzbcast.server.settings.SUFFIX_USER
-import nzbcast.server.settings.blockKey
 import nzbcast.server.settings.blockPrefix
 import nzbcast.server.settings.booleanOrNull
 import nzbcast.server.settings.clearKey
@@ -104,44 +103,6 @@ internal fun parseBlockRows(form: Parameters): List<BlockFormRow> {
             enabled = form.booleanOrNull("${prefix}${SUFFIX_ENABLED}") ?: true,
         )
     }
-}
-
-internal fun retainedIndexerKeyForSlot(
-    row: IndexerFormRow,
-    submittedUrl: String,
-    saved: Map<String, String>,
-): String? {
-    val sourceSlot = row.sourceSlot ?: return null
-    val savedUrlKey = indexerKey(
-        slot = sourceSlot,
-        suffix = SUFFIX_URL,
-    )
-    val savedUrl = saved[savedUrlKey]?.trim() ?: return null
-    if (submittedUrl != savedUrl) return null
-    val savedApiKey = indexerKey(
-        slot = sourceSlot,
-        suffix = SUFFIX_API_KEY,
-    )
-    return saved[savedApiKey]?.takeIf { it.isNotBlank() }
-}
-
-internal fun retainedBlockPasswordForSlot(
-    row: BlockFormRow,
-    submittedHost: String,
-    saved: Map<String, String>,
-): String? {
-    val sourceSlot = row.sourceSlot ?: return null
-    val savedHostKey = blockKey(
-        slot = sourceSlot,
-        suffix = SUFFIX_HOST,
-    )
-    val savedHost = saved[savedHostKey]?.trim() ?: return null
-    if (submittedHost != savedHost) return null
-    val savedPasswordKey = blockKey(
-        slot = sourceSlot,
-        suffix = SUFFIX_PASS,
-    )
-    return saved[savedPasswordKey]?.takeIf { it.isNotBlank() }
 }
 
 private fun indexerRowFromEnvironment(

@@ -125,6 +125,26 @@ internal fun blockKey(
 internal fun String.clearKey(): String =
     "$CLEAR_PREFIX$this"
 
+/**
+ * Resolves a secret bound to a target host or URL: returns null when [cleared], the cleaned [typed] value when
+ * non-blank, or the cleaned [savedSecret] only when [submittedTarget] matches [savedTarget] so a saved secret is
+ * never sent to another server.
+ */
+internal fun resolveTargetBoundSecret(
+    typed: String?,
+    cleared: Boolean = false,
+    submittedTarget: String,
+    savedTarget: String?,
+    savedSecret: String?,
+): String? {
+    if (cleared) return null
+    val cleanTyped = typed?.clean()?.takeIf { it.isNotEmpty() }
+    if (cleanTyped != null) return cleanTyped
+    val normalizedSavedTarget = savedTarget?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    if (submittedTarget.trim() != normalizedSavedTarget) return null
+    return savedSecret?.clean()?.takeIf { it.isNotEmpty() }
+}
+
 internal fun String.parseBooleanFlag(): Boolean? = when (trim().lowercase()) {
     in TRUE_BOOLEAN_VALUES -> true
     in FALSE_BOOLEAN_VALUES -> false
