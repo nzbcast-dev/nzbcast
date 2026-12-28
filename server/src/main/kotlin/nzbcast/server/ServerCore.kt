@@ -1,25 +1,18 @@
 package nzbcast.server
 
 import io.github.carterhudson.usenet.ktor.StreamRegistry
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.launch
 import nzbcast.api.MediaSegment
 import nzbcast.api.NzbCore
 import nzbcast.api.Outcome
 import nzbcast.api.PlaybackPreferences
 import nzbcast.api.ProbedMedia
-import nzbcast.shared.playback.PlayTarget
 import nzbcast.api.TrackChoice
 import nzbcast.server.catalog.CatalogService
 import nzbcast.server.catalog.LibraryChanges
 import nzbcast.server.library.MyListStore
 import nzbcast.server.library.ProgressStore
 import nzbcast.server.library.SeriesReleaseGroupStore
-import nzbcast.server.library.nextEpisode
 import nzbcast.server.playback.MediaProbe
 import nzbcast.server.playback.PlaybackService
 import nzbcast.server.playback.segments.SegmentLookupService
@@ -32,23 +25,18 @@ import nzbcast.shared.catalog.AnimeFilter
 import nzbcast.shared.catalog.EpisodeSummary
 import nzbcast.shared.catalog.Genre
 import nzbcast.shared.catalog.MediaType
-import nzbcast.shared.playback.PlayRequest
-import nzbcast.shared.playback.PlayResult
-import nzbcast.shared.playback.Source
-import nzbcast.shared.library.ProgressReport
-import nzbcast.shared.library.SeriesWatchedChange
 import nzbcast.shared.catalog.TitleDetail
 import nzbcast.shared.catalog.TitleList
 import nzbcast.shared.catalog.TitleOrder
 import nzbcast.shared.catalog.TitleSummary
 import nzbcast.shared.catalog.TrendingList
+import nzbcast.shared.library.ProgressReport
+import nzbcast.shared.library.SeriesWatchedChange
 import nzbcast.shared.library.WatchedChange
-import java.time.Duration
-import java.time.Instant
-import java.util.concurrent.ConcurrentHashMap
-
-private const val PREWARM_FRACTION = 0.85
-private val PREWARM_COOLDOWN: Duration = Duration.ofMinutes(10)
+import nzbcast.shared.playback.PlayRequest
+import nzbcast.shared.playback.PlayResult
+import nzbcast.shared.playback.PlayTarget
+import nzbcast.shared.playback.Source
 
 /** The server's services as a frontend sees them. */
 class ServerCore(
@@ -69,12 +57,9 @@ class ServerCore(
         ),
     ),
     private val segmentLookup: SegmentLookupService? = null,
-    private val prewarmNextEpisode: Boolean = true,
-    private val backgroundScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
-    private val clock: () -> Instant = Instant::now,
+    private val nextEpisodePrewarmer: NextEpisodePrewarmer? = null,
     private val changes: LibraryChanges = LibraryChanges(),
 ) : NzbCore {
-    private val prefetchedAt = ConcurrentHashMap<PlayTarget.Episode, Instant>()
 
     override val libraryChanges: Flow<Unit>
         get() = changes.events
@@ -133,7 +118,7 @@ class ServerCore(
 
     override suspend fun recordProgress(report: ProgressReport) {
         val finished = progress.record(report)
-        maybePrewarmNextEpisode(report)
+        nextEpisodePrewarmer?.maybePrewarm(report)
         if (!finished) return
         val episode = report.target as? PlayTarget.Episode ?: return
         val sourceId = report.sourceId ?: return
@@ -143,41 +128,6 @@ class ServerCore(
             tmdbId = episode.tmdbId,
             releaseGroup = group,
         )
-    }
-
-    private fun maybePrewarmNextEpisode(report: ProgressReport) {
-        if (!prewarmNextEpisode) return
-        val episode = report.target as? PlayTarget.Episode ?: return
-        if (report.durationSeconds <= 0) return
-        if (report.positionSeconds < report.durationSeconds * PREWARM_FRACTION) return
-        val now = clock()
-        val previous = prefetchedAt[episode]
-        if (previous != null && Duration.between(previous, now) < PREWARM_COOLDOWN) return
-        val claimed = if (previous == null) {
-            prefetchedAt.putIfAbsent(episode, now) == null
-        } else {
-            prefetchedAt.replace(episode, previous, now)
-        }
-        if (!claimed) return
-        backgroundScope.launch {
-            try {
-                val show = (
-                    catalog.detail(
-                        type = MediaType.SHOW,
-                        tmdbId = episode.tmdbId,
-                    ) as? Outcome.Ok
-                )?.value ?: return@launch
-                val next = nextEpisode(
-                    current = episode,
-                    seasons = show.seasons,
-                ) ?: return@launch
-                sources.warm(next)
-            } catch (exception: CancellationException) {
-                throw exception
-            } catch (_: Exception) {
-                // Best-effort background warm-up; ignore failures quietly.
-            }
-        }
     }
 
     override suspend fun setWatched(change: WatchedChange) = progress.setWatched(change)

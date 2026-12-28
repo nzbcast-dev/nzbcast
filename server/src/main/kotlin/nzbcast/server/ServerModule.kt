@@ -9,7 +9,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.serialization.json.Json
 import nzbcast.api.NzbCore
 import nzbcast.server.catalog.catalogModule
 import nzbcast.server.library.libraryModule
@@ -60,7 +59,7 @@ fun serverModule(
             expectSuccess = true
             install(ContentNegotiation) {
                 json(
-                    json = Json { ignoreUnknownKeys = true },
+                    json = LenientJson,
                     contentType = ContentType.Any,
                 )
             }
@@ -68,8 +67,17 @@ fun serverModule(
     }
     single<NntpProbe> { SocketNntpProbe() }
     single<NzbCore> {
-        val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-        onCreateCloseable(Closeable { backgroundScope.cancel() })
+        val prewarmer = if (settings.prewarmNextEpisode) {
+            val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+            onCreateCloseable(Closeable { backgroundScope.cancel() })
+            NextEpisodePrewarmer(
+                catalog = get(),
+                sources = get(),
+                scope = backgroundScope,
+            )
+        } else {
+            null
+        }
         ServerCore(
             catalog = get(),
             progress = get(),
@@ -82,8 +90,7 @@ fun serverModule(
             access = access,
             languagePreferences = get(),
             segmentLookup = get(),
-            prewarmNextEpisode = settings.prewarmNextEpisode,
-            backgroundScope = backgroundScope,
+            nextEpisodePrewarmer = prewarmer,
             changes = get(),
         )
     }

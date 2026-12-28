@@ -79,14 +79,15 @@ class ServerCorePrewarmTest {
             ),
         )
         val streams = StreamRegistry()
+        val catalog = CatalogService(
+            tmdb = tmdb,
+            omdb = null,
+            progress = progress,
+            myList = myList,
+            unavailable = unavailable,
+        )
         val core = ServerCore(
-            catalog = CatalogService(
-                tmdb = tmdb,
-                omdb = null,
-                progress = progress,
-                myList = myList,
-                unavailable = unavailable,
-            ),
+            catalog = catalog,
             progress = progress,
             myList = myList,
             playback = PlaybackService(
@@ -122,8 +123,15 @@ class ServerCorePrewarmTest {
                 password = null,
                 secret = ByteArray(32),
             ),
-            prewarmNextEpisode = prewarmNextEpisode,
-            backgroundScope = scope,
+            nextEpisodePrewarmer = if (prewarmNextEpisode) {
+                NextEpisodePrewarmer(
+                    catalog = catalog,
+                    sources = sources,
+                    scope = scope,
+                )
+            } else {
+                null
+            },
         )
         return core to searchedEpisodes
     }
