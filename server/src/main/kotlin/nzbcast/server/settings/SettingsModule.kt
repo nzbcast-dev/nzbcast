@@ -4,6 +4,7 @@ import io.ktor.client.HttpClient
 import nzbcast.server.access.Access
 import nzbcast.server.Settings
 import nzbcast.server.logs.LogRoutes
+import nzbcast.server.settings.page.SignInRoutes
 import nzbcast.server.settings.testing.NntpProbe
 import nzbcast.server.settings.testing.SettingsTestRoutes
 import nzbcast.server.settings.testing.SocketNntpProbe

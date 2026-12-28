@@ -1,12 +1,5 @@
 package nzbcast.server.settings
 
-import io.ktor.http.Parameters
-import nzbcast.server.catalog.TrendingSource
-import nzbcast.server.logs.redacted
-import java.net.URLEncoder
-import java.nio.charset.StandardCharsets
-
-internal const val REDACTED_SECRET_MASK = "***"
 internal const val ALWAYS_SUBTITLE_MODE = "always"
 internal const val INDEXERS_ERROR_FIELD = "INDEXERS"
 
@@ -59,53 +52,6 @@ internal const val KEY_NZBCAST_PASSWORD = "NZBCAST_PASSWORD"
 internal const val KEY_NZBCAST_PASSWORD_CONFIRM = "NZBCAST_PASSWORD_CONFIRM"
 internal const val KEY_NZBCAST_HOSTNAMES = "NZBCAST_HOSTNAMES"
 
-private const val NANOS_PER_MILLISECOND = 1_000_000L
-
-private val TRUE_BOOLEAN_VALUES = setOf(
-    "true",
-    "on",
-    "1",
-    "yes",
-)
-
-private val FALSE_BOOLEAN_VALUES = setOf(
-    "false",
-    "off",
-    "0",
-    "no",
-)
-
-internal fun String?.hasLineBreak(): Boolean =
-    this != null && ('\r' in this || '\n' in this)
-
-internal fun String?.hasControlCharacters(): Boolean =
-    this != null && any { it.code < 0x20 || it.code == 0x7f }
-
-internal fun String.sanitizeSecrets(vararg secrets: String?): String {
-    var sanitized = clean().redacted()
-    for (secret in secrets) {
-        val trimmed = secret?.trim()?.takeIf { it.isNotEmpty() } ?: continue
-        sanitized = sanitized.replace(
-            oldValue = trimmed,
-            newValue = REDACTED_SECRET_MASK,
-        )
-        val encoded = URLEncoder.encode(
-            trimmed,
-            StandardCharsets.UTF_8,
-        )
-        if (encoded.isNotEmpty()) {
-            sanitized = sanitized.replace(
-                oldValue = encoded,
-                newValue = REDACTED_SECRET_MASK,
-            )
-        }
-    }
-    return sanitized
-}
-
-internal fun Long.elapsedMilliseconds(): Long =
-    (System.nanoTime() - this) / NANOS_PER_MILLISECOND
-
 internal fun indexerPrefix(slot: Int): String =
     if (slot == 1) INDEXER_PREFIX else "$INDEXER_PREFIX${slot}_"
 
@@ -124,39 +70,3 @@ internal fun blockKey(
 
 internal fun String.clearKey(): String =
     "$CLEAR_PREFIX$this"
-
-/**
- * Resolves a secret bound to a target host or URL: returns null when [cleared], the cleaned [typed] value when
- * non-blank, or the cleaned [savedSecret] only when [submittedTarget] matches [savedTarget] so a saved secret is
- * never sent to another server.
- */
-internal fun resolveTargetBoundSecret(
-    typed: String?,
-    cleared: Boolean = false,
-    submittedTarget: String,
-    savedTarget: String?,
-    savedSecret: String?,
-): String? {
-    if (cleared) return null
-    val cleanTyped = typed?.clean()?.takeIf { it.isNotEmpty() }
-    if (cleanTyped != null) return cleanTyped
-    val normalizedSavedTarget = savedTarget?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-    if (submittedTarget.trim() != normalizedSavedTarget) return null
-    return savedSecret?.clean()?.takeIf { it.isNotEmpty() }
-}
-
-internal fun String.parseBooleanFlag(): Boolean? = when (trim().lowercase()) {
-    in TRUE_BOOLEAN_VALUES -> true
-    in FALSE_BOOLEAN_VALUES -> false
-    else -> null
-}
-
-/** The trending checkboxes that are ticked; null when the form does not have them. */
-internal fun Parameters.trendingSourcesOrNull(): Set<TrendingSource>? =
-    getAll(KEY_NZBCAST_TRENDING_SOURCES)?.mapNotNull(TrendingSource::fromCode)?.toSet()
-
-internal fun Parameters.booleanOrNull(name: String): Boolean? =
-    getAll(name)?.lastOrNull()?.parseBooleanFlag()
-
-internal fun Parameters.isChecked(name: String): Boolean =
-    booleanOrNull(name) == true

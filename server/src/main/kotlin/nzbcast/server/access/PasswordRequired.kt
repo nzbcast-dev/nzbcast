@@ -14,8 +14,8 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.RouteSelector
 import io.ktor.server.routing.RouteSelectorEvaluation
 import io.ktor.server.routing.RoutingResolveContext
-import nzbcast.server.settings.ROUTE_SIGNIN
-import nzbcast.server.settings.THEN
+import nzbcast.server.settings.page.ROUTE_SIGNIN
+import nzbcast.server.settings.page.THEN
 
 /** The cookie the sign-in page sets, holding the token [Access.signIn] gave. */
 const val SESSION_COOKIE = "nzbcast_session"

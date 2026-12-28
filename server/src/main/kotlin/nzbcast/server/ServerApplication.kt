@@ -29,7 +29,7 @@ import nzbcast.server.settings.PasswordSetupRoutes
 import nzbcast.server.settings.ROUTE_HEALTH
 import nzbcast.server.settings.ROUTE_SETTINGS
 import nzbcast.server.settings.SettingsRoutes
-import nzbcast.server.settings.SignInRoutes
+import nzbcast.server.settings.page.SignInRoutes
 import nzbcast.server.settings.restartSoon
 import nzbcast.server.settings.settingsRoutesModule
 import nzbcast.server.settings.testing.SettingsTestRoutes

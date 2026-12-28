@@ -1,4 +1,4 @@
-package nzbcast.server.settings
+package nzbcast.server.settings.page
 
 import io.ktor.http.Cookie
 import io.ktor.http.HttpStatusCode
@@ -35,8 +35,7 @@ import kotlinx.html.unsafe
 import nzbcast.server.access.Access
 import nzbcast.server.access.SESSION_COOKIE
 import nzbcast.server.access.isSameOrigin
-import nzbcast.server.settings.page.SETTINGS_STYLE
-import nzbcast.server.settings.page.SettingsHtml
+import nzbcast.server.settings.ROUTE_SETTINGS
 
 internal const val ROUTE_SIGNIN = "/signin"
 private const val COOKIE_SAME_SITE = "SameSite"

@@ -29,7 +29,6 @@ import nzbcast.server.settings.SUFFIX_PASS
 import nzbcast.server.settings.SUFFIX_URL
 import nzbcast.server.settings.blockKey
 import nzbcast.server.settings.clean
-import nzbcast.server.settings.elapsedMilliseconds
 import nzbcast.server.settings.form.isValidHostOrIp
 import nzbcast.server.settings.form.isValidHttpUrl
 import nzbcast.server.settings.hasLineBreak
@@ -42,10 +41,14 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
+private const val NANOS_PER_MILLISECOND = 1_000_000L
 private const val DEFAULT_INDEXER_TEST_TIMEOUT_SECONDS = 10
 private const val MAX_INDEXER_TEST_TIMEOUT_SECONDS = 15
 private val INDEXER_TIMEOUT_BUFFER = 250.milliseconds
 internal const val MAX_TEST_DETAIL_LENGTH = 500
+
+internal fun Long.elapsedMilliseconds(): Long =
+    (System.nanoTime() - this) / NANOS_PER_MILLISECOND
 
 internal suspend fun handleTmdbTest(
     request: TmdbTestRequest,

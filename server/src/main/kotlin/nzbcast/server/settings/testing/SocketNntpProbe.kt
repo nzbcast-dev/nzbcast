@@ -12,7 +12,6 @@ import nzbcast.server.logs.redactedMessage
 import nzbcast.server.settings.MAX_PORT
 import nzbcast.server.settings.MIN_PORT
 import nzbcast.server.settings.clean
-import nzbcast.server.settings.elapsedMilliseconds
 import nzbcast.server.settings.form.isValidHostOrIp
 import nzbcast.server.settings.hasLineBreak
 import nzbcast.server.settings.sanitizeSecrets
