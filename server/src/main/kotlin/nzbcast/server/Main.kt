@@ -113,6 +113,7 @@ internal fun runServerLoop(
                         serverModule(
                             settings = settings,
                             access = access,
+                            port = port,
                             onCreateCloseable = { closeables += it },
                         ),
                     )

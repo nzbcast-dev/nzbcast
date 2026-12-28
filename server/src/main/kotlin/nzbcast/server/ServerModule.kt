@@ -27,6 +27,7 @@ import java.io.Closeable
 fun serverModule(
     settings: Settings,
     access: Access,
+    port: Int = SERVER_PORT,
     onCreateCloseable: (Closeable) -> Unit = {},
 ): Module = module {
     includes(
@@ -38,7 +39,7 @@ fun serverModule(
         sourcesModule(settings),
         playbackModule(
             settings = settings,
-            streamBaseUrl = "http://127.0.0.1:$SERVER_PORT",
+            streamBaseUrl = "http://127.0.0.1:$port",
             onCreateCloseable = onCreateCloseable,
         ),
     )

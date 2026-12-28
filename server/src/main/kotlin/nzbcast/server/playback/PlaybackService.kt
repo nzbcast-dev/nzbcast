@@ -90,10 +90,11 @@ class PlaybackService(
             grace = BETTER_RELEASE_GRACE,
             keepStarting = { started.elapsedNow() < SEARCH_BUDGET },
             onUnavailable = { _, outcome -> if (outcome.service != DEAD_RELEASE) unreachable = outcome },
-            attempt = ::attempt,
+            attempt = ::open,
         )
         if (playing != null) {
-            val [source, streamUrl] = playing
+            val [source, file] = playing
+            val streamUrl = "$streamBaseUrl/stream/${streams.register(file)}"
             println("Playing ${source.releaseName}")
             unavailable.clear(request.target)
             val currentLanguages = languages()
@@ -142,7 +143,7 @@ class PlaybackService(
     }
 
     /** See [nzbcast.api.NzbCore.chooseTracks]. */
-    suspend fun chooseTracks(
+    fun chooseTracks(
         target: PlayTarget,
         media: ProbedMedia,
     ): TrackChoice? {
@@ -153,12 +154,6 @@ class PlaybackService(
             subtitleCodes = currentLanguages.subtitles.trackCodes,
             subtitlesAlways = currentLanguages.subtitlesAlways,
         )
-    }
-
-    /** Opens [source] and registers its stream, for the stream's address. */
-    private suspend fun attempt(source: Source): Outcome<String> = when (val opened = open(source)) {
-        is Outcome.Ok -> Outcome.Ok("$streamBaseUrl/stream/${streams.register(opened.value)}")
-        is Outcome.Unavailable -> opened
     }
 
     /**
