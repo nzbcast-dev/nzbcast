@@ -27,7 +27,7 @@ import nzbcast.server.settings.form.SettingsValidationResult
 import nzbcast.server.settings.clearKey
 import nzbcast.server.settings.indexerKey
 import nzbcast.server.settings.indexerPrefix
-import nzbcast.shared.IndexerStatus
+import nzbcast.server.sources.IndexerStatus
 
 internal fun FlowContent.indexersPanel(
     savedValues: Map<String, String>,

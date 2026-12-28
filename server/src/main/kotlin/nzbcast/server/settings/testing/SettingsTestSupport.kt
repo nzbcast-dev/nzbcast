@@ -37,7 +37,7 @@ import nzbcast.server.settings.indexerKey
 import nzbcast.server.settings.resolveTargetBoundSecret
 import nzbcast.server.settings.sanitizeSecrets
 import nzbcast.server.sources.NewznabClient
-import nzbcast.shared.IndexerStatus
+import nzbcast.server.sources.IndexerStatus
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds

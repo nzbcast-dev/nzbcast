@@ -30,7 +30,7 @@ import nzbcast.server.settings.ROUTE_LOGS
 import nzbcast.server.settings.ROUTE_SETTINGS
 import nzbcast.server.settings.form.SettingsValidationResult
 import nzbcast.server.settings.isChecked
-import nzbcast.shared.IndexerStatus
+import nzbcast.server.sources.IndexerStatus
 
 internal fun HTML.settingsPage(
     savedValues: Map<String, String>,

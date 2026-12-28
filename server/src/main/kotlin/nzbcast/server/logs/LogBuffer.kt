@@ -2,7 +2,6 @@ package nzbcast.server.logs
 
 import nzbcast.server.createOwnerOnlyFile
 import nzbcast.server.restrictToOwner
-import nzbcast.shared.LogLine
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption

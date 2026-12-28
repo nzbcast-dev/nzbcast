@@ -22,7 +22,6 @@ import kotlinx.html.unsafe
 import nzbcast.server.settings.ROUTE_LOGS
 import nzbcast.server.settings.ROUTE_SETTINGS
 import nzbcast.server.settings.page.SettingsHtml
-import nzbcast.shared.LogLine
 
 private const val CSS_LOGS_SHELL = "logs-shell"
 private const val CSS_HEADER_ACTIONS = "header-actions"

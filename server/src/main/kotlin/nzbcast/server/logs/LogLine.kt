@@ -1,4 +1,4 @@
-package nzbcast.shared
+package nzbcast.server.logs
 
 import kotlinx.serialization.Serializable
 

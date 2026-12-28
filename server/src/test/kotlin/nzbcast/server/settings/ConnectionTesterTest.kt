@@ -39,7 +39,7 @@ import nzbcast.server.settings.testing.handleOmdbTest
 import nzbcast.server.settings.testing.handleTmdbTest
 import nzbcast.server.settings.testing.handleUsenetTest
 import nzbcast.server.sources.NewznabClient
-import nzbcast.shared.IndexerStatus
+import nzbcast.server.sources.IndexerStatus
 import java.io.BufferedReader
 import java.io.IOException
 import java.io.InputStreamReader

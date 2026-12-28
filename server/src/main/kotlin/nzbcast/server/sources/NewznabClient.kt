@@ -8,7 +8,6 @@ import io.ktor.client.statement.readRawBytes
 import kotlinx.coroutines.CancellationException
 import nzbcast.server.logs.redactedMessage
 import nzbcast.server.withRequestTimeout
-import nzbcast.shared.IndexerStatus
 import org.w3c.dom.Element
 import java.io.IOException
 import java.time.ZonedDateTime

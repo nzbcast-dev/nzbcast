@@ -23,7 +23,7 @@ import nzbcast.server.settings.form.SettingsValidator
 import nzbcast.server.settings.page.FLAG_TRUE
 import nzbcast.server.settings.page.settingsPage
 import nzbcast.server.sources.NewznabClient
-import nzbcast.shared.IndexerStatus
+import nzbcast.server.sources.IndexerStatus
 import kotlin.system.exitProcess
 import kotlin.time.Duration.Companion.seconds
 
