@@ -19,6 +19,7 @@ import nzbcast.jellyfin.http.jellyfinCors
 import nzbcast.jellyfin.http.jellyfinRoute
 import nzbcast.jellyfin.http.signInRequired
 import nzbcast.jellyfin.playback.PlaybackRoutes
+import nzbcast.jellyfin.playback.PlaybackSessions
 import nzbcast.jellyfin.system.SocketRoutes
 import nzbcast.jellyfin.system.SystemRoutes
 import nzbcast.jellyfin.userdata.UserDataRoutes
@@ -34,6 +35,7 @@ internal fun shouldLogUnanswered(path: String): Boolean =
  */
 class JellyfinRoutes internal constructor(
     private val core: NzbCore,
+    private val sessions: PlaybackSessions,
     private val system: SystemRoutes,
     private val continueWatching: ContinueRoutes,
     private val suggestions: SuggestionsRoutes,
@@ -51,7 +53,10 @@ class JellyfinRoutes internal constructor(
 
     private fun Route.mountJellyfin(basePath: String) {
         jellyfinCors {
-            signInRequired(core) {
+            signInRequired(
+                core = core,
+                hasActiveStream = sessions::hasActiveStream,
+            ) {
                 system.mount(
                     route = this,
                     basePath = basePath,

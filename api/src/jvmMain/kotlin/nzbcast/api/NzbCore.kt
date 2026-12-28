@@ -9,6 +9,7 @@ import nzbcast.shared.catalog.MediaType
 import nzbcast.shared.playback.PlayRequest
 import nzbcast.shared.playback.PlayResult
 import nzbcast.shared.playback.PlayTarget
+import nzbcast.shared.playback.Source
 import nzbcast.shared.library.ProgressReport
 import nzbcast.shared.library.SeriesWatchedChange
 import nzbcast.shared.catalog.TitleDetail
@@ -93,6 +94,9 @@ interface NzbCore {
         type: MediaType,
         tmdbId: Int,
     )
+
+    /** Ranked releases available for [target], reusing the search cache when fresh. */
+    suspend fun sources(target: PlayTarget): Outcome<List<Source>> = Outcome.Ok(emptyList())
 
     /** Picks a release for the request's title and starts streaming it, racing several at once. */
     suspend fun play(request: PlayRequest): PlayResult

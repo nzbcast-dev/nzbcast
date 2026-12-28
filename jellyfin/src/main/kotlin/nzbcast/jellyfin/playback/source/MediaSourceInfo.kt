@@ -9,6 +9,7 @@ import nzbcast.jellyfin.playback.stream.MediaStream
 import nzbcast.jellyfin.playback.stream.toAudioStream
 import nzbcast.jellyfin.playback.stream.toSubtitleStream
 import nzbcast.jellyfin.playback.stream.toVideoStream
+import nzbcast.shared.playback.Source
 
 /** The release picked for an item, offered for direct play only: the server never transcodes for Jellyfin apps. */
 @Serializable
@@ -75,3 +76,23 @@ internal fun ProbedMedia.toMediaSource(
         bitrate = bitRate,
     )
 }
+
+/** Lightweight unprobed [MediaSourceInfo] for an alternate or pre-playback release in source pickers. */
+internal fun Source.toMediaSource(
+    itemId: String,
+    mediaSourceId: String,
+    runTimeTicks: Long?,
+): MediaSourceInfo = MediaSourceInfo(
+    id = mediaSourceId,
+    name = releaseName,
+    container = MediaContainer.MKV,
+    runTimeTicks = runTimeTicks,
+    mediaStreams = emptyList(),
+    defaultAudioStreamIndex = null,
+    directStreamUrl = JellyfinPath.directStreamUrl(
+        itemId = itemId,
+        container = MediaContainer.MKV,
+    ),
+    size = sizeBytes,
+    supportsProbing = true,
+)

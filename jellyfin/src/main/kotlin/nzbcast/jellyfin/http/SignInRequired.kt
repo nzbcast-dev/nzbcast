@@ -13,6 +13,9 @@ import io.ktor.server.routing.RouteSelector
 import io.ktor.server.routing.RouteSelectorEvaluation
 import io.ktor.server.routing.RoutingResolveContext
 import nzbcast.api.NzbCore
+import nzbcast.jellyfin.itemRef
+import nzbcast.jellyfin.playTarget
+import nzbcast.shared.playback.PlayTarget
 
 // What a client needs before it has signed in: finding the server, its users and branding, and signing in. Images
 // too, which clients load without a token, as Jellyfin serves them; and the socket, which carries only keep-alives.
@@ -22,21 +25,23 @@ private val PUBLIC_PATH = Regex(
         """UserImage|socket)$""",
 )
 
-private val VIDEO_STREAM_PATH = Regex("""(?i)^(?:/jellyfin)?/Videos/[^/]+/(?:stream|original)[^/]*$""")
+private val VIDEO_STREAM_PATH = Regex("""(?i)^(?:/jellyfin)?/Videos/([^/]+)/(?:stream|original)[^/]*$""")
 
 internal fun isPublicPath(path: String) = PUBLIC_PATH.matches(path)
 
-internal fun isVideoStreamPath(path: String): Boolean = VIDEO_STREAM_PATH.matches(path)
-
-/** True when [path] is a video stream whose `MediaSourceId` names a stream already picked by a signed-in client. */
+/** True when [path] is a video stream whose `MediaSourceId` names the active stream for that item. */
 internal fun hasActiveStreamAccess(
     path: String,
     query: Parameters,
-    core: NzbCore,
+    hasActiveStream: (PlayTarget, String) -> Boolean,
 ): Boolean {
-    if (!isVideoStreamPath(path)) return false
+    val itemId = VIDEO_STREAM_PATH.matchEntire(path)?.groupValues?.get(1) ?: return false
+    val target = itemRef(itemId)?.playTarget() ?: return false
     val sourceId = query.firstIgnoreCase(JellyfinQuery.MEDIA_SOURCE_ID) ?: return false
-    return core.isStreaming(sourceId)
+    return hasActiveStream(
+        target,
+        sourceId,
+    )
 }
 
 private fun Parameters.firstIgnoreCase(name: String): String? = entries()
@@ -55,6 +60,7 @@ private fun Parameters.firstIgnoreCase(name: String): String? = entries()
  */
 internal fun Route.signInRequired(
     core: NzbCore,
+    hasActiveStream: (PlayTarget, String) -> Boolean = { _, _ -> false },
     build: Route.() -> Unit,
 ): Route {
     val gated = createChild(SignInRequiredSelector)
@@ -74,7 +80,7 @@ internal fun Route.signInRequired(
                     hasActiveStreamAccess(
                         path = call.request.path(),
                         query = call.request.queryParameters,
-                        core = core,
+                        hasActiveStream = hasActiveStream,
                     )
                 ) {
                     return@onCall

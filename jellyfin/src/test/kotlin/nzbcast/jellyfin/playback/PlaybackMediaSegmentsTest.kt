@@ -19,10 +19,10 @@ import kotlin.test.assertTrue
 
 class PlaybackMediaSegmentsTest {
     private val core = FakeCore()
-    private val picked = PickedStreams(core)
-    private val routes = PlaybackRoutes(
+    private val sessions = PlaybackSessions(core)
+    private val coordinator = PlaybackCoordinator(
         core = core,
-        picked = picked,
+        sessions = sessions,
     )
     private val episodeRef = ItemRef.Episode(
         tmdbId = 42,
@@ -37,7 +37,7 @@ class PlaybackMediaSegmentsTest {
 
     @Test
     fun `returns empty without starting a release when nothing is held`() = runBlocking {
-        val page = routes.mediaSegments(episodeRef.id())
+        val page = coordinator.mediaSegments(episodeRef.id())
 
         assertEquals(MediaSegmentPage.EMPTY, page)
         assertEquals(0, core.plays.size)
@@ -45,7 +45,7 @@ class PlaybackMediaSegmentsTest {
 
     @Test
     fun `returns segments for a held release and filters by includeTypes`() = runBlocking {
-        val streamId = picked.streamId(episodeTarget)!!
+        val streamId = coordinator.ensureStream(episodeTarget)!!.streamId
         core.probes[streamId] = ProbedMedia(
             container = "matroska,webm",
             video = MediaTrack.Video(
@@ -61,8 +61,8 @@ class PlaybackMediaSegmentsTest {
             ),
         )
 
-        val all = routes.mediaSegments(episodeRef.id())
-        val outroOnly = routes.mediaSegments(
+        val all = coordinator.mediaSegments(episodeRef.id())
+        val outroOnly = coordinator.mediaSegments(
             itemId = episodeRef.id(),
             includeTypes = setOf(MediaSegmentType.OUTRO),
         )
@@ -74,7 +74,7 @@ class PlaybackMediaSegmentsTest {
 
     @Test
     fun `serializes MediaSegmentPage with PascalCase Jellyfin fields`() = runBlocking {
-        val streamId = picked.streamId(episodeTarget)!!
+        val streamId = coordinator.ensureStream(episodeTarget)!!.streamId
         core.probes[streamId] = ProbedMedia(
             container = "matroska,webm",
             video = MediaTrack.Video(
@@ -85,7 +85,7 @@ class PlaybackMediaSegmentsTest {
             durationSeconds = 1000.0,
         )
 
-        val json = JellyfinJson.encodeToString(routes.mediaSegments(episodeRef.id()))
+        val json = JellyfinJson.encodeToString(coordinator.mediaSegments(episodeRef.id()))
 
         assertTrue(""""Type":"Outro"""" in json, json)
         assertTrue(""""StartTicks":9000000000""" in json, json)
@@ -95,7 +95,7 @@ class PlaybackMediaSegmentsTest {
 
     @Test
     fun `uses external segments from core when chapters are unmarked`() = runBlocking {
-        val streamId = picked.streamId(episodeTarget)!!
+        val streamId = coordinator.ensureStream(episodeTarget)!!.streamId
         core.probes[streamId] = ProbedMedia(
             container = "matroska,webm",
             video = MediaTrack.Video(
@@ -110,7 +110,7 @@ class PlaybackMediaSegmentsTest {
             MediaSegment(MediaSegmentKind.OUTRO, 1330.0, 1420.0),
         )
 
-        val page = routes.mediaSegments(episodeRef.id())
+        val page = coordinator.mediaSegments(episodeRef.id())
 
         assertEquals(listOf(MediaSegmentType.INTRO, MediaSegmentType.OUTRO), page.items.map { it.type })
         assertEquals(450_000_000L, page.items.first().startTicks)

@@ -51,6 +51,12 @@ internal class FakeCore : NzbCore {
     /** External segments returned by [segments], by target. */
     val segmentsByTarget = mutableMapOf<PlayTarget, List<MediaSegment>>()
 
+    /** Ranked releases returned by [sources], by target. */
+    val sourcesByTarget = mutableMapOf<PlayTarget, List<Source>>()
+
+    /** Source ids that fail to start when requested via [play]. */
+    val unplayableSources = mutableSetOf<String>()
+
     /** The tracks chosen for a stream's media; media not here lacks the ones wanted. */
     val trackChoices = mutableMapOf<ProbedMedia, TrackChoice>()
 
@@ -122,13 +128,23 @@ internal class FakeCore : NzbCore {
 
     override suspend fun continueWatching(): List<TitleSummary> = started
 
+    override suspend fun sources(target: PlayTarget): Outcome<List<Source>> =
+        Outcome.Ok(sourcesByTarget[target].orEmpty())
+
     override suspend fun play(request: PlayRequest): PlayResult {
         plays += request
+        val chosenId = request.sourceId
+        if (chosenId != null && chosenId in unplayableSources) {
+            return PlayResult.Failed(nzbcast.shared.playback.PlayFailure.NoReleases)
+        }
         val id = "stream${plays.size}"
+        val matched = chosenId?.let { targetId ->
+            sourcesByTarget[request.target]?.firstOrNull { it.id == targetId }
+        }
         return PlayResult.Started(
             streamUrl = "/stream/$id",
-            source = Source(
-                id = "source${plays.size}",
+            source = matched ?: Source(
+                id = chosenId ?: "source${plays.size}",
                 releaseName = "Release ${plays.size}",
                 sizeBytes = 1,
                 ageDays = null,

@@ -1,5 +1,7 @@
 package nzbcast.jellyfin
 
+import nzbcast.shared.playback.PlayTarget
+
 /**
  * What a Jellyfin item id stands for. Ids are 32 hex digits, as Jellyfin's GUIDs are, and encode the item itself
  * (kind, TMDB id, season, episode), so nothing has to be stored to look one up.
@@ -81,4 +83,15 @@ internal fun itemRef(id: String): ItemRef? {
         )
         else -> null
     }
+}
+
+/** The playable movie or episode [this] names; null for folders, series, seasons, and genres. */
+internal fun ItemRef.playTarget(): PlayTarget? = when (this) {
+    is ItemRef.Movie -> PlayTarget.Movie(tmdbId)
+    is ItemRef.Episode -> PlayTarget.Episode(
+        tmdbId = tmdbId,
+        season = season,
+        episode = episode,
+    )
+    else -> null
 }

@@ -34,6 +34,7 @@ import nzbcast.shared.catalog.Genre
 import nzbcast.shared.catalog.MediaType
 import nzbcast.shared.playback.PlayRequest
 import nzbcast.shared.playback.PlayResult
+import nzbcast.shared.playback.Source
 import nzbcast.shared.library.ProgressReport
 import nzbcast.shared.library.SeriesWatchedChange
 import nzbcast.shared.catalog.TitleDetail
@@ -202,6 +203,8 @@ class ServerCore(
         type = type,
         tmdbId = tmdbId,
     )
+
+    override suspend fun sources(target: PlayTarget): Outcome<List<Source>> = sources.sources(target)
 
     override suspend fun play(request: PlayRequest): PlayResult = playback.play(request)
 

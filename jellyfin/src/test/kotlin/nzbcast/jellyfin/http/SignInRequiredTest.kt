@@ -2,8 +2,10 @@ package nzbcast.jellyfin.http
 
 import io.ktor.http.headersOf
 import io.ktor.http.parametersOf
-import nzbcast.jellyfin.FakeCore
+import nzbcast.jellyfin.ItemRef
+import nzbcast.jellyfin.id
 import nzbcast.jellyfin.shouldLogUnanswered
+import nzbcast.shared.playback.PlayTarget
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -85,47 +87,65 @@ class SignInRequiredTest {
     }
 
     @Test
-    fun `active mediaSourceId allows video stream paths only while streaming`() {
-        val activeCore = FakeCore().apply { streaming = true }
-        val inactiveCore = FakeCore().apply { streaming = false }
+    fun `active mediaSourceId allows video stream paths only for the matching active item`() {
+        val episodeTarget = PlayTarget.Episode(
+            tmdbId = 95480,
+            season = 6,
+            episode = 2,
+        )
+        val otherEpisodeId = ItemRef.Episode(
+            tmdbId = 95480,
+            season = 6,
+            episode = 3,
+        ).id()
+        val activeCheck: (PlayTarget, String) -> Boolean = { target, mediaSourceId ->
+            target == episodeTarget && mediaSourceId == "media-source-123"
+        }
         val query = parametersOf(
             name = "mediaSourceId",
-            value = "stream-123",
+            value = "media-source-123",
         )
 
         assertTrue(
             hasActiveStreamAccess(
                 path = "/Videos/23000174-f800-0600-0200-000000000000/stream",
                 query = query,
-                core = activeCore,
+                hasActiveStream = activeCheck,
             ),
         )
         assertTrue(
             hasActiveStreamAccess(
                 path = "/jellyfin/Videos/23000174-f800-0600-0200-000000000000/stream.mkv",
                 query = query,
-                core = activeCore,
+                hasActiveStream = activeCheck,
+            ),
+        )
+        assertFalse(
+            hasActiveStreamAccess(
+                path = "/Videos/$otherEpisodeId/stream",
+                query = query,
+                hasActiveStream = activeCheck,
             ),
         )
         assertFalse(
             hasActiveStreamAccess(
                 path = "/Videos/23000174-f800-0600-0200-000000000000/stream",
                 query = query,
-                core = inactiveCore,
+                hasActiveStream = { _, _ -> false },
             ),
         )
         assertFalse(
             hasActiveStreamAccess(
                 path = "/Videos/23000174-f800-0600-0200-000000000000/stream",
                 query = parametersOf(),
-                core = activeCore,
+                hasActiveStream = activeCheck,
             ),
         )
         assertFalse(
             hasActiveStreamAccess(
                 path = "/Items/23000174-f800-0600-0200-000000000000/PlaybackInfo",
                 query = query,
-                core = activeCore,
+                hasActiveStream = activeCheck,
             ),
         )
     }

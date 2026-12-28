@@ -1,45 +1,39 @@
 package nzbcast.jellyfin.playback
 
 import io.ktor.http.ContentType
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
+import io.ktor.server.request.httpMethod
+import io.ktor.server.request.receiveChannel
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondBytes
 import io.ktor.server.response.respondRedirect
 import io.ktor.server.routing.Route
-import nzbcast.api.NzbCore
-import nzbcast.jellyfin.ItemRef
-import nzbcast.jellyfin.TICKS_PER_SECOND
 import nzbcast.jellyfin.http.JellyfinPath
 import nzbcast.jellyfin.http.JellyfinQuery
+import nzbcast.jellyfin.http.decodeJellyfin
 import nzbcast.jellyfin.http.jellyfinDelete
 import nzbcast.jellyfin.http.jellyfinGet
 import nzbcast.jellyfin.http.jellyfinHead
 import nzbcast.jellyfin.http.jellyfinPost
-import nzbcast.jellyfin.http.jellyfinToken
 import nzbcast.jellyfin.http.query
 import nzbcast.jellyfin.http.queryValues
+import nzbcast.jellyfin.http.readSmallText
 import nzbcast.jellyfin.http.receiveJellyfin
 import nzbcast.jellyfin.http.respondJellyfin
 import nzbcast.jellyfin.itemRef
-import nzbcast.jellyfin.playback.segments.MediaSegmentPage
+import nzbcast.jellyfin.playTarget
 import nzbcast.jellyfin.playback.segments.MediaSegmentType
-import nzbcast.jellyfin.playback.segments.toMediaSegments
-import nzbcast.jellyfin.playback.source.toMediaSource
-import nzbcast.jellyfin.title
-import nzbcast.jellyfin.titleKey
-import nzbcast.shared.playback.PlayTarget
-import nzbcast.shared.library.ProgressReport
 
 private const val MAX_BITRATE_TEST_BYTES = 20_000_000
 
 /**
- * Playing an episode or a movie. PlaybackInfo picks a release and describes its tracks; the client then asks for
- * /Videos/{id}/stream, which redirects to the release's stream with its HTTP ranges.
+ * Playing an episode or a movie. PlaybackInfo picks a release and describes its tracks alongside alternate releases;
+ * the client then asks for /Videos/{id}/stream, which redirects to the release's stream with its HTTP ranges.
  */
 internal class PlaybackRoutes(
-    private val core: NzbCore,
-    private val picked: PickedStreams,
+    private val coordinator: PlaybackCoordinator,
 ) {
     fun mount(route: Route) = with(route) {
         // Clients time this download to choose a bitrate; capped so one request cannot ask for gigabytes.
@@ -53,15 +47,13 @@ internal class PlaybackRoutes(
 
         for (path in PlaybackPath.PLAYING_PATHS) {
             jellyfinPost(path) {
-                recordProgress(call.receiveJellyfin())
+                coordinator.recordProgress(call.receiveJellyfin())
                 call.respond(HttpStatusCode.NoContent)
             }
         }
 
         jellyfinPost(PlaybackPath.PLAYING_STOPPED) {
-            val report = call.receiveJellyfin<PlaybackProgressInfo>()
-            recordProgress(report)
-            itemRef(report.itemId)?.playTarget()?.let { picked.forget(it) }
+            coordinator.stop(call.receiveJellyfin())
             call.respond(HttpStatusCode.NoContent)
         }
 
@@ -74,30 +66,6 @@ internal class PlaybackRoutes(
         jellyfinHead(PlaybackPath.VIDEO_STREAM) { call.respondStream() }
     }
 
-    internal suspend fun mediaSegments(
-        itemId: String,
-        includeTypes: Set<MediaSegmentType> = emptySet(),
-    ): MediaSegmentPage {
-        val target = itemRef(itemId)?.playTarget() ?: return MediaSegmentPage.EMPTY
-        val pick = picked.held(target) ?: return MediaSegmentPage.EMPTY
-        (val durationSeconds, val chapters) = core.probe(pick.streamId) ?: return MediaSegmentPage.EMPTY
-        val externalSegments = core.segments(
-            target = target,
-            durationSeconds = durationSeconds,
-        )
-        val isAnime = target is PlayTarget.Episode && core.title(target.titleKey())?.anime == true
-
-        val segments = chapters.toMediaSegments(
-            itemId = itemId,
-            durationSeconds = durationSeconds,
-            isEpisode = target is PlayTarget.Episode,
-            isAnime = isAnime,
-            externalSegments = externalSegments,
-        )
-        val filtered = if (includeTypes.isEmpty()) segments else segments.filter { it.type in includeTypes }
-        return MediaSegmentPage(filtered)
-    }
-
     private suspend fun ApplicationCall.respondMediaSegments() {
         val itemId = parameters[JellyfinPath.PARAM_ITEM_ID].orEmpty()
         val includeTypes = queryValues(JellyfinQuery.INCLUDE_SEGMENT_TYPES)
@@ -105,7 +73,7 @@ internal class PlaybackRoutes(
             .toSet()
 
         respondJellyfin(
-            mediaSegments(
+            coordinator.mediaSegments(
                 itemId = itemId,
                 includeTypes = includeTypes,
             ),
@@ -115,21 +83,17 @@ internal class PlaybackRoutes(
     private suspend fun ApplicationCall.respondPlaybackInfo() {
         val itemId = parameters[JellyfinPath.PARAM_ITEM_ID].orEmpty()
         val target = itemRef(itemId)?.playTarget() ?: return respond(HttpStatusCode.NotFound)
-        val release = picked.playable(target) ?: return respond(HttpStatusCode.NotFound)
+        val requestedSourceId = query(JellyfinQuery.MEDIA_SOURCE_ID)
+            ?.takeIf { it.isNotBlank() }
+            ?: receiveOptionalPlaybackInfo()?.mediaSourceId?.takeIf { it.isNotBlank() }
 
-        respondJellyfin(
-            PlaybackInfoResponse(
-                mediaSources = listOf(
-                    release.media.toMediaSource(
-                        itemId = itemId,
-                        sourceId = release.streamId,
-                        name = release.name?.takeIf { it.isNotBlank() } ?: itemId,
-                        tracks = release.tracks,
-                    ),
-                ),
-                playSessionId = release.streamId,
-            ),
-        )
+        val info = coordinator.playbackInfo(
+            itemId = itemId,
+            target = target,
+            requestedMediaSourceId = requestedSourceId,
+        ) ?: return respond(HttpStatusCode.NotFound)
+
+        respondJellyfin(info)
     }
 
     private suspend fun ApplicationCall.respondStream() {
@@ -144,48 +108,20 @@ internal class PlaybackRoutes(
 
         val target = itemRef(parameters[JellyfinPath.PARAM_ITEM_ID].orEmpty())?.playTarget()
             ?: return respond(HttpStatusCode.NotFound)
+        val requestedSourceId = query(JellyfinQuery.MEDIA_SOURCE_ID)?.takeIf { it.isNotBlank() }
 
-        val requestedSourceId = query(JellyfinQuery.MEDIA_SOURCE_ID)
-        val heldStreamId = picked.held(target)?.streamId
-        if (requestedSourceId != null && requestedSourceId == heldStreamId) {
-            return respondRedirect(core.streamPath(requestedSourceId))
-        }
+        val path = coordinator.resolveStreamPath(
+            target = target,
+            requestedMediaSourceId = requestedSourceId,
+        ) ?: return respond(HttpStatusCode.NotFound)
 
-        val token = jellyfinToken(
-            headers = request.headers,
-            query = request.queryParameters,
-        )
-        if (!core.isSignedIn(token)) return respond(HttpStatusCode.Unauthorized)
-
-        val streamId = picked.streamId(target) ?: return respond(HttpStatusCode.NotFound)
-        respondRedirect(core.streamPath(streamId))
+        respondRedirect(path)
     }
 
-    private suspend fun recordProgress(report: PlaybackProgressInfo) {
-        val target = itemRef(report.itemId)?.playTarget() ?: return
-        val positionTicks = report.positionTicks ?: return
-        val pick = picked.held(target) ?: return
-        val durationSeconds = core.probe(pick.streamId)?.durationSeconds ?: return
-        val title = pick.title ?: core.title(target.titleKey())?.summary ?: return
-
-        core.recordProgress(
-            ProgressReport(
-                title = title,
-                target = target,
-                positionSeconds = positionTicks.toDouble() / TICKS_PER_SECOND,
-                durationSeconds = durationSeconds,
-                sourceId = pick.sourceId,
-            ),
-        )
+    private suspend fun ApplicationCall.receiveOptionalPlaybackInfo(): PlaybackInfoRequest? {
+        if (request.httpMethod != HttpMethod.Post) return null
+        val text = receiveChannel().readSmallText()
+        if (text.isBlank()) return null
+        return decodeJellyfin(text)
     }
-}
-
-private fun ItemRef.playTarget(): PlayTarget? = when (this) {
-    is ItemRef.Movie -> PlayTarget.Movie(tmdbId)
-    is ItemRef.Episode -> PlayTarget.Episode(
-        tmdbId = tmdbId,
-        season = season,
-        episode = episode,
-    )
-    else -> null
 }
