@@ -5,13 +5,12 @@ import nzbcast.api.Outcome
 import nzbcast.jellyfin.ItemRef
 import nzbcast.jellyfin.id
 import nzbcast.jellyfin.items.UserItemDataDto
-import nzbcast.jellyfin.items.images.ItemImages
-import nzbcast.jellyfin.items.toJellyfinItem
+import nzbcast.jellyfin.items.toUserData
 import nzbcast.jellyfin.title
 import nzbcast.jellyfin.titleKey
-import nzbcast.shared.playback.PlayTarget
 import nzbcast.shared.library.SeriesWatchedChange
 import nzbcast.shared.library.WatchedChange
+import nzbcast.shared.playback.PlayTarget
 
 /**
  * The viewer's marks on items. A library or genre has none, and changing its marks does nothing. Each change answers
@@ -19,7 +18,6 @@ import nzbcast.shared.library.WatchedChange
  */
 internal class UserMarks(
     private val core: NzbCore,
-    private val images: ItemImages,
 ) {
     /** The marks on [ref] as they are now; null when TMDB cannot be reached. */
     suspend fun of(ref: ItemRef): UserItemDataDto? {
@@ -28,24 +26,16 @@ internal class UserMarks(
         val title = core.title(key) ?: return null
 
         return when (ref) {
-            is ItemRef.Movie -> title.toJellyfinItem(images).userData
-            is ItemRef.Series -> title.toJellyfinItem(images).userData
-            is ItemRef.Season -> title.seasons.firstOrNull { it.number == ref.season }
-                ?.toJellyfinItem(
-                    show = title,
-                    images = images,
-                )?.userData
+            is ItemRef.Movie,
+            is ItemRef.Series -> title.toUserData()
+            is ItemRef.Season -> title.seasons.firstOrNull { it.number == ref.season }?.toUserData(title)
             is ItemRef.Episode -> {
                 val episodes = core.episodes(
                     tmdbId = ref.tmdbId,
                     season = ref.season,
                 ) as? Outcome.Ok ?: return null
 
-                episodes.value.firstOrNull { it.number == ref.episode }
-                    ?.toJellyfinItem(
-                        show = title,
-                        images = images,
-                    )?.userData
+                episodes.value.firstOrNull { it.number == ref.episode }?.toUserData(title)
             }
             else -> null
         } ?: unmarked

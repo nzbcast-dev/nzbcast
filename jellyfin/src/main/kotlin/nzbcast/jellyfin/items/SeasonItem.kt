@@ -36,6 +36,18 @@ internal data class SeasonItem(
     override val kind: BaseItemKind get() = BaseItemKind.SEASON
 }
 
+/** Builds the viewer's [UserItemDataDto] for this season of [show] without registering images. */
+internal fun SeasonSummary.toUserData(show: TitleDetail): UserItemDataDto = UserItemDataDto(
+    key = ItemRef.Season(
+        tmdbId = show.summary.tmdbId,
+        season = number,
+    ).id(),
+    played = episodeCount > 0 && watchedEpisodeCount >= episodeCount,
+    unplayedItemCount = (episodeCount - watchedEpisodeCount).coerceAtLeast(0),
+    // My List holds the show, so its seasons share its favorite.
+    isFavorite = show.inMyList,
+)
+
 /** Builds a [SeasonItem] for [show], remembering its poster in [images]. */
 internal fun SeasonSummary.toJellyfinItem(
     show: TitleDetail,
@@ -72,12 +84,6 @@ internal fun SeasonSummary.toJellyfinItem(
         parentBackdropItemId = seriesId,
         parentBackdropImageTags = listOfNotNull(backdropTag),
         primaryImageAspectRatio = POSTER_ASPECT_RATIO,
-        userData = UserItemDataDto(
-            key = id,
-            played = episodeCount > 0 && watchedEpisodeCount >= episodeCount,
-            unplayedItemCount = (episodeCount - watchedEpisodeCount).coerceAtLeast(0),
-            // My List holds the show, so its seasons share its favorite.
-            isFavorite = show.inMyList,
-        ),
+        userData = toUserData(show),
     )
 }

@@ -22,18 +22,18 @@ internal data class SeriesItem(
     override val id: String,
     override val name: String,
     val parentId: String = ItemRef.ShowsView.id(),
-    val productionYear: Int? = null,
-    val premiereDate: String? = null,
-    val overview: String? = null,
-    val genres: List<String>? = null,
-    val communityRating: Double? = null,
-    val criticRating: Int? = null,
-    val officialRating: String? = null,
+    override val productionYear: Int? = null,
+    override val premiereDate: String? = null,
+    override val overview: String? = null,
+    override val genres: List<String>? = null,
+    override val communityRating: Double? = null,
+    override val criticRating: Int? = null,
+    override val officialRating: String? = null,
     /** Only sorted by, not sent: a client would offer to list the studio's titles. */
     @Transient
-    val studio: String? = null,
+    override val studio: String? = null,
     val dateLastMediaAdded: String? = null,
-    val runTimeTicks: Long? = null,
+    override val runTimeTicks: Long? = null,
     val childCount: Int? = null,
     override val isFolder: Boolean = true,
     override val serverId: String = JellyfinServer.ID,
@@ -45,7 +45,7 @@ internal data class SeriesItem(
     val backdropImageTags: List<String> = emptyList(),
     val primaryImageAspectRatio: Double? = null,
     override val userData: UserItemDataDto? = null,
-) : JellyfinItem {
+) : TitleItem {
     override val kind: BaseItemKind get() = BaseItemKind.SERIES
 }
 
@@ -77,6 +77,14 @@ internal fun TitleSummary.toSeriesItem(images: ItemImages): SeriesItem {
     )
 }
 
+/** Builds the viewer's [UserItemDataDto] for this series without registering images. */
+internal fun TitleDetail.toSeriesUserData(): UserItemDataDto = UserItemDataDto(
+    key = ItemRef.Series(summary.tmdbId).id(),
+    played = watched,
+    lastPlayedDate = lastPlayedAt?.let(::jellyfinDateTime),
+    isFavorite = inMyList,
+)
+
 /** Builds a [SeriesItem] from full title details, remembering its artwork in [images]. */
 internal fun TitleDetail.toSeriesItem(images: ItemImages): SeriesItem {
     val id = ItemRef.Series(summary.tmdbId).id()
@@ -107,11 +115,6 @@ internal fun TitleDetail.toSeriesItem(images: ItemImages): SeriesItem {
                     url = logoUrl,
                 )?.let { ImageType.LOGO to it },
             ),
-        userData = UserItemDataDto(
-            key = id,
-            played = watched,
-            lastPlayedDate = lastPlayedAt?.let(::jellyfinDateTime),
-            isFavorite = inMyList,
-        ),
+        userData = toSeriesUserData(),
     )
 }

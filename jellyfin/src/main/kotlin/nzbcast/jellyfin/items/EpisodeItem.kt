@@ -52,6 +52,26 @@ internal data class EpisodeItem(
     override val kind: BaseItemKind get() = BaseItemKind.EPISODE
 }
 
+/** Builds the viewer's [UserItemDataDto] for this episode of [show] without registering images. */
+internal fun EpisodeSummary.toUserData(show: TitleDetail): UserItemDataDto = UserItemDataDto(
+    key = ItemRef.Episode(
+        tmdbId = show.summary.tmdbId,
+        season = season,
+        episode = number,
+    ).id(),
+    played = watchedFraction >= 1.0,
+    lastPlayedDate = lastPlayedAt?.let(::jellyfinDateTime),
+    playedPercentage = watchedFraction * 100,
+    // The saved position, not a fraction of TMDB's runtime: the release played can be longer or shorter.
+    playbackPositionTicks = if (watchedFraction < 1.0) {
+        (positionSeconds * TICKS_PER_SECOND).toLong()
+    } else {
+        0
+    },
+    // My List holds the show, so its episodes share its favorite.
+    isFavorite = show.inMyList,
+)
+
 /** Builds an [EpisodeItem] for [show], remembering its still and show images in [images]. */
 internal fun EpisodeSummary.toJellyfinItem(
     show: TitleDetail,
@@ -107,20 +127,7 @@ internal fun EpisodeSummary.toJellyfinItem(
             ),
         ),
         primaryImageAspectRatio = 16.0 / 9.0,
-        userData = UserItemDataDto(
-            key = id,
-            played = watchedFraction >= 1.0,
-            lastPlayedDate = lastPlayedAt?.let(::jellyfinDateTime),
-            playedPercentage = watchedFraction * 100,
-            // The saved position, not a fraction of TMDB's runtime: the release played can be longer or shorter.
-            playbackPositionTicks = if (watchedFraction < 1.0) {
-                (positionSeconds * TICKS_PER_SECOND).toLong()
-            } else {
-                0
-            },
-            // My List holds the show, so its episodes share its favorite.
-            isFavorite = show.inMyList,
-        ),
+        userData = toUserData(show),
         mediaSources = listOf(
             placeholderSource(
                 id = id,

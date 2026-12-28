@@ -63,6 +63,12 @@ internal fun TitleDetail.toJellyfinItem(images: ItemImages): JellyfinItem = when
     MediaType.SHOW -> toSeriesItem(images)
 }
 
+/** Builds the viewer's [UserItemDataDto] for this title without registering images. */
+internal fun TitleDetail.toUserData(): UserItemDataDto = when (summary.type) {
+    MediaType.MOVIE -> toMovieUserData()
+    MediaType.SHOW -> toSeriesUserData()
+}
+
 internal fun Ratings.communityRating(): Double? = imdbRating ?: tmdbPercent?.let { it / 10.0 }
 
 /** [date], as yyyy-MM-dd, in Jellyfin's date and time format. */

@@ -26,17 +26,17 @@ internal data class MovieItem(
     override val id: String,
     override val name: String,
     val parentId: String = ItemRef.MoviesView.id(),
-    val productionYear: Int? = null,
-    val premiereDate: String? = null,
-    val overview: String? = null,
-    val genres: List<String>? = null,
-    val communityRating: Double? = null,
-    val criticRating: Int? = null,
-    val officialRating: String? = null,
+    override val productionYear: Int? = null,
+    override val premiereDate: String? = null,
+    override val overview: String? = null,
+    override val genres: List<String>? = null,
+    override val communityRating: Double? = null,
+    override val criticRating: Int? = null,
+    override val officialRating: String? = null,
     /** Only sorted by, not sent: a client would offer to list the studio's titles. */
     @Transient
-    val studio: String? = null,
-    val runTimeTicks: Long? = null,
+    override val studio: String? = null,
+    override val runTimeTicks: Long? = null,
     val mediaType: JellyfinMediaType = JellyfinMediaType.VIDEO,
     override val isFolder: Boolean = false,
     override val serverId: String = JellyfinServer.ID,
@@ -52,7 +52,7 @@ internal data class MovieItem(
     override val userData: UserItemDataDto? = null,
     /** Placeholder until PlaybackInfo picks and probes a release. */
     val mediaSources: List<MediaSourceInfo>? = null,
-) : JellyfinItem {
+) : TitleItem {
     override val kind: BaseItemKind get() = BaseItemKind.MOVIE
 }
 
@@ -96,13 +96,27 @@ internal fun TitleSummary.toMovieItem(images: ItemImages): MovieItem {
     )
 }
 
+/** Builds the viewer's [UserItemDataDto] for this movie without registering images. */
+internal fun TitleDetail.toMovieUserData(): UserItemDataDto {
+    val id = ItemRef.Movie(summary.tmdbId).id()
+    val runTimeTicks = runtimeMinutes?.let { it * TICKS_PER_MINUTE }
+    val resumeSeconds = resume?.takeIf { it.target is PlayTarget.Movie }?.positionSeconds ?: 0.0
+
+    return UserItemDataDto(
+        key = id,
+        played = watched,
+        lastPlayedDate = lastPlayedAt?.let(::jellyfinDateTime),
+        isFavorite = inMyList,
+        playbackPositionTicks = (resumeSeconds * TICKS_PER_SECOND).toLong(),
+        playedPercentage = runTimeTicks?.takeIf { it > 0 }?.let { resumeSeconds * TICKS_PER_SECOND * 100 / it },
+    )
+}
+
 /** Builds a [MovieItem] from full title details, remembering its artwork in [images]. */
 internal fun TitleDetail.toMovieItem(images: ItemImages): MovieItem {
     val id = ItemRef.Movie(summary.tmdbId).id()
     val base = summary.toMovieItem(images)
-
     val runTimeTicks = runtimeMinutes?.let { it * TICKS_PER_MINUTE }
-    val resumeSeconds = resume?.takeIf { it.target is PlayTarget.Movie }?.positionSeconds ?: 0.0
 
     return base.copy(
         overview = overview,
@@ -131,14 +145,7 @@ internal fun TitleDetail.toMovieItem(images: ItemImages): MovieItem {
                 url = logoUrl,
             )?.let { ImageType.LOGO to it },
         ).toMap(),
-        userData = UserItemDataDto(
-            key = id,
-            played = watched,
-            lastPlayedDate = lastPlayedAt?.let(::jellyfinDateTime),
-            isFavorite = inMyList,
-            playbackPositionTicks = (resumeSeconds * TICKS_PER_SECOND).toLong(),
-            playedPercentage = runTimeTicks?.takeIf { it > 0 }?.let { resumeSeconds * TICKS_PER_SECOND * 100 / it },
-        ),
+        userData = toMovieUserData(),
         mediaSources = listOf(
             placeholderSource(
                 id = id,

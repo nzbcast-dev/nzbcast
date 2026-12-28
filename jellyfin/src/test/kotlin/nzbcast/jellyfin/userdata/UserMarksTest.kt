@@ -3,7 +3,6 @@ package nzbcast.jellyfin.userdata
 import kotlinx.coroutines.runBlocking
 import nzbcast.jellyfin.FakeCore
 import nzbcast.jellyfin.ItemRef
-import nzbcast.jellyfin.items.images.ItemImages
 import nzbcast.shared.catalog.EpisodeSummary
 import nzbcast.shared.catalog.MediaType
 import nzbcast.shared.playback.PlayTarget
@@ -16,10 +15,7 @@ import kotlin.test.assertTrue
 
 class UserMarksTest {
     private val core = FakeCore()
-    private val marks = UserMarks(
-        core = core,
-        images = ItemImages(),
-    )
+    private val marks = UserMarks(core)
 
     @Test
     fun `a movie's marks are both as they are, not only the one changed`() = runBlocking {

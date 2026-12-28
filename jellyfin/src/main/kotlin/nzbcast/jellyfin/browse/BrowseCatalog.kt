@@ -16,6 +16,7 @@ import nzbcast.jellyfin.items.JellyfinItemPage
 import nzbcast.jellyfin.items.MovieItem
 import nzbcast.jellyfin.items.SeasonItem
 import nzbcast.jellyfin.items.SeriesItem
+import nzbcast.jellyfin.items.TitleItem
 import nzbcast.jellyfin.items.animeView
 import nzbcast.jellyfin.items.images.ImageType
 import nzbcast.jellyfin.items.images.ItemImages
@@ -130,11 +131,7 @@ internal class BrowseCatalog(
         items.map { item ->
             async {
                 // Only an item built from full details has genres, even if none.
-                val listedOnly = when (item) {
-                    is MovieItem -> item.genres == null
-                    is SeriesItem -> item.genres == null
-                    else -> false
-                }
+                val listedOnly = item is TitleItem && item.genres == null
                 val key = if (listedOnly) itemRef(item.id)?.titleKey() else null
 
                 key?.let { core.title(it) }?.toJellyfinItem(images) ?: item
@@ -159,11 +156,13 @@ internal class BrowseCatalog(
         )
 
         return withDetails(items).filter { item ->
-            when (item) {
-                is MovieItem -> movieGenres != null && item.genres.orEmpty().containsAll(movieGenres)
-                is SeriesItem -> showGenres != null && item.genres.orEmpty().containsAll(showGenres)
-                else -> false
+            if (item !is TitleItem) return@filter false
+
+            val expected = when (item) {
+                is MovieItem -> movieGenres
+                is SeriesItem -> showGenres
             }
+            expected != null && item.genres.orEmpty().containsAll(expected)
         }
     }
 

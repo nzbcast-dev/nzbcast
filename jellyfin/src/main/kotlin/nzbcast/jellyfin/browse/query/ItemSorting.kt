@@ -2,9 +2,9 @@ package nzbcast.jellyfin.browse.query
 
 import nzbcast.jellyfin.items.EpisodeItem
 import nzbcast.jellyfin.items.JellyfinItem
-import nzbcast.jellyfin.items.MovieItem
 import nzbcast.jellyfin.items.SeasonItem
 import nzbcast.jellyfin.items.SeriesItem
+import nzbcast.jellyfin.items.TitleItem
 import nzbcast.jellyfin.items.types.OfficialRating
 
 /**
@@ -57,11 +57,7 @@ private fun ItemSortBy.order(descending: Boolean): Comparator<JellyfinItem> = wh
 private fun JellyfinItem.sortValue(sortBy: ItemSortBy): Comparable<*>? = when (sortBy) {
     ItemSortBy.NAME -> name.lowercase()
     ItemSortBy.SERIES_SORT_NAME -> ((this as? EpisodeItem)?.seriesName ?: name).lowercase()
-    ItemSortBy.PRODUCTION_YEAR -> when (this) {
-        is MovieItem -> productionYear
-        is SeriesItem -> productionYear
-        else -> null
-    }
+    ItemSortBy.PRODUCTION_YEAR -> (this as? TitleItem)?.productionYear
     // A title is not added to a library, so it counts as added when it came out.
     ItemSortBy.PREMIERE_DATE,
     ItemSortBy.START_DATE,
@@ -69,37 +65,20 @@ private fun JellyfinItem.sortValue(sortBy: ItemSortBy): Comparable<*>? = when (s
     ItemSortBy.DATE_LAST_CONTENT_ADDED -> (this as? SeriesItem)?.dateLastMediaAdded ?: releasedOn()
     ItemSortBy.DATE_PLAYED,
     ItemSortBy.SERIES_DATE_PLAYED -> userData?.lastPlayedDate
-    ItemSortBy.COMMUNITY_RATING -> when (this) {
-        is MovieItem -> communityRating
-        is SeriesItem -> communityRating
-        else -> null
-    }
-    ItemSortBy.CRITIC_RATING -> when (this) {
-        is MovieItem -> criticRating
-        is SeriesItem -> criticRating
-        else -> null
-    }
-    ItemSortBy.OFFICIAL_RATING -> when (this) {
-        is MovieItem -> officialRating
-        is SeriesItem -> officialRating
-        else -> null
-    }?.let(OfficialRating::parse)?.age
+    ItemSortBy.COMMUNITY_RATING -> (this as? TitleItem)?.communityRating
+    ItemSortBy.CRITIC_RATING -> (this as? TitleItem)?.criticRating
+    ItemSortBy.OFFICIAL_RATING -> (this as? TitleItem)?.officialRating?.let(OfficialRating::parse)?.age
     ItemSortBy.IS_FAVORITE_OR_LIKED -> userData?.isFavorite == true
     ItemSortBy.IS_FOLDER -> isFolder
     ItemSortBy.IS_PLAYED -> userData?.played == true
     ItemSortBy.IS_UNPLAYED -> userData?.played != true
     ItemSortBy.PLAY_COUNT -> userData?.playCount ?: 0
     ItemSortBy.RUNTIME -> when (this) {
-        is MovieItem -> runTimeTicks
-        is SeriesItem -> runTimeTicks
+        is TitleItem -> runTimeTicks
         is EpisodeItem -> runTimeTicks
         else -> null
     }
-    ItemSortBy.STUDIO -> when (this) {
-        is MovieItem -> studio
-        is SeriesItem -> studio
-        else -> null
-    }?.lowercase()
+    ItemSortBy.STUDIO -> (this as? TitleItem)?.studio?.lowercase()
     ItemSortBy.PARENT_INDEX_NUMBER -> (this as? EpisodeItem)?.parentIndexNumber
     ItemSortBy.INDEX_NUMBER -> when (this) {
         is EpisodeItem -> indexNumber
@@ -117,8 +96,7 @@ private fun JellyfinItem.sortValue(sortBy: ItemSortBy): Comparable<*>? = when (s
 }
 
 private fun JellyfinItem.releasedOn(): String? = when (this) {
-    is MovieItem -> premiereDate
-    is SeriesItem -> premiereDate
+    is TitleItem -> premiereDate
     is EpisodeItem -> premiereDate
     else -> null
 }
