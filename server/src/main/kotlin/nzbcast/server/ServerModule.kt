@@ -1,0 +1,89 @@
+package nzbcast.server
+
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.cio.CIO
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.http.ContentType
+import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.serialization.json.Json
+import nzbcast.api.NzbCore
+import nzbcast.server.catalog.catalogModule
+import nzbcast.server.library.libraryModule
+import nzbcast.server.playback.playbackModule
+import nzbcast.server.settings.testing.NntpProbe
+import nzbcast.server.settings.testing.SocketNntpProbe
+import nzbcast.server.settings.writeLanguagePreferences
+import nzbcast.server.sources.LanguagePreferencesStore
+import nzbcast.server.sources.sourcesModule
+import org.koin.core.module.Module
+import org.koin.dsl.module
+import java.io.Closeable
+
+/** Root Koin module for `:server`, wiring storage, catalog, sources, playback, HTTP, and [NzbCore]. */
+fun serverModule(
+    settings: Settings,
+    access: Access,
+    onCreateCloseable: (Closeable) -> Unit = {},
+): Module = module {
+    includes(
+        libraryModule(settings),
+        catalogModule(
+            settings = settings,
+            onCreateCloseable = onCreateCloseable,
+        ),
+        sourcesModule(settings),
+        playbackModule(
+            settings = settings,
+            streamBaseUrl = "http://127.0.0.1:$SERVER_PORT",
+            onCreateCloseable = onCreateCloseable,
+        ),
+    )
+
+    single {
+        LanguagePreferencesStore(
+            initial = settings.languages,
+            persist = { updated ->
+                writeLanguagePreferences(
+                    file = settings.environmentFile,
+                    preferences = updated,
+                )
+            },
+        )
+    }
+    single {
+        HttpClient(CIO) {
+            expectSuccess = true
+            install(ContentNegotiation) {
+                json(
+                    json = Json { ignoreUnknownKeys = true },
+                    contentType = ContentType.Any,
+                )
+            }
+        }.also(onCreateCloseable)
+    }
+    single<NntpProbe> { SocketNntpProbe() }
+    single<NzbCore> {
+        val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        onCreateCloseable(Closeable { backgroundScope.cancel() })
+        ServerCore(
+            catalog = get(),
+            progress = get(),
+            myList = get(),
+            playback = get(),
+            sources = get(),
+            seriesReleaseGroups = get(),
+            streams = get(),
+            mediaProbe = get(),
+            access = access,
+            languagePreferences = get(),
+            segmentLookup = get(),
+            prewarmNextEpisode = settings.prewarmNextEpisode,
+            backgroundScope = backgroundScope,
+            changes = get(),
+        )
+    }
+}

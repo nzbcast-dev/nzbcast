@@ -20,7 +20,7 @@ class KnownHostsTest {
             ),
         )
         application {
-            module(
+            configureServer(
                 dependencies = org.koin.dsl.module {},
                 settings = settings,
                 access = Access(

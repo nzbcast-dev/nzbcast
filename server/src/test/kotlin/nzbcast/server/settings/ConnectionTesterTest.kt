@@ -25,7 +25,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import nzbcast.server.Access
 import nzbcast.server.Settings
-import nzbcast.server.module
+import nzbcast.server.configureServer
 import nzbcast.server.settings.testing.IndexerTestRequest
 import nzbcast.server.settings.testing.MAX_TEST_DETAIL_LENGTH
 import nzbcast.server.settings.testing.NntpProbe
@@ -598,7 +598,7 @@ class ConnectionTesterTest {
             ),
         )
         application {
-            module(
+            configureServer(
                 dependencies = org.koin.dsl.module {
                     single {
                         HttpClient(

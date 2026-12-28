@@ -12,7 +12,7 @@ class HealthTest {
         val settings = Settings.fromEnvironment(mapOf("HOME" to "/nonexistent", "TMDB_READ_TOKEN" to "token"))
         // Routes inject lazily, so /health needs no bindings.
         application {
-            module(
+            configureServer(
                 dependencies = org.koin.dsl.module {},
                 settings = settings,
                 access = Access(

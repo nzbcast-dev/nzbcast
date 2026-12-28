@@ -20,7 +20,7 @@ class PasswordRequiredTest {
     fun `the logs ask for the password once one is set, and health stays open`() = testApplication {
         val settings = Settings.fromEnvironment(mapOf("HOME" to "/nonexistent", "NZBCAST_PASSWORD" to "secret"))
         application {
-            module(
+            configureServer(
                 dependencies = org.koin.dsl.module {
                     single { LogBuffer(file = createTempDirectory().resolve("server.log")) }
                 },
@@ -53,7 +53,7 @@ class PasswordRequiredTest {
     fun `a browser signs in on the sign-in page and its cookie opens the logs`() = testApplication {
         val settings = Settings.fromEnvironment(mapOf("HOME" to "/nonexistent", "NZBCAST_PASSWORD" to "secret"))
         application {
-            module(
+            configureServer(
                 dependencies = org.koin.dsl.module {
                     single { LogBuffer(file = createTempDirectory().resolve("server.log")) }
                 },

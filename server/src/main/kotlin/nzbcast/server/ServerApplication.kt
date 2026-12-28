@@ -1,0 +1,103 @@
+package nzbcast.server
+
+import io.github.carterhudson.usenet.UsenetClient
+import io.github.carterhudson.usenet.ktor.streamRoutes
+import io.ktor.serialization.kotlinx.json.json
+import io.ktor.server.application.Application
+import io.ktor.server.application.install
+import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.server.response.respondRedirect
+import io.ktor.server.response.respondText
+import io.ktor.server.routing.Route
+import io.ktor.server.routing.application
+import io.ktor.server.routing.get
+import io.ktor.server.routing.routing
+import io.ktor.server.websocket.WebSockets
+import kotlinx.coroutines.launch
+import nzbcast.api.NzbCore
+import nzbcast.server.catalog.TrendingTitles
+import nzbcast.server.logs.LogBuffer
+import nzbcast.server.logs.LogRoutes
+import nzbcast.server.logs.reportFailures
+import nzbcast.server.logs.traceRequests
+import nzbcast.server.playback.PlayabilityCheck
+import nzbcast.server.playback.reportBlockUsage
+import nzbcast.server.settings.PasswordSetupRoutes
+import nzbcast.server.settings.ROUTE_HEALTH
+import nzbcast.server.settings.ROUTE_SETTINGS
+import nzbcast.server.settings.SettingsRoutes
+import nzbcast.server.settings.SignInRoutes
+import nzbcast.server.settings.restartSoon
+import nzbcast.server.settings.settingsRoutesModule
+import nzbcast.server.settings.testing.SettingsTestRoutes
+import org.koin.core.module.Module
+import org.koin.ktor.ext.getKoin
+import org.koin.ktor.plugin.Koin
+
+private const val HEALTH_OK = "ok"
+private const val HEALTH_UNCONFIGURED = "unconfigured"
+private const val ROUTE_ROOT = "/"
+
+/** Configures Ktor plugins, server routes, background loops, and the mounted [frontend] on this [Application]. */
+fun Application.configureServer(
+    dependencies: Module,
+    settings: Settings,
+    access: Access,
+    restart: () -> Unit = ::restartSoon,
+    frontend: Route.(NzbCore) -> Unit = {},
+) {
+    install(Koin) {
+        modules(
+            settingsRoutesModule(
+                settings = settings,
+                access = access,
+                restart = restart,
+            ),
+            dependencies,
+        )
+    }
+    install(ContentNegotiation) { json() }
+    install(WebSockets)
+    knownHostsOnly(settings.hostNames)
+    reportFailures()
+    if (settings.logRequests) traceRequests()
+
+    routing {
+        val koin = application.getKoin()
+        // "unconfigured" while a required setting is missing, for a frontend to point the viewer at the settings page.
+        get(ROUTE_HEALTH) { call.respondText(if (settings.missing.isEmpty()) HEALTH_OK else HEALTH_UNCONFIGURED) }
+        // First run: until a password is set, the settings page asks only for one and the logs wait for it.
+        if (!access.isPasswordSet) koin.get<PasswordSetupRoutes>().mount(this)
+        if (access.isPasswordSet) koin.get<SignInRoutes>().mount(this)
+        passwordRequired(access) {
+            if (access.isPasswordSet) {
+                koin.get<SettingsRoutes>().mount(this)
+                koin.get<SettingsTestRoutes>().mount(this)
+            }
+            if (koin.getOrNull<LogBuffer>() != null) koin.get<LogRoutes>().mount(this)
+        }
+        koin.getOrNull<UsenetClient>()
+            ?.let { client ->
+                streamRoutes(
+                    registry = koin.get(),
+                    client = client,
+                )
+                if (settings.usenetBlocks.isNotEmpty()) {
+                    launch {
+                        reportBlockUsage(
+                            client = client,
+                            blocks = settings.usenetBlocks,
+                        )
+                    }
+                }
+            }
+        if (settings.missing.isEmpty()) {
+            koin.getOrNull<PlayabilityCheck>()?.let { check -> launch { check.run() } }
+            koin.getOrNull<TrendingTitles>()?.let { trending -> launch { trending.runRefreshLoop() } }
+        }
+        // None without the server's services, as in tests.
+        koin.getOrNull<NzbCore>()?.let { core -> frontend(core) }
+        // The settings page is the server's only page of its own, so the bare address opens it.
+        get(ROUTE_ROOT) { call.respondRedirect(ROUTE_SETTINGS) }
+    }
+}

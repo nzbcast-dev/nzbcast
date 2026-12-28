@@ -26,8 +26,8 @@ class FirstRunTest {
             secret = readOrCreateSecret(data.resolve("secret.key")),
         )
         application {
-            module(
-                dependencies = appModule(
+            configureServer(
+                dependencies = serverModule(
                     settings = settings,
                     access = access,
                 ),

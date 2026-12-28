@@ -13,7 +13,7 @@ import io.ktor.server.testing.testApplication
 import nzbcast.server.Access
 import nzbcast.server.Settings
 import nzbcast.server.logs.LogBuffer
-import nzbcast.server.module
+import nzbcast.server.configureServer
 import kotlin.io.path.createTempDirectory
 import kotlin.io.path.exists
 import kotlin.io.path.readText
@@ -35,7 +35,7 @@ class PasswordSetupTest {
             ),
         )
         application {
-            module(
+            configureServer(
                 dependencies = org.koin.dsl.module {
                     single { LogBuffer(file = createTempDirectory().resolve("server.log")) }
                 },

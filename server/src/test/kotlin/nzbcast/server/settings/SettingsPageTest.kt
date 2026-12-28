@@ -21,7 +21,7 @@ import nzbcast.server.Settings
 import nzbcast.server.library.FailedReleaseStore
 import nzbcast.server.library.LibraryDatabase
 import nzbcast.server.library.UnavailableStore
-import nzbcast.server.module
+import nzbcast.server.configureServer
 import nzbcast.shared.playback.PlayTarget
 import java.nio.file.Path
 import kotlin.io.path.createDirectories
@@ -691,7 +691,7 @@ class SettingsPageTest {
             ),
         )
         application {
-            module(
+            configureServer(
                 dependencies = org.koin.dsl.module {
                     single { httpClient }
                     if (failedReleases != null) single { failedReleases }
