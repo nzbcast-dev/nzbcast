@@ -1,12 +1,10 @@
 package nzbcast.server.playback.segments
 
 import io.ktor.client.HttpClient
+import kotlinx.coroutines.CancellationException
 import nzbcast.api.MediaSegment
 import nzbcast.api.MediaSegmentKind
-import nzbcast.api.Outcome
-import nzbcast.server.catalog.CatalogService
-import nzbcast.shared.catalog.MediaType
-import nzbcast.shared.catalog.TitleDetail
+import nzbcast.server.catalog.tmdb.TmdbClient
 import nzbcast.shared.playback.PlayTarget
 
 /**
@@ -14,15 +12,35 @@ import nzbcast.shared.playback.PlayTarget
  * AniSkip (by TMDB -> MyAnimeList id).
  */
 class SegmentLookupService internal constructor(
-    private val detail: suspend (MediaType, Int) -> Outcome<TitleDetail>,
+    private val titleInfo: suspend (PlayTarget) -> TitleInfo?,
     private val introDb: IntroDbClient,
     private val aniSkip: AniSkipClient,
 ) {
+    internal data class TitleInfo(
+        val anime: Boolean,
+        val imdbId: String?,
+    )
+
     constructor(
-        catalog: CatalogService,
+        tmdb: TmdbClient,
         http: HttpClient,
     ) : this(
-        detail = catalog::detail,
+        titleInfo = { target ->
+            try {
+                val detail = when (target) {
+                    is PlayTarget.Movie -> tmdb.movie(target.tmdbId)
+                    is PlayTarget.Episode -> tmdb.show(target.tmdbId)
+                }
+                TitleInfo(
+                    anime = detail.isAnime,
+                    imdbId = detail.externalIds?.imdbId,
+                )
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (_: Exception) {
+                null
+            }
+        },
         introDb = IntroDbClient(http),
         aniSkip = AniSkipClient(http),
     )
@@ -31,13 +49,9 @@ class SegmentLookupService internal constructor(
         target: PlayTarget,
         durationSeconds: Double,
     ): List<MediaSegment> {
-        val outcome = when (target) {
-            is PlayTarget.Movie -> detail(MediaType.MOVIE, target.tmdbId)
-            is PlayTarget.Episode -> detail(MediaType.SHOW, target.tmdbId)
-        }
-        (val anime, val imdbId) = (outcome as? Outcome.Ok)?.value ?: return emptyList()
+        val info = titleInfo(target) ?: return emptyList()
 
-        val introDbSegments = imdbId
+        val introDbSegments = info.imdbId
             ?.takeIf { it.isNotBlank() }
             ?.let { id ->
                 introDb.segments(
@@ -50,7 +64,7 @@ class SegmentLookupService internal constructor(
         val episode = target as? PlayTarget.Episode ?: return introDbSegments
         val coveredKinds = introDbSegments.mapTo(mutableSetOf()) { it.kind }
         val hasIntroAndOutro = MediaSegmentKind.INTRO in coveredKinds && MediaSegmentKind.OUTRO in coveredKinds
-        if (!anime || hasIntroAndOutro) return introDbSegments
+        if (!info.anime || hasIntroAndOutro) return introDbSegments
 
         val aniSkipSegments = aniSkip.segments(
             episode = episode,

@@ -4,7 +4,6 @@ import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.cio.CIO
-import io.ktor.client.plugins.ResponseException
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.request.HttpRequestBuilder
@@ -17,19 +16,15 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
-import kotlinx.serialization.json.Json
+import nzbcast.server.LenientJson
 import nzbcast.server.catalog.ConnectionCheck
 import nzbcast.server.catalog.ConnectionCheckFailed
 import nzbcast.server.catalog.ConnectionCheckOk
 import nzbcast.server.catalog.TMDB_MEDIA_TYPE_MOVIE
 import nzbcast.server.catalog.TMDB_MEDIA_TYPE_TV
-import nzbcast.server.catalog.bodyAsTextSafe
+import nzbcast.server.getStatusAndBody
 import nzbcast.server.logs.redactedMessage
+import nzbcast.server.withRequestTimeout
 import nzbcast.shared.catalog.MediaType
 import nzbcast.shared.catalog.TitleOrder
 import nzbcast.shared.catalog.TitleSort
@@ -141,33 +136,28 @@ class TmdbClient(private val http: HttpClient) : Closeable {
             readToken: String,
             timeout: Duration = VERIFY_TIMEOUT,
         ): ConnectionCheck = try {
-            val [status, body] = withContext(http.engine.dispatcher) {
-                withTimeout(timeout) {
-                    try {
-                        val response = http.get(AUTH_URL) {
-                            header(
-                                key = HttpHeaders.Authorization,
-                                value = "$BEARER_PREFIX$readToken",
-                            )
-                        }
-                        response.status to response.bodyAsTextSafe()
-                    } catch (exception: ResponseException) {
-                        exception.response.status to exception.response.bodyAsTextSafe()
-                    }
+            http.withRequestTimeout(
+                timeout = timeout,
+                onTimeout = {
+                    ConnectionCheckFailed(message = "Timed out reaching TMDB after ${timeout.inWholeSeconds}s.")
+                },
+            ) {
+                val [status, body] = http.getStatusAndBody(AUTH_URL) {
+                    header(
+                        key = HttpHeaders.Authorization,
+                        value = "$BEARER_PREFIX$readToken",
+                    )
+                }
+                when {
+                    status.isSuccess() -> ConnectionCheckOk(message = "TMDB token verified.")
+                    status == HttpStatusCode.Unauthorized || status == HttpStatusCode.Forbidden ->
+                        ConnectionCheckFailed(message = "TMDB rejected the token (HTTP ${status.value}).")
+                    else -> ConnectionCheckFailed(
+                        message = "TMDB returned HTTP ${status.value}.",
+                        detail = body.takeIf { it.isNotBlank() },
+                    )
                 }
             }
-            when {
-                status.isSuccess() -> ConnectionCheckOk(message = "TMDB token verified.")
-                status == HttpStatusCode.Unauthorized || status == HttpStatusCode.Forbidden ->
-                    ConnectionCheckFailed(message = "TMDB rejected the token (HTTP ${status.value}).")
-                else -> ConnectionCheckFailed(
-                    message = "TMDB returned HTTP ${status.value}.",
-                    detail = body.takeIf { it.isNotBlank() },
-                )
-            }
-        } catch (_: TimeoutCancellationException) {
-            currentCoroutineContext().ensureActive()
-            ConnectionCheckFailed(message = "Timed out reaching TMDB after ${timeout.inWholeSeconds}s.")
         } catch (exception: CancellationException) {
             throw exception
         } catch (exception: Exception) {
@@ -179,7 +169,7 @@ class TmdbClient(private val http: HttpClient) : Closeable {
             engine: HttpClientEngine = CIO.create(),
         ) = HttpClient(engine) {
             expectSuccess = true
-            install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+            install(ContentNegotiation) { json(LenientJson) }
             defaultRequest {
                 url(BASE_URL)
                 bearerAuth(readToken)

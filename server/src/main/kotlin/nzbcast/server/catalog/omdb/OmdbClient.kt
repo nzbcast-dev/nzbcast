@@ -2,23 +2,18 @@ package nzbcast.server.catalog.omdb
 
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
-import io.ktor.client.plugins.ResponseException
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
-import kotlinx.serialization.json.Json
+import nzbcast.server.LenientJson
 import nzbcast.server.catalog.ConnectionCheck
 import nzbcast.server.catalog.ConnectionCheckFailed
 import nzbcast.server.catalog.ConnectionCheckOk
-import nzbcast.server.catalog.bodyAsTextSafe
+import nzbcast.server.getStatusAndBody
 import nzbcast.server.logs.redactedMessage
+import nzbcast.server.withRequestTimeout
 import nzbcast.shared.catalog.Ratings
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration
@@ -59,50 +54,45 @@ class OmdbClient(
 
     /** Checks whether [apiKey] is accepted by OMDb without touching the ratings cache. */
     suspend fun verify(timeout: Duration = VERIFY_TIMEOUT): ConnectionCheck = try {
-        val (status, body) = withContext(http.engine.dispatcher) {
-            withTimeout(timeout) {
-                try {
-                    val response = http.get(OMDB_URL) {
-                        parameter(
-                            key = QUERY_IMDB_ID,
-                            value = SAMPLE_IMDB_ID,
-                        )
-                        parameter(
-                            key = QUERY_API_KEY,
-                            value = apiKey,
-                        )
-                    }
-                    response.status to response.bodyAsTextSafe()
-                } catch (exception: ResponseException) {
-                    exception.response.status to exception.response.bodyAsTextSafe()
+        http.withRequestTimeout(
+            timeout = timeout,
+            onTimeout = {
+                ConnectionCheckFailed(message = "Timed out reaching OMDb after ${timeout.inWholeSeconds}s.")
+            },
+        ) {
+            val [status, body] = http.getStatusAndBody(OMDB_URL) {
+                parameter(
+                    key = QUERY_IMDB_ID,
+                    value = SAMPLE_IMDB_ID,
+                )
+                parameter(
+                    key = QUERY_API_KEY,
+                    value = apiKey,
+                )
+            }
+            val parsed = runCatching { LenientJson.decodeFromString<OmdbResponse>(body) }.getOrNull()
+            if (!status.isSuccess()) {
+                val error = parsed?.error?.takeIf { it.isNotBlank() }
+                val message = when {
+                    error != null -> error
+                    status == HttpStatusCode.Unauthorized || status == HttpStatusCode.Forbidden ->
+                        "OMDb rejected the API key (HTTP ${status.value})."
+                    else -> "OMDb returned HTTP ${status.value}."
                 }
+                return@withRequestTimeout ConnectionCheckFailed(message = message)
+            }
+            when {
+                parsed?.response.equals(
+                    other = RESPONSE_TRUE,
+                    ignoreCase = true,
+                ) -> ConnectionCheckOk(message = "OMDb API key verified.")
+                parsed?.response.equals(
+                    other = RESPONSE_FALSE,
+                    ignoreCase = true,
+                ) -> ConnectionCheckFailed(message = parsed?.error ?: "OMDb rejected the API key.")
+                else -> ConnectionCheckFailed(message = "Unexpected response from OMDb.")
             }
         }
-        val parsed = runCatching { VERIFY_JSON.decodeFromString<OmdbResponse>(body) }.getOrNull()
-        if (!status.isSuccess()) {
-            val error = parsed?.error?.takeIf { it.isNotBlank() }
-            val message = when {
-                error != null -> error
-                status == HttpStatusCode.Unauthorized || status == HttpStatusCode.Forbidden ->
-                    "OMDb rejected the API key (HTTP ${status.value})."
-                else -> "OMDb returned HTTP ${status.value}."
-            }
-            return ConnectionCheckFailed(message = message)
-        }
-        when {
-            parsed?.response.equals(
-                other = RESPONSE_TRUE,
-                ignoreCase = true,
-            ) -> ConnectionCheckOk(message = "OMDb API key verified.")
-            parsed?.response.equals(
-                other = RESPONSE_FALSE,
-                ignoreCase = true,
-            ) -> ConnectionCheckFailed(message = parsed?.error ?: "OMDb rejected the API key.")
-            else -> ConnectionCheckFailed(message = "Unexpected response from OMDb.")
-        }
-    } catch (_: TimeoutCancellationException) {
-        currentCoroutineContext().ensureActive()
-        ConnectionCheckFailed(message = "Timed out reaching OMDb after ${timeout.inWholeSeconds}s.")
     } catch (exception: CancellationException) {
         throw exception
     } catch (exception: Exception) {
@@ -117,7 +107,6 @@ class OmdbClient(
         private const val RESPONSE_TRUE = "True"
         private const val RESPONSE_FALSE = "False"
         val VERIFY_TIMEOUT: Duration = 10.seconds
-        private val VERIFY_JSON = Json { ignoreUnknownKeys = true }
     }
 }
 

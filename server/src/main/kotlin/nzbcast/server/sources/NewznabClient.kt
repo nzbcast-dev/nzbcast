@@ -6,12 +6,8 @@ import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
 import io.ktor.client.statement.readRawBytes
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
 import nzbcast.server.logs.redactedMessage
+import nzbcast.server.withRequestTimeout
 import nzbcast.shared.IndexerStatus
 import org.w3c.dom.Element
 import java.io.IOException
@@ -88,7 +84,7 @@ class NewznabClient(
 
     private suspend fun search(vararg params: Pair<String, String>): List<NewznabItem> = withRequestTimeout {
         val xml = http.get(baseUrl) {
-            params.forEach { (name, value) ->
+            params.forEach { [name, value] ->
                 parameter(
                     key = name,
                     value = value,
@@ -106,19 +102,16 @@ class NewznabClient(
         parseNewznab(xml)
     }
 
-    private suspend fun <T> withRequestTimeout(block: suspend () -> T): T = try {
-        withContext(http.engine.dispatcher) {
-            withTimeout(timeout) {
-                block()
-            }
-        }
-    } catch (exception: TimeoutCancellationException) {
-        currentCoroutineContext().ensureActive()
-        throw IOException(
-            "Indexer request timed out after ${timeout.inWholeSeconds}s",
-            exception,
-        )
-    }
+    private suspend fun <T> withRequestTimeout(block: suspend () -> T): T = http.withRequestTimeout(
+        timeout = timeout,
+        onTimeout = { exception ->
+            throw IOException(
+                "Indexer request timed out after ${timeout.inWholeSeconds}s",
+                exception,
+            )
+        },
+        block = block,
+    )
 
     private companion object {
         const val PARAM_TYPE = "t"

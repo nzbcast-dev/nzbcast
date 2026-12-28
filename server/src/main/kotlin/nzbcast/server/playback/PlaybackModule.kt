@@ -41,7 +41,7 @@ internal fun playbackModule(
     }
     single {
         SegmentLookupService(
-            catalog = get(),
+            tmdb = get(),
             http = get(),
         )
     }

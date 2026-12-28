@@ -1,20 +1,9 @@
 package nzbcast.server.playback.segments
 
 import io.ktor.client.HttpClient
-import io.ktor.client.plugins.ResponseException
-import io.ktor.client.request.get
 import io.ktor.client.request.parameter
-import io.ktor.client.statement.bodyAsText
-import io.ktor.http.HttpStatusCode
-import io.ktor.http.isSuccess
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
-import kotlinx.serialization.json.Json
 import nzbcast.api.MediaSegment
+import nzbcast.server.fetchJsonOrNull
 import nzbcast.shared.playback.PlayTarget
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration
@@ -57,53 +46,34 @@ internal class IntroDbClient(
     private suspend fun fetch(
         imdbId: String,
         target: PlayTarget,
-    ): List<MediaSegment>? = try {
-        withContext(http.engine.dispatcher) {
-            withTimeout(timeout) {
-                val response = http.get(SEGMENTS_URL) {
+    ): List<MediaSegment>? = http.fetchJsonOrNull<IntroDbResponse, List<MediaSegment>>(
+        url = SEGMENTS_URL,
+        timeout = timeout,
+        onNotFound = emptyList(),
+        request = {
+            parameter(
+                key = QUERY_IMDB_ID,
+                value = imdbId,
+            )
+            when (target) {
+                is PlayTarget.Episode -> {
                     parameter(
-                        key = QUERY_IMDB_ID,
-                        value = imdbId,
+                        key = QUERY_SEASON,
+                        value = target.season,
                     )
-                    when (target) {
-                        is PlayTarget.Episode -> {
-                            parameter(
-                                key = QUERY_SEASON,
-                                value = target.season,
-                            )
-                            parameter(
-                                key = QUERY_EPISODE,
-                                value = target.episode,
-                            )
-                        }
-                        is PlayTarget.Movie -> parameter(
-                            key = QUERY_IS_MOVIE,
-                            value = true,
-                        )
-                    }
+                    parameter(
+                        key = QUERY_EPISODE,
+                        value = target.episode,
+                    )
                 }
-
-                if (response.status == HttpStatusCode.NotFound) return@withTimeout emptyList()
-                if (!response.status.isSuccess()) return@withTimeout null
-
-                val body = response.bodyAsText()
-                val parsed = runCatching {
-                    RESPONSE_JSON.decodeFromString<IntroDbResponse>(body)
-                }.getOrNull() ?: return@withTimeout null
-
-                parsed.toMediaSegments()
+                is PlayTarget.Movie -> parameter(
+                    key = QUERY_IS_MOVIE,
+                    value = true,
+                )
             }
-        }
-    } catch (exception: ResponseException) {
-        if (exception.response.status == HttpStatusCode.NotFound) emptyList() else null
-    } catch (_: TimeoutCancellationException) {
-        currentCoroutineContext().ensureActive()
-        null
-    } catch (exception: CancellationException) {
-        throw exception
-    } catch (_: Exception) {
-        null
-    }
+        },
+        transform = IntroDbResponse::toMediaSegments,
+    )
 
     companion object {
         private const val SEGMENTS_URL = "https://api.introdb.app/segments"
@@ -112,6 +82,5 @@ internal class IntroDbClient(
         private const val QUERY_EPISODE = "episode"
         private const val QUERY_IS_MOVIE = "is_movie"
         private val DEFAULT_TIMEOUT: Duration = 5.seconds
-        private val RESPONSE_JSON = Json { ignoreUnknownKeys = true }
     }
 }

@@ -11,11 +11,7 @@ import io.ktor.http.headersOf
 import kotlinx.coroutines.test.runTest
 import nzbcast.api.MediaSegment
 import nzbcast.api.MediaSegmentKind
-import nzbcast.api.Outcome
-import nzbcast.shared.catalog.MediaType
-import nzbcast.shared.catalog.Ratings
-import nzbcast.shared.catalog.TitleDetail
-import nzbcast.shared.catalog.TitleSummary
+import nzbcast.server.catalog.tmdb.TmdbClient
 import nzbcast.shared.playback.PlayTarget
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -54,12 +50,10 @@ class SegmentLookupServiceTest {
             },
         )
         val service = SegmentLookupService(
-            detail = { _, _ ->
-                Outcome.Ok(
-                    sampleDetail(
-                        imdbId = "tt9999999",
-                        anime = true,
-                    ),
+            titleInfo = {
+                SegmentLookupService.TitleInfo(
+                    anime = true,
+                    imdbId = "tt9999999",
                 )
             },
             introDb = IntroDbClient(http),
@@ -99,12 +93,10 @@ class SegmentLookupServiceTest {
             },
         )
         val service = SegmentLookupService(
-            detail = { _, _ ->
-                Outcome.Ok(
-                    sampleDetail(
-                        imdbId = "tt1111111",
-                        anime = false,
-                    ),
+            titleInfo = {
+                SegmentLookupService.TitleInfo(
+                    anime = false,
+                    imdbId = "tt1111111",
                 )
             },
             introDb = IntroDbClient(http),
@@ -124,28 +116,65 @@ class SegmentLookupServiceTest {
         assertEquals(false, aniSkipCalled)
     }
 
-    private fun sampleDetail(
-        imdbId: String?,
-        anime: Boolean,
-    ): TitleDetail = TitleDetail(
-        summary = TitleSummary(
-            tmdbId = 77,
-            type = MediaType.SHOW,
-            name = "Sample Show",
-            year = 2024,
-            posterUrl = null,
-        ),
-        overview = "",
-        runtimeMinutes = 24,
-        genres = emptyList(),
-        anime = anime,
-        backdropUrl = null,
-        imdbId = imdbId,
-        ratings = Ratings(
-            rottenTomatoesPercent = null,
-            imdbRating = null,
-        ),
-        similar = emptyList(),
-        seasons = emptyList(),
-    )
+    @Test
+    fun `queries TmdbClient directly and returns empty when TMDB fails`() = runTest {
+        val tmdb = TmdbClient(
+            TmdbClient.httpClient(
+                readToken = "token",
+                engine = MockEngine { request ->
+                    when (request.url.encodedPath) {
+                        "/3/tv/77" -> respond(
+                            content = """
+                                {
+                                  "id": 77,
+                                  "name": "Sample Show",
+                                  "original_language": "ja",
+                                  "genres": [{"id": 16, "name": "Animation"}],
+                                  "external_ids": {"imdb_id": "tt9999999"}
+                                }
+                            """.trimIndent(),
+                            status = HttpStatusCode.OK,
+                            headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                        )
+                        else -> respondError(HttpStatusCode.ServiceUnavailable)
+                    }
+                },
+            ),
+        )
+        val http = HttpClient(
+            MockEngine { request ->
+                when (request.url.host) {
+                    "api.introdb.app" -> respond(
+                        content = """{"intro": {"start_sec": 5.0, "end_sec": 95.0}}""",
+                        status = HttpStatusCode.OK,
+                        headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                    )
+                    else -> respondError(HttpStatusCode.NotFound)
+                }
+            },
+        )
+        val service = SegmentLookupService(
+            tmdb = tmdb,
+            http = http,
+        )
+
+        val okSegments = service.segments(
+            target = PlayTarget.Episode(
+                tmdbId = 77,
+                season = 1,
+                episode = 1,
+            ),
+            durationSeconds = 1420.0,
+        )
+        assertEquals(
+            expected = listOf(MediaSegment(MediaSegmentKind.INTRO, 5.0, 95.0)),
+            actual = okSegments,
+        )
+
+        val failedSegments = service.segments(
+            target = PlayTarget.Movie(tmdbId = 999),
+            durationSeconds = 5400.0,
+        )
+        assertEquals(emptyList(), failedSegments)
+    }
 }
