@@ -1,8 +1,8 @@
 package nzbcast.server.sources
 
-private val LEADING_BRACKET = Regex("""^\s*\[([^\]\r\n]+)]""")
+private val LEADING_BRACKET = Regex("""^\s*\[([^]\r\n]+)]""")
 private val TRAILING_EXTENSION = Regex("""(?i)\.(mkv|mp4|avi|ts|m4v|webm|nzb)$""")
-private val TRAILING_BRACKETED = Regex("""\s*(\[[^\]\r\n]*]|\([^)\r\n]*\))\s*$""")
+private val TRAILING_BRACKETED = Regex("""\s*(\[[^]\r\n]*]|\([^)\r\n]*\))\s*$""")
 private val TRAILING_UPLOADER_SUFFIX = Regex(
     """(?i)(?<=\S)-(xpost|postbot|obfuscated|scrambled|asrequested|rp)$""",
 )
@@ -87,15 +87,18 @@ private val IGNORED_BRACKET_TAGS = COMMON_MEDIA_TAGS + setOf(
 private val IGNORED_HYPHEN_SUFFIXES = COMMON_MEDIA_TAGS
 
 /**
- * Parses a normalized lowercase release group from [releaseName]: either a leading bracket tag (`[GroupA]`) or a
+ * Parses the release group from [releaseName] in its original case: either a leading bracket tag (`[GroupA]`) or a
  * trailing hyphen suffix (`-GroupB`). Returns null for groupless or obfuscated names.
  */
-internal fun parseReleaseGroup(releaseName: String): String? {
+internal fun parseReleaseGroupName(releaseName: String): String? {
     val trimmed = releaseName.trim()
     if (trimmed.isEmpty()) return null
     leadingBracketGroup(trimmed)?.let { return it }
     return trailingHyphenGroup(trimmed)
 }
+
+/** Parses a normalized lowercase release group from [releaseName] for matching across releases. */
+internal fun parseReleaseGroup(releaseName: String): String? = parseReleaseGroupName(releaseName)?.lowercase()
 
 private fun leadingBracketGroup(releaseName: String): String? {
     var rest = releaseName
@@ -103,7 +106,7 @@ private fun leadingBracketGroup(releaseName: String): String? {
         val match = LEADING_BRACKET.find(rest) ?: return null
         val candidate = match.groupValues[1].trim()
         rest = rest.substring(match.range.last + 1)
-        if (isValidBracketGroup(candidate)) return candidate.lowercase()
+        if (isValidBracketGroup(candidate)) return candidate
     }
 }
 
@@ -144,5 +147,5 @@ private fun trailingHyphenGroup(releaseName: String): String? {
     if (HEX_HASH.matches(lower)) return null
     if (RESOLUTION_TAG.matches(lower)) return null
     if (BIT_DEPTH_TAG.matches(lower)) return null
-    return lower
+    return candidate
 }

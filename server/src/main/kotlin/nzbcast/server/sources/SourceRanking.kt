@@ -31,7 +31,9 @@ private val MULTI_LANGUAGE = Regex("""(?i)\b(MULTi|DUAL)\b""")
  * the first that lists it. Throws the first indexer's failure only when none answered.
  */
 internal fun mergeResults(perIndexer: List<Result<List<NewznabItem>>>): List<NewznabItem> {
-    if (perIndexer.isNotEmpty() && perIndexer.all { it.isFailure }) perIndexer.first().getOrThrow()
+    if (perIndexer.isNotEmpty() && perIndexer.all { it.isFailure }) {
+        perIndexer.first().exceptionOrNull()?.let { throw it }
+    }
     // ponytail: duplicates go by title, so a live repost named like a dead post is dropped; compare NZB contents
     // if that turns out to matter.
     return perIndexer
@@ -82,12 +84,13 @@ internal fun rankSources(
                 sizeBytes = item.sizeBytes,
                 ageDays = item.published?.let { Duration.between(it, now).toDays().toInt() },
                 resolution = RESOLUTION.find(item.title)?.groupValues?.get(1)?.toInt(),
+                releaseGroup = parseReleaseGroupName(item.title),
                 previouslyFailed = item.guid in failedIds,
             )
         }
         .sortedWith(
             compareBy<Source> { it.previouslyFailed }
-                .thenBy { preferred != null && parseReleaseGroup(it.releaseName) != preferred }
+                .thenBy { preferred != null && it.releaseGroup?.lowercase() != preferred }
                 .thenBy {
                     languageRank(
                         tags = releaseTags(it.releaseName),

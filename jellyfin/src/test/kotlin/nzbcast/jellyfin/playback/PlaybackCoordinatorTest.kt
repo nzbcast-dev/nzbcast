@@ -159,9 +159,25 @@ class PlaybackCoordinatorTest {
         core.probes["stream1"] = probed
         core.trackChoices[probed] = tracks
         core.sourcesByTarget[movie] = listOf(
-            source(id = "source1", name = "Sample.Movie.2160p.GroupA", sizeBytes = 8_000_000_000L),
-            source(id = "source2", name = "Sample.Movie.1080p.GroupB", sizeBytes = 4_000_000_000L),
-            source(id = "source3", name = "Sample.Movie.Dead.GroupC", sizeBytes = 3_000_000_000L, failed = true),
+            source(
+                id = "source1",
+                name = "Sample.Movie.2160p-GroupA",
+                sizeBytes = 8_000_000_000L,
+                releaseGroup = "GroupA",
+            ),
+            source(
+                id = "source2",
+                name = "Sample.Movie.1080p-GroupB",
+                sizeBytes = 4_000_000_000L,
+                releaseGroup = "GroupB",
+            ),
+            source(
+                id = "source3",
+                name = "Sample.Movie.Dead-GroupC",
+                sizeBytes = 3_000_000_000L,
+                releaseGroup = "GroupC",
+                failed = true,
+            ),
         )
 
         val response = assertNotNull(
@@ -174,7 +190,7 @@ class PlaybackCoordinatorTest {
         assertEquals(2, response.mediaSources.size)
         assertEquals("Release 1", response.mediaSources[0].name)
         assertTrue(response.mediaSources[0].mediaStreams.isNotEmpty())
-        assertEquals("Sample.Movie.1080p.GroupB", response.mediaSources[1].name)
+        assertEquals("1080p · 4.0 GB · GroupB", response.mediaSources[1].name)
         assertEquals(4_000_000_000L, response.mediaSources[1].size)
         assertTrue(response.mediaSources[1].mediaStreams.isEmpty())
     }
@@ -188,8 +204,18 @@ class PlaybackCoordinatorTest {
         core.trackChoices[probed1] = tracks
         core.trackChoices[probed2] = tracks
         core.sourcesByTarget[movie] = listOf(
-            source(id = "source1", name = "Sample.Movie.2160p.GroupA", sizeBytes = 8_000_000_000L),
-            source(id = "source2", name = "Sample.Movie.1080p.GroupB", sizeBytes = 4_000_000_000L),
+            source(
+                id = "source1",
+                name = "Sample.Movie.2160p.GroupA",
+                sizeBytes = 8_000_000_000L,
+                releaseGroup = "GroupA",
+            ),
+            source(
+                id = "source2",
+                name = "Sample.Movie.1080p.GroupB",
+                sizeBytes = 4_000_000_000L,
+                releaseGroup = "GroupB",
+            ),
         )
 
         val initial = assertNotNull(
@@ -209,7 +235,7 @@ class PlaybackCoordinatorTest {
         )
 
         assertEquals(alternateId, switched.mediaSources[0].id)
-        assertEquals("Sample.Movie.1080p.GroupB", switched.mediaSources[0].name)
+        assertEquals("1080p · 4.0 GB · GroupB", switched.mediaSources[0].name)
         assertEquals("source2", core.plays.last().sourceId)
         assertEquals(initial.mediaSources[0].id, switched.mediaSources[1].id)
         assertNotEquals(initial.playSessionId, switched.playSessionId)
@@ -241,6 +267,30 @@ class PlaybackCoordinatorTest {
         assertEquals("source2", core.plays.single().sourceId)
     }
 
+    @Test
+    fun `availableSources caps at top five non-failed releases with compact labels`() = runBlocking {
+        core.sourcesByTarget[movie] = (1..7).map { index ->
+            source(
+                id = "source$index",
+                name = "Sample.Movie.1080p-Group$index",
+                sizeBytes = index * 1_000_000_000L,
+                releaseGroup = "Group$index",
+            )
+        }
+
+        val available = assertNotNull(
+            coordinator.availableSources(
+                itemId = movieItemId,
+                target = movie,
+                runTimeTicks = null,
+            ),
+        )
+
+        assertEquals(5, available.size)
+        assertEquals("1080p · 1.0 GB · Group1", available.first().name)
+        assertEquals("1080p · 5.0 GB · Group5", available.last().name)
+    }
+
     private fun media(durationSeconds: Double) = ProbedMedia(
         container = "matroska,webm",
         video = MediaTrack.Video(
@@ -255,6 +305,7 @@ class PlaybackCoordinatorTest {
         id: String,
         name: String,
         sizeBytes: Long,
+        releaseGroup: String? = null,
         failed: Boolean = false,
     ) = Source(
         id = id,
@@ -262,6 +313,7 @@ class PlaybackCoordinatorTest {
         sizeBytes = sizeBytes,
         ageDays = 10,
         resolution = 1080,
+        releaseGroup = releaseGroup,
         previouslyFailed = failed,
     )
 }

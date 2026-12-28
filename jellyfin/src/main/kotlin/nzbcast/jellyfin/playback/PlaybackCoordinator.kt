@@ -10,6 +10,7 @@ import nzbcast.jellyfin.playback.segments.MediaSegmentPage
 import nzbcast.jellyfin.playback.segments.MediaSegmentType
 import nzbcast.jellyfin.playback.segments.toMediaSegments
 import nzbcast.jellyfin.playback.source.MediaSourceInfo
+import nzbcast.jellyfin.playback.source.compactLabel
 import nzbcast.jellyfin.playback.source.toMediaSource
 import nzbcast.jellyfin.title
 import nzbcast.jellyfin.titleKey
@@ -20,6 +21,7 @@ import nzbcast.shared.playback.PlayResult
 import nzbcast.shared.playback.PlayTarget
 
 private const val MAX_REJECTED_RELEASES = 5
+private const val MAX_DETAIL_SOURCES = 5
 private const val MAX_EXPOSED_SOURCES = 15
 
 /**
@@ -30,6 +32,33 @@ internal class PlaybackCoordinator(
     private val core: NzbCore,
     private val sessions: PlaybackSessions,
 ) {
+    /**
+     * Top ranked unprobed sources for [target], capped to keep client item-detail menus concise. Returns null when
+     * no releases are available or indexers cannot be reached, so callers keep a placeholder source.
+     */
+    suspend fun availableSources(
+        itemId: String,
+        target: PlayTarget,
+        runTimeTicks: Long?,
+    ): List<MediaSourceInfo>? {
+        val ranked = (core.sources(target) as? Outcome.Ok)?.value
+            ?.filterNot { it.previouslyFailed }
+            ?.take(MAX_DETAIL_SOURCES)
+            ?: return null
+        if (ranked.isEmpty()) return null
+
+        return sessions.registerSources(
+            target = target,
+            sources = ranked,
+        ).map { [mediaSourceId, source] ->
+            source.toMediaSource(
+                itemId = itemId,
+                mediaSourceId = mediaSourceId,
+                runTimeTicks = runTimeTicks,
+            )
+        }
+    }
+
     /**
      * Picks (or switches to) a playable release for [target] and returns it probed first, followed by unprobed
      * alternate ranked releases so clients can switch sources in-player.
@@ -291,7 +320,7 @@ internal class PlaybackCoordinator(
                 target = request.target,
                 sourceId = started.source.id,
             ),
-            releaseName = started.source.releaseName,
+            releaseName = started.source.compactLabel(),
             title = title,
         )
         sessions.activate(

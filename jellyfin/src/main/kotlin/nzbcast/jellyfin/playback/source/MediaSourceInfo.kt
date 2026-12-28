@@ -84,7 +84,7 @@ internal fun Source.toMediaSource(
     runTimeTicks: Long?,
 ): MediaSourceInfo = MediaSourceInfo(
     id = mediaSourceId,
-    name = releaseName,
+    name = compactLabel(),
     container = MediaContainer.MKV,
     runTimeTicks = runTimeTicks,
     mediaStreams = emptyList(),
@@ -96,3 +96,22 @@ internal fun Source.toMediaSource(
     size = sizeBytes,
     supportsProbing = true,
 )
+
+private const val BYTES_PER_MB = 1_000_000.0
+private const val BYTES_PER_GB = 1_000_000_000.0
+
+/** Short display label for client menus, e.g. "2160p - 4.2 GB - GroupA". */
+internal fun Source.compactLabel(): String {
+    val parts = buildList {
+        resolution?.let { add("${it}p") }
+        formatBytes(sizeBytes)?.let { add(it) }
+        releaseGroup?.takeIf { it.isNotBlank() }?.let { add(it) }
+    }
+    return parts.joinToString(" · ").ifEmpty { releaseName }
+}
+
+private fun formatBytes(bytes: Long): String? = when {
+    bytes < BYTES_PER_MB -> null
+    bytes >= BYTES_PER_GB -> "%.1f GB".format(bytes / BYTES_PER_GB)
+    else -> "%.0f MB".format(bytes / BYTES_PER_MB)
+}

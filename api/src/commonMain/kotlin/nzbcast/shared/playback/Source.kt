@@ -10,5 +10,6 @@ data class Source(
     val sizeBytes: Long,
     val ageDays: Int?,
     val resolution: Int?,
+    val releaseGroup: String? = null,
     val previouslyFailed: Boolean,
 )

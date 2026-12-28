@@ -54,6 +54,18 @@ class ReleaseGroupTest {
     }
 
     @Test
+    fun `parseReleaseGroupName preserves original casing`() {
+        assertEquals(
+            expected = "GroupA",
+            actual = parseReleaseGroupName("[GroupA] Sample Show - 01 (1080p) [A1B2C3D4].mkv"),
+        )
+        assertEquals(
+            expected = "TeamAlpha",
+            actual = parseReleaseGroupName("Show.S01E01.1080p.WEB-DL.DDP5.1.H.264-TeamAlpha.mkv"),
+        )
+    }
+
+    @Test
     fun `ignores non-group suffixes, hyphenated titles, and obfuscated names`() {
         assertNull(parseReleaseGroup("Show.S01E01.1080p.WEB-DL"))
         assertNull(parseReleaseGroup("Show.S01E01.1080p.Blu-Ray"))
