@@ -101,6 +101,7 @@ fun serverModule(
             frontendSettings = FrontendSettings(
                 serverName = settings.serverName,
                 animeLibraryEnabled = settings.animeLibraryEnabled,
+                externalSegmentsEnabled = settings.externalSegmentsEnabled,
                 fallbackOutroEnabled = settings.fallbackOutroEnabled,
             ),
         )

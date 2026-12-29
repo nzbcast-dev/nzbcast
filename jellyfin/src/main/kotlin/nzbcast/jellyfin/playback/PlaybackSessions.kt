@@ -2,6 +2,7 @@ package nzbcast.jellyfin.playback
 
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import nzbcast.api.MediaChapter
 import nzbcast.api.NzbCore
 import nzbcast.shared.playback.PlayTarget
 import nzbcast.shared.playback.Source
@@ -74,6 +75,20 @@ internal class PlaybackSessions(
     ) {
         activeStreams[target] = stream
     }
+
+    /** Attaches probed [chapters] to the active stream for [target] when its [streamId] still matches. */
+    fun recordChapters(
+        target: PlayTarget,
+        streamId: String,
+        chapters: List<MediaChapter>,
+    ) {
+        activeStreams.computeIfPresent(target) { _, current ->
+            if (current.streamId == streamId) current.copy(chapters = chapters) else current
+        }
+    }
+
+    /** Probed chapters for the active stream of [target], or empty when none is active or probed. */
+    fun chapters(target: PlayTarget): List<MediaChapter> = active(target)?.chapters.orEmpty()
 
     /** Clears and returns the active stream for [target], if any. */
     fun clear(target: PlayTarget): ActiveStream? = activeStreams.remove(target)

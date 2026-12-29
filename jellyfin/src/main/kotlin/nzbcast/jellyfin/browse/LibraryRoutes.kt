@@ -19,6 +19,7 @@ import nzbcast.jellyfin.items.JellyfinItem
 import nzbcast.jellyfin.items.MovieItem
 import nzbcast.jellyfin.items.SeasonItem
 import nzbcast.jellyfin.items.images.ItemImages
+import nzbcast.jellyfin.items.toChapterInfos
 import nzbcast.jellyfin.items.types.BaseItemKind
 import nzbcast.jellyfin.playTarget
 import nzbcast.jellyfin.playback.PlaybackCoordinator
@@ -108,26 +109,33 @@ internal class LibraryRoutes(
             if ((lookup.item as? SeasonItem)?.childCount == 0) {
                 ItemLookup.Missing
             } else {
-                ItemLookup.Found(lookup.item.withAvailableSources(ref))
+                ItemLookup.Found(lookup.item.withPlaybackData(ref))
             }
         }
         ItemLookup.Missing -> ItemLookup.Missing
         ItemLookup.Unavailable -> ItemLookup.Unavailable
     }
 
-    private suspend fun JellyfinItem.withAvailableSources(ref: ItemRef): JellyfinItem {
+    private suspend fun JellyfinItem.withPlaybackData(ref: ItemRef): JellyfinItem {
         val target = ref.playTarget() ?: return this
+        val chapters = playback.probedChapters(target).toChapterInfos().ifEmpty { null }
         return when (this) {
-            is EpisodeItem -> playback.availableSources(
-                itemId = id,
-                target = target,
-                runTimeTicks = runTimeTicks,
-            )?.let { copy(mediaSources = it) } ?: this
-            is MovieItem -> playback.availableSources(
-                itemId = id,
-                target = target,
-                runTimeTicks = runTimeTicks,
-            )?.let { copy(mediaSources = it) } ?: this
+            is EpisodeItem -> copy(
+                mediaSources = playback.availableSources(
+                    itemId = id,
+                    target = target,
+                    runTimeTicks = runTimeTicks,
+                ) ?: mediaSources,
+                chapters = chapters,
+            )
+            is MovieItem -> copy(
+                mediaSources = playback.availableSources(
+                    itemId = id,
+                    target = target,
+                    runTimeTicks = runTimeTicks,
+                ) ?: mediaSources,
+                chapters = chapters,
+            )
             else -> this
         }
     }

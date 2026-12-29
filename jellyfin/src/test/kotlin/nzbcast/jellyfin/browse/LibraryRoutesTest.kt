@@ -2,10 +2,15 @@ package nzbcast.jellyfin.browse
 
 import kotlinx.coroutines.runBlocking
 import nzbcast.api.FrontendSettings
+import nzbcast.api.MediaChapter
+import nzbcast.api.MediaTrack
+import nzbcast.api.ProbedMedia
+import nzbcast.api.TrackChoice
 import nzbcast.jellyfin.FakeCore
 import nzbcast.jellyfin.ItemRef
 import nzbcast.jellyfin.browse.query.ItemsQuery
 import nzbcast.jellyfin.id
+import nzbcast.jellyfin.items.ChapterInfo
 import nzbcast.jellyfin.items.EpisodeItem
 import nzbcast.jellyfin.items.MovieItem
 import nzbcast.jellyfin.items.SeriesItem
@@ -24,6 +29,7 @@ import nzbcast.shared.playback.Source
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 
 class LibraryRoutesTest {
     private val core = FakeCore()
@@ -257,4 +263,59 @@ class LibraryRoutesTest {
             )
             assertEquals(listOf("Episode 1"), resume.map { it.name })
         }
+
+    @Test
+    fun `itemDetail attaches probed chapters once PlaybackInfo has probed the movie`() = runBlocking {
+        core.addTitle(
+            type = MediaType.MOVIE,
+            tmdbId = 77,
+            name = "Sample Movie",
+        )
+        val ref = ItemRef.Movie(77)
+        val target = PlayTarget.Movie(77)
+
+        val beforeProbe = assertIs<MovieItem>(assertIs<ItemLookup.Found>(routes.itemDetail(ref)).item)
+        assertNull(beforeProbe.chapters)
+
+        val media = ProbedMedia(
+            container = "matroska,webm",
+            video = MediaTrack.Video(
+                index = 0,
+                codec = "h264",
+            ),
+            audio = listOf(
+                MediaTrack.Audio(
+                    index = 1,
+                    codec = "aac",
+                    language = "eng",
+                ),
+            ),
+            durationSeconds = 3600.0,
+            chapters = listOf(
+                MediaChapter(title = "Opening", startSeconds = 0.0, endSeconds = 120.0),
+                MediaChapter(title = "Act Two", startSeconds = 120.0, endSeconds = 3600.0),
+            ),
+        )
+        core.probes["stream1"] = media
+        core.trackChoices[media] = TrackChoice(
+            audioIndex = 1,
+            subtitleIndex = null,
+        )
+        PlaybackCoordinator(
+            core = core,
+            sessions = sessions,
+        ).playbackInfo(
+            itemId = ref.id(),
+            target = target,
+        )
+
+        val afterProbe = assertIs<MovieItem>(assertIs<ItemLookup.Found>(routes.itemDetail(ref)).item)
+        assertEquals(
+            expected = listOf(
+                ChapterInfo(startPositionTicks = 0L, name = "Opening"),
+                ChapterInfo(startPositionTicks = 1_200_000_000L, name = "Act Two"),
+            ),
+            actual = afterProbe.chapters,
+        )
+    }
 }

@@ -51,6 +51,7 @@ internal fun ProbedMedia.toMediaSource(
     sourceId: String = itemId,
     name: String = itemId,
     tracks: TrackChoice,
+    hasSegments: Boolean = false,
 ): MediaSourceInfo {
     val normalizedContainer = when {
         MediaContainer.MATROSKA in container -> MediaContainer.MKV
@@ -74,6 +75,7 @@ internal fun ProbedMedia.toMediaSource(
         ),
         size = sizeBytes,
         bitrate = bitRate,
+        hasSegments = hasSegments,
     )
 }
 
@@ -82,6 +84,7 @@ internal fun Source.toMediaSource(
     itemId: String,
     mediaSourceId: String,
     runTimeTicks: Long?,
+    hasSegments: Boolean = false,
 ): MediaSourceInfo = MediaSourceInfo(
     id = mediaSourceId,
     name = compactLabel(),
@@ -95,6 +98,7 @@ internal fun Source.toMediaSource(
     ),
     size = sizeBytes,
     supportsProbing = true,
+    hasSegments = hasSegments,
 )
 
 private const val BYTES_PER_MB = 1_000_000.0

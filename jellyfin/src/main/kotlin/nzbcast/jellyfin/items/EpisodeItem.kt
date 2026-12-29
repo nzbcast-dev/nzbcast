@@ -48,6 +48,8 @@ internal data class EpisodeItem(
     override val userData: UserItemDataDto? = null,
     /** Placeholder until PlaybackInfo picks and probes a release. */
     val mediaSources: List<MediaSourceInfo>? = null,
+    /** Probed chapter markers when a stream for this episode is active. */
+    val chapters: List<ChapterInfo>? = null,
 ) : JellyfinItem {
     override val kind: BaseItemKind get() = BaseItemKind.EPISODE
 }

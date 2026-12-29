@@ -1,7 +1,9 @@
 package nzbcast.jellyfin.playback
 
+import nzbcast.api.MediaChapter
 import nzbcast.api.NzbCore
 import nzbcast.api.Outcome
+import nzbcast.api.ProbedMedia
 import nzbcast.api.TrackChoice
 import nzbcast.jellyfin.TICKS_PER_SECOND
 import nzbcast.jellyfin.itemRef
@@ -47,6 +49,8 @@ internal class PlaybackCoordinator(
             ?: return null
         if (ranked.isEmpty()) return null
 
+        val settings = core.frontendSettings()
+        val alternatesHaveSegments = settings.externalSegmentsEnabled || settings.fallbackOutroEnabled
         return sessions.registerSources(
             target = target,
             sources = ranked,
@@ -55,6 +59,7 @@ internal class PlaybackCoordinator(
                 itemId = itemId,
                 mediaSourceId = mediaSourceId,
                 runTimeTicks = runTimeTicks,
+                hasSegments = alternatesHaveSegments,
             )
         }
     }
@@ -84,11 +89,22 @@ internal class PlaybackCoordinator(
             playable(target)
         } ?: return null
 
+        sessions.recordChapters(
+            target = target,
+            streamId = release.streamId,
+            chapters = release.media.chapters,
+        )
+        val hasSegments = hasSegmentsFor(
+            itemId = itemId,
+            target = target,
+            media = release.media,
+        )
         val activeSource = release.media.toMediaSource(
             itemId = itemId,
             sourceId = release.mediaSourceId,
             name = release.name?.takeIf { it.isNotBlank() } ?: itemId,
             tracks = release.tracks,
+            hasSegments = hasSegments,
         )
         val alternates = alternateSources(
             itemId = itemId,
@@ -134,6 +150,9 @@ internal class PlaybackCoordinator(
         return core.streamPath(stream.streamId)
     }
 
+    /** Probed chapters for the currently active stream of [target], without starting a new probe. */
+    fun probedChapters(target: PlayTarget): List<MediaChapter> = sessions.chapters(target)
+
     /** Intro/outro/recap segments for the active stream of [itemId], empty when nothing is active. */
     suspend fun mediaSegments(
         itemId: String,
@@ -146,7 +165,7 @@ internal class PlaybackCoordinator(
             target = target,
             durationSeconds = durationSeconds,
         )
-        val isAnime = target is PlayTarget.Episode && core.title(target.titleKey())?.anime == true
+        val isAnime = isAnimeEpisode(target)
 
         val segments = chapters.toMediaSegments(
             itemId = itemId,
@@ -259,6 +278,40 @@ internal class PlaybackCoordinator(
         )
     }
 
+    /**
+     * Checks whether [media] can expose skip segments without making external segment lookups during PlaybackInfo.
+     */
+    private suspend fun hasSegmentsFor(
+        itemId: String,
+        target: PlayTarget,
+        media: ProbedMedia,
+    ): Boolean {
+        val settings = core.frontendSettings()
+        if (settings.externalSegmentsEnabled) return true
+
+        val isEpisode = target is PlayTarget.Episode
+        val localSegments = media.chapters.toMediaSegments(
+            itemId = itemId,
+            durationSeconds = media.durationSeconds,
+            isEpisode = isEpisode,
+            isAnime = false,
+            fallbackOutroEnabled = settings.fallbackOutroEnabled,
+        )
+        if (localSegments.isNotEmpty()) return true
+        if (!isEpisode || media.chapters.isEmpty() || !isAnimeEpisode(target)) return false
+
+        return media.chapters.toMediaSegments(
+            itemId = itemId,
+            durationSeconds = media.durationSeconds,
+            isEpisode = true,
+            isAnime = true,
+            fallbackOutroEnabled = settings.fallbackOutroEnabled,
+        ).isNotEmpty()
+    }
+
+    private suspend fun isAnimeEpisode(target: PlayTarget): Boolean =
+        target is PlayTarget.Episode && core.title(target.titleKey())?.anime == true
+
     internal suspend fun ensureStream(target: PlayTarget): ActiveStream? = sessions.withTargetLock(target) {
         sessions.active(target)?.let { return@withTargetLock it }
         val detail = core.title(target.titleKey())
@@ -342,6 +395,8 @@ internal class PlaybackCoordinator(
             ?.take(MAX_EXPOSED_SOURCES - 1)
             .orEmpty()
 
+        val settings = core.frontendSettings()
+        val alternatesHaveSegments = settings.externalSegmentsEnabled || settings.fallbackOutroEnabled
         return sessions.registerSources(
             target = target,
             sources = ranked,
@@ -350,6 +405,7 @@ internal class PlaybackCoordinator(
                 itemId = itemId,
                 mediaSourceId = mediaSourceId,
                 runTimeTicks = runTimeTicks,
+                hasSegments = alternatesHaveSegments,
             )
         }
     }

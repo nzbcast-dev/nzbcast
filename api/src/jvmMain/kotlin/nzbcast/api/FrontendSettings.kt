@@ -6,6 +6,7 @@ package nzbcast.api
 data class FrontendSettings(
     val serverName: String = DEFAULT_SERVER_NAME,
     val animeLibraryEnabled: Boolean = true,
+    val externalSegmentsEnabled: Boolean = true,
     val fallbackOutroEnabled: Boolean = true,
 ) {
     companion object {
