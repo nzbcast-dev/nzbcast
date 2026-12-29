@@ -1,0 +1,171 @@
+package nzbcast.jellyfin.client
+
+import kotlinx.coroutines.runBlocking
+import nzbcast.jellyfin.FakeCore
+import nzbcast.jellyfin.browse.query.ItemSortBy
+import nzbcast.jellyfin.browse.query.SortOrder
+import nzbcast.jellyfin.http.JellyfinJson
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class ClientRoutesTest {
+    @Test
+    fun `display preferences return defaults when nothing is saved`() = runBlocking {
+        val routes = ClientRoutes(FakeCore())
+
+        val prefs = routes.displayPreferences(
+            id = "usersettings",
+            client = "Swiftfin",
+        )
+
+        assertEquals(
+            expected = "usersettings",
+            actual = prefs.id,
+        )
+        assertEquals(
+            expected = ItemSortBy.SORT_NAME.apiName,
+            actual = prefs.sortBy,
+        )
+        assertTrue(prefs.customPrefs.isEmpty())
+    }
+
+    @Test
+    fun `display preferences persist per id and client without clobbering other clients`() = runBlocking {
+        val core = FakeCore()
+        val routes = ClientRoutes(core)
+
+        routes.saveDisplayPreferences(
+            id = "usersettings",
+            client = "Swiftfin",
+            preferences = DisplayPreferences(
+                id = "",
+                sortBy = ItemSortBy.DATE_CREATED.apiName,
+                sortOrder = SortOrder.DESCENDING,
+                showBackdrop = false,
+                customPrefs = mapOf("theme" to "dark"),
+            ),
+        )
+        routes.saveDisplayPreferences(
+            id = "usersettings",
+            client = "Findroid",
+            preferences = DisplayPreferences(
+                id = "ignored",
+                customPrefs = mapOf("theme" to "light"),
+            ),
+        )
+
+        val swiftfin = routes.displayPreferences(
+            id = "usersettings",
+            client = "swiftfin",
+        )
+        val findroid = routes.displayPreferences(
+            id = "usersettings",
+            client = "Findroid",
+        )
+
+        assertEquals(
+            expected = "usersettings",
+            actual = swiftfin.id,
+        )
+        assertEquals(
+            expected = ItemSortBy.DATE_CREATED.apiName,
+            actual = swiftfin.sortBy,
+        )
+        assertEquals(
+            expected = SortOrder.DESCENDING,
+            actual = swiftfin.sortOrder,
+        )
+        assertFalse(swiftfin.showBackdrop)
+        assertEquals(
+            expected = mapOf("theme" to "dark"),
+            actual = swiftfin.customPrefs,
+        )
+        assertEquals(
+            expected = mapOf("theme" to "light"),
+            actual = findroid.customPrefs,
+        )
+    }
+
+    @Test
+    fun `corrupt stored display preferences fall back to defaults`() = runBlocking {
+        val core = FakeCore().apply {
+            displayPreferencesByKey["usersettings" to "emby"] = "{not valid json"
+        }
+        val routes = ClientRoutes(core)
+
+        val prefs = routes.displayPreferences(
+            id = "usersettings",
+            client = "emby",
+        )
+
+        assertEquals(
+            expected = DisplayPreferences(id = "usersettings"),
+            actual = prefs,
+        )
+    }
+
+    @Test
+    fun `display preferences decode Jellyfin payloads with null SortBy, null CustomPrefs values, and ViewType`() =
+        runBlocking {
+            val core = FakeCore()
+            val routes = ClientRoutes(core)
+            val incoming = JellyfinJson.decodeFromString<DisplayPreferences>(
+                """
+                {
+                    "Id": null,
+                    "ViewType": "Poster",
+                    "IndexBy": "None",
+                    "Client": "emby",
+                    "SortBy": null,
+                    "CustomPrefs": {
+                        "chromecastVersion": "stable",
+                        "clearedKey": null
+                    }
+                }
+                """.trimIndent(),
+            )
+
+            assertNull(incoming.sortBy)
+
+            routes.saveDisplayPreferences(
+                id = "usersettings",
+                client = "emby",
+                preferences = incoming,
+            )
+
+            val loaded = routes.displayPreferences(
+                id = "usersettings",
+                client = "emby",
+            )
+            assertEquals(
+                expected = "usersettings",
+                actual = loaded.id,
+            )
+            assertEquals(
+                expected = "Poster",
+                actual = loaded.viewType,
+            )
+            assertEquals(
+                expected = "None",
+                actual = loaded.indexBy,
+            )
+            assertEquals(
+                expected = "emby",
+                actual = loaded.client,
+            )
+            assertEquals(
+                expected = ItemSortBy.SORT_NAME.apiName,
+                actual = loaded.sortBy,
+            )
+            assertEquals(
+                expected = mapOf(
+                    "chromecastVersion" to "stable",
+                    "clearedKey" to null,
+                ),
+                actual = loaded.customPrefs,
+            )
+        }
+}

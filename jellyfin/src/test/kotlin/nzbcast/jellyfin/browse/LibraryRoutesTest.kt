@@ -4,6 +4,7 @@ import kotlinx.coroutines.runBlocking
 import nzbcast.api.FrontendSettings
 import nzbcast.api.MediaChapter
 import nzbcast.api.MediaTrack
+import nzbcast.api.PlaybackPreferences
 import nzbcast.api.ProbedMedia
 import nzbcast.api.TrackChoice
 import nzbcast.jellyfin.FakeCore
@@ -316,6 +317,95 @@ class LibraryRoutesTest {
                 ChapterInfo(startPositionTicks = 1_200_000_000L, name = "Act Two"),
             ),
             actual = afterProbe.chapters,
+        )
+    }
+
+    @Test
+    fun `latestItems hides played movies and fully watched shows when hidePlayedInLatest is enabled`() = runBlocking {
+        val watchedMovie = core.addTitle(
+            type = MediaType.MOVIE,
+            tmdbId = 10,
+            name = "Watched Movie",
+            watched = true,
+        )
+        val unwatchedMovie = core.addTitle(
+            type = MediaType.MOVIE,
+            tmdbId = 11,
+            name = "Unwatched Movie",
+            watched = false,
+        )
+        val finishedShow = core.addTitle(
+            type = MediaType.SHOW,
+            tmdbId = 20,
+            name = "Finished Show",
+            watched = true,
+        )
+        val partialShow = core.addTitle(
+            type = MediaType.SHOW,
+            tmdbId = 21,
+            name = "Partial Show",
+            watched = false,
+        )
+        val untouchedShow = core.addTitle(
+            type = MediaType.SHOW,
+            tmdbId = 22,
+            name = "Untouched Show",
+            watched = false,
+        )
+
+        core.trendingByList[TrendingList.MOVIES] = listOf(watchedMovie.summary, unwatchedMovie.summary)
+        core.trendingByList[TrendingList.SHOWS] = listOf(
+            finishedShow.summary,
+            partialShow.summary,
+            untouchedShow.summary,
+        )
+        core.watchedIdsByType[MediaType.MOVIE] = setOf(10)
+        core.watchedIdsByType[MediaType.SHOW] = setOf(20, 21)
+
+        val moviesDefault = routes.latestItems(parent = ItemRef.MoviesView)
+        assertEquals(
+            expected = listOf("Unwatched Movie"),
+            actual = moviesDefault.map { it.name },
+        )
+        assertEquals(
+            expected = emptyList(),
+            actual = core.detailCalls,
+        )
+
+        val showsDefault = routes.latestItems(parent = ItemRef.ShowsView)
+        assertEquals(
+            expected = listOf("Partial Show", "Untouched Show"),
+            actual = showsDefault.map { it.name },
+        )
+        // Only shows with at least one watched episode are resolved for full-watched status.
+        assertEquals(
+            expected = listOf(MediaType.SHOW to 20, MediaType.SHOW to 21),
+            actual = core.detailCalls,
+        )
+
+        val onlyPlayedMovies = routes.latestItems(
+            parent = ItemRef.MoviesView,
+            isPlayedFilter = true,
+        )
+        assertEquals(
+            expected = listOf("Watched Movie"),
+            actual = onlyPlayedMovies.map { it.name },
+        )
+
+        core.preferences = PlaybackPreferences(hidePlayedInLatest = false)
+        val moviesUnfiltered = routes.latestItems(parent = ItemRef.MoviesView)
+        assertEquals(
+            expected = listOf("Watched Movie", "Unwatched Movie"),
+            actual = moviesUnfiltered.map { it.name },
+        )
+
+        val explicitUnplayed = routes.latestItems(
+            parent = ItemRef.MoviesView,
+            isPlayedFilter = false,
+        )
+        assertEquals(
+            expected = listOf("Unwatched Movie"),
+            actual = explicitUnplayed.map { it.name },
         )
     }
 }

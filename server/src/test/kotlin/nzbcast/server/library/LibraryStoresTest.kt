@@ -460,4 +460,78 @@ class LibraryStoresTest {
             actual = SeriesReleaseGroupStore(restoredDb).groupFor(tmdbId = 42),
         )
     }
+
+    @Test
+    fun `watchedTitleIds returns distinct watched movie and show ids`() = runTest {
+        val db = LibraryDatabase.open(createTempDirectory().resolve("library.db"))
+        val store = ProgressStore(db)
+        val movie = TitleSummary(
+            tmdbId = 10,
+            type = MediaType.MOVIE,
+            name = "Sample Movie",
+            year = 2024,
+            posterUrl = null,
+        )
+        val partialMovie = TitleSummary(
+            tmdbId = 11,
+            type = MediaType.MOVIE,
+            name = "Partial Movie",
+            year = 2024,
+            posterUrl = null,
+        )
+        val show = TitleSummary(
+            tmdbId = 20,
+            type = MediaType.SHOW,
+            name = "Sample Show",
+            year = 2024,
+            posterUrl = null,
+        )
+
+        store.setWatched(
+            WatchedChange(
+                title = movie,
+                target = PlayTarget.Movie(10),
+                watched = true,
+            ),
+        )
+        store.record(
+            ProgressReport(
+                title = partialMovie,
+                target = PlayTarget.Movie(11),
+                positionSeconds = 120.0,
+                durationSeconds = 3600.0,
+            ),
+        )
+        store.setWatched(
+            WatchedChange(
+                title = show,
+                target = PlayTarget.Episode(
+                    tmdbId = 20,
+                    season = 1,
+                    episode = 1,
+                ),
+                watched = true,
+            ),
+        )
+        store.setWatched(
+            WatchedChange(
+                title = show,
+                target = PlayTarget.Episode(
+                    tmdbId = 20,
+                    season = 1,
+                    episode = 2,
+                ),
+                watched = true,
+            ),
+        )
+
+        assertEquals(
+            expected = setOf(10),
+            actual = store.watchedTitleIds(MediaType.MOVIE),
+        )
+        assertEquals(
+            expected = setOf(20),
+            actual = store.watchedTitleIds(MediaType.SHOW),
+        )
+    }
 }

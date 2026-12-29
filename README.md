@@ -156,6 +156,8 @@ NZBCAST_TRENDING_SOURCES=netflix,hulu # optional, services trending draws from: 
 NZBCAST_ANIME_LIBRARY=true    # optional, show anime in a separate library instead of under Shows (default true)
 NZBCAST_MATCH_ARTWORK_LANGUAGE=true # optional, prefer TMDB title logos in NZBCAST_LANGUAGE (default false)
 NZBCAST_PREWARM_NEXT_EPISODE=true # optional, pre-warm next episode search near end of playback (default true)
+NZBCAST_NEXT_EPISODE_AUTO_PLAY=true # optional, tell Jellyfin apps to auto-play the next episode (default true)
+NZBCAST_HIDE_PLAYED_IN_LATEST=true # optional, hide watched titles from the Latest row (default true)
 NZBCAST_CLAMP_RELEASE_GROUPS=true # optional, prefer the last finished episode's release group per series (default true)
 NZBCAST_PLAYABILITY_CHECK=true # optional, daily background check to hide dead trending titles (default true)
 NZBCAST_EXTERNAL_SEGMENTS=true # optional, look up intro/outro timestamps from IntroDB and AniSkip (default true)
@@ -170,8 +172,8 @@ NZBCAST_LOG_REQUESTS=true     # optional, log every HTTP request with auth token
 NZBCAST_HOSTNAMES=...         # optional, extra allowed Host headers (comma- or space-separated)
 ```
 
-`library.db` stores watch progress, Favorites, and failed releases. `secret.key` signs client auth tokens; delete it
-to sign every app out.
+`library.db` stores watch progress, Favorites, client preferences, and failed releases. `secret.key` signs client
+auth tokens; delete it to sign every app out.
 
 ## Building from source
 

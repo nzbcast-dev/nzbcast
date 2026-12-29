@@ -12,7 +12,7 @@ import nzbcast.api.redactUri
 import nzbcast.jellyfin.browse.BrowseRoutes
 import nzbcast.jellyfin.browse.ContinueRoutes
 import nzbcast.jellyfin.browse.SuggestionsRoutes
-import nzbcast.jellyfin.client.clientRoutes
+import nzbcast.jellyfin.client.ClientRoutes
 import nzbcast.jellyfin.http.JellyfinPath
 import nzbcast.jellyfin.http.isServerPath
 import nzbcast.jellyfin.http.jellyfinCors
@@ -37,6 +37,7 @@ class JellyfinRoutes internal constructor(
     private val core: NzbCore,
     private val sessions: PlaybackSessions,
     private val system: SystemRoutes,
+    private val client: ClientRoutes,
     private val continueWatching: ContinueRoutes,
     private val suggestions: SuggestionsRoutes,
     private val userData: UserDataRoutes,
@@ -61,7 +62,7 @@ class JellyfinRoutes internal constructor(
                     route = this,
                     basePath = basePath,
                 )
-                clientRoutes(animeLibraryEnabled = core.frontendSettings().animeLibraryEnabled)
+                client.mount(this)
                 continueWatching.mount(this)
                 suggestions.mount(this)
                 userData.mount(this)

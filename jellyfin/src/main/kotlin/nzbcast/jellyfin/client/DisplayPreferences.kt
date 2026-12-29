@@ -7,12 +7,15 @@ import nzbcast.jellyfin.browse.query.SortOrder
 /** Client UI display preferences returned by `/DisplayPreferences/{id}`. */
 @Serializable
 internal data class DisplayPreferences(
-    val id: String,
+    val id: String? = "",
+    val viewType: String? = null,
+    val indexBy: String? = null,
+    val client: String? = null,
     val rememberIndexing: Boolean = false,
     val primaryImageHeight: Int = 250,
     val primaryImageWidth: Int = 250,
-    val sortBy: String = ItemSortBy.SORT_NAME.apiName,
-    val customPrefs: Map<String, String> = emptyMap(),
+    val sortBy: String? = ItemSortBy.SORT_NAME.apiName,
+    val customPrefs: Map<String, String?> = emptyMap(),
     val scrollDirection: ScrollDirection = ScrollDirection.HORIZONTAL,
     val showBackdrop: Boolean = true,
     val rememberSorting: Boolean = false,

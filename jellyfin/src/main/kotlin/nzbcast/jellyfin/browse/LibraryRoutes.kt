@@ -18,11 +18,13 @@ import nzbcast.jellyfin.items.EpisodeItem
 import nzbcast.jellyfin.items.JellyfinItem
 import nzbcast.jellyfin.items.MovieItem
 import nzbcast.jellyfin.items.SeasonItem
+import nzbcast.jellyfin.items.SeriesItem
 import nzbcast.jellyfin.items.images.ItemImages
 import nzbcast.jellyfin.items.toChapterInfos
 import nzbcast.jellyfin.items.types.BaseItemKind
 import nzbcast.jellyfin.playTarget
 import nzbcast.jellyfin.playback.PlaybackCoordinator
+import nzbcast.shared.catalog.MediaType
 import nzbcast.shared.catalog.TrendingList
 
 /**
@@ -51,34 +53,14 @@ internal class LibraryRoutes(
             }
 
             jellyfinGet("$prefix${BrowsePath.LATEST_ITEMS}") {
-                val parent = call.query(JellyfinQuery.PARENT_ID)?.let(::itemRef)
-                val types = call.queryValues(JellyfinQuery.INCLUDE_ITEM_TYPES).mapNotNull(BaseItemKind::parse)
+                val items = latestItems(
+                    parent = call.query(JellyfinQuery.PARENT_ID)?.let(::itemRef),
+                    types = call.queryValues(JellyfinQuery.INCLUDE_ITEM_TYPES).mapNotNull(BaseItemKind::parse),
+                    isPlayedFilter = call.query(JellyfinQuery.IS_PLAYED)?.lowercase()?.toBooleanStrictOrNull(),
+                    limit = call.limit() ?: DEFAULT_LATEST_LIMIT,
+                )
 
-                val animeLibraryEnabled = core.frontendSettings().animeLibraryEnabled
-                val latest = when (parent) {
-                    ItemRef.MoviesView -> catalog.trending(TrendingList.MOVIES)
-                    ItemRef.ShowsView -> if (animeLibraryEnabled) {
-                        catalog.trending(TrendingList.SHOWS)
-                    } else {
-                        interleave(
-                            first = catalog.trending(TrendingList.SHOWS),
-                            second = catalog.trending(TrendingList.ANIME),
-                        )
-                    }
-                    ItemRef.AnimeView -> catalog.trending(TrendingList.ANIME)
-                    null -> when (types) {
-                        listOf(BaseItemKind.MOVIE) -> catalog.trending(TrendingList.MOVIES)
-                        listOf(BaseItemKind.SERIES) -> interleave(
-                            first = catalog.trending(TrendingList.SHOWS),
-                            second = catalog.trending(TrendingList.ANIME),
-                        )
-                        else -> listOf(TrendingList.SHOWS, TrendingList.MOVIES, TrendingList.ANIME)
-                            .flatMap { catalog.trending(it) }
-                    }
-                    else -> emptyList()
-                }
-
-                call.respondJellyfin(catalog.withFavorites(latest.take(call.limit() ?: 16)))
+                call.respondJellyfin(items)
             }
 
             jellyfinGet("$prefix${BrowsePath.ITEM}") {
@@ -103,6 +85,60 @@ internal class LibraryRoutes(
         }
     }
 
+    internal suspend fun latestItems(
+        parent: ItemRef? = null,
+        types: List<BaseItemKind> = emptyList(),
+        isPlayedFilter: Boolean? = null,
+        limit: Int = DEFAULT_LATEST_LIMIT,
+    ): List<JellyfinItem> {
+        val latest = latestTitles(
+            parent = parent,
+            types = types,
+        )
+        val hidePlayed = core.playbackPreferences().hidePlayedInLatest
+        val played = isPlayedFilter ?: if (hidePlayed) false else null
+        val selected = if (played == null) {
+            latest.take(limit)
+        } else {
+            filterLatestByPlayed(
+                items = latest,
+                onlyPlayed = played,
+                limit = limit,
+            )
+        }
+
+        return catalog.withFavorites(selected)
+    }
+
+    private suspend fun latestTitles(
+        parent: ItemRef?,
+        types: List<BaseItemKind>,
+    ): List<JellyfinItem> {
+        val animeLibraryEnabled = core.frontendSettings().animeLibraryEnabled
+        return when (parent) {
+            ItemRef.MoviesView -> catalog.trending(TrendingList.MOVIES)
+            ItemRef.ShowsView -> if (animeLibraryEnabled) {
+                catalog.trending(TrendingList.SHOWS)
+            } else {
+                interleave(
+                    first = catalog.trending(TrendingList.SHOWS),
+                    second = catalog.trending(TrendingList.ANIME),
+                )
+            }
+            ItemRef.AnimeView -> catalog.trending(TrendingList.ANIME)
+            null -> when (types) {
+                listOf(BaseItemKind.MOVIE) -> catalog.trending(TrendingList.MOVIES)
+                listOf(BaseItemKind.SERIES) -> interleave(
+                    first = catalog.trending(TrendingList.SHOWS),
+                    second = catalog.trending(TrendingList.ANIME),
+                )
+                else -> listOf(TrendingList.SHOWS, TrendingList.MOVIES, TrendingList.ANIME)
+                    .flatMap { catalog.trending(it) }
+            }
+            else -> emptyList()
+        }
+    }
+
     internal suspend fun itemDetail(ref: ItemRef): ItemLookup = when (val lookup = catalog.item(ref)) {
         is ItemLookup.Found -> {
             // A season with no episodes is not listed, so it does not open either.
@@ -114,6 +150,42 @@ internal class LibraryRoutes(
         }
         ItemLookup.Missing -> ItemLookup.Missing
         ItemLookup.Unavailable -> ItemLookup.Unavailable
+    }
+
+    private suspend fun filterLatestByPlayed(
+        items: List<JellyfinItem>,
+        onlyPlayed: Boolean,
+        limit: Int,
+    ): List<JellyfinItem> {
+        if (limit <= 0 || items.isEmpty()) return emptyList()
+
+        val watchedMovies = if (items.any { it is MovieItem }) {
+            core.watchedTitleIds(MediaType.MOVIE)
+        } else {
+            emptySet()
+        }
+        val showsWithWatchedEpisodes = if (items.any { it is SeriesItem }) {
+            core.watchedTitleIds(MediaType.SHOW)
+        } else {
+            emptySet()
+        }
+
+        val kept = ArrayList<JellyfinItem>(minOf(limit, items.size))
+        for (item in items) {
+            if (kept.size >= limit) break
+            val played = when (item) {
+                is MovieItem -> (itemRef(item.id) as? ItemRef.Movie)?.tmdbId in watchedMovies
+                is SeriesItem -> {
+                    val showId = (itemRef(item.id) as? ItemRef.Series)?.tmdbId
+                    showId != null &&
+                        showId in showsWithWatchedEpisodes &&
+                        catalog.withDetails(listOf(item)).firstOrNull()?.userData?.played == true
+                }
+                else -> false
+            }
+            if (played == onlyPlayed) kept += item
+        }
+        return kept
     }
 
     private suspend fun JellyfinItem.withPlaybackData(ref: ItemRef): JellyfinItem {
@@ -140,6 +212,8 @@ internal class LibraryRoutes(
         }
     }
 }
+
+private const val DEFAULT_LATEST_LIMIT = 16
 
 private fun <T> interleave(
     first: List<T>,

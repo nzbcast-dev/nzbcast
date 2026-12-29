@@ -6,6 +6,7 @@ import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
+import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.upsert
 import org.jetbrains.exposed.v1.jdbc.batchUpsert
@@ -156,6 +157,15 @@ class ProgressStore(
             .filter { it[ProgressTable.watched] }
             .groupingBy { it[ProgressTable.season] }
             .eachCount()
+    }
+
+    /** TMDB ids of watched movies, or shows with at least one watched episode. */
+    suspend fun watchedTitleIds(type: MediaType): Set<Int> = database.query {
+        ProgressTable
+            .select(ProgressTable.tmdbId)
+            .where { (ProgressTable.type eq type.name) and (ProgressTable.watched eq true) }
+            .withDistinct()
+            .mapTo(mutableSetOf()) { it[ProgressTable.tmdbId] }
     }
 
     private fun hide(

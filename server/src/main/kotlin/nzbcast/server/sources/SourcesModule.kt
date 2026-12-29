@@ -1,5 +1,6 @@
 package nzbcast.server.sources
 
+import nzbcast.server.PlaybackPreferencesStore
 import nzbcast.server.Settings
 import org.koin.core.module.Module
 import org.koin.dsl.module
@@ -17,7 +18,7 @@ internal fun sourcesModule(settings: Settings): Module = module {
                     timeout = indexer.timeoutSeconds.seconds,
                 )
             },
-            language = { get<LanguagePreferencesStore>().current().audio },
+            language = { get<PlaybackPreferencesStore>().languages().audio },
             failedReleases = get(),
             seriesReleaseGroups = get(),
             clampReleaseGroups = settings.clampReleaseGroups,

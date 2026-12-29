@@ -4,9 +4,9 @@ import kotlinx.serialization.Serializable
 import nzbcast.api.PlaybackPreferences
 
 /**
- * The viewer's playback preferences, synced with the server's language settings. Swiftfin reads these to pick tracks.
- * Track choices are not remembered: the server picks each title's audio and subtitles from its language settings, and
- * a remembered choice from one episode (subtitles off, say) would override that on the next.
+ * The viewer's Jellyfin user configuration. Language, subtitle, auto-play, and hide-played-in-latest flags stay in
+ * sync with the server's [PlaybackPreferences]; remaining client fields (including track-memory flags for future
+ * per-series track selection) persist in SQLite.
  */
 @Serializable
 internal data class UserConfiguration(
@@ -21,17 +21,20 @@ internal data class UserConfiguration(
     val enableNextEpisodeAutoPlay: Boolean = true,
     val enableLocalPassword: Boolean = false,
     val displayCollectionsView: Boolean = false,
+    val castReceiverId: String? = null,
     val groupedFolders: List<String> = emptyList(),
     val orderedViews: List<String> = emptyList(),
     val latestItemsExcludes: List<String> = emptyList(),
     val myMediaExcludes: List<String> = emptyList(),
 )
 
-internal fun PlaybackPreferences.toUserConfiguration(): UserConfiguration = UserConfiguration(
-    audioLanguagePreference = audioLanguage.orEmpty(),
-    playDefaultAudioTrack = audioLanguage == null,
-    subtitleLanguagePreference = subtitleLanguage,
-    subtitleMode = if (subtitlesAlways) SubtitlePlaybackMode.ALWAYS else SubtitlePlaybackMode.SMART,
+internal fun UserConfiguration.withPlaybackPreferences(preferences: PlaybackPreferences): UserConfiguration = copy(
+    audioLanguagePreference = preferences.audioLanguage.orEmpty(),
+    playDefaultAudioTrack = preferences.audioLanguage == null,
+    subtitleLanguagePreference = preferences.subtitleLanguage,
+    subtitleMode = if (preferences.subtitlesAlways) SubtitlePlaybackMode.ALWAYS else SubtitlePlaybackMode.SMART,
+    enableNextEpisodeAutoPlay = preferences.enableNextEpisodeAutoPlay,
+    hidePlayedInLatest = preferences.hidePlayedInLatest,
 )
 
 internal fun UserConfiguration.toPlaybackPreferences(): PlaybackPreferences = PlaybackPreferences(
@@ -42,4 +45,6 @@ internal fun UserConfiguration.toPlaybackPreferences(): PlaybackPreferences = Pl
     },
     subtitleLanguage = subtitleLanguagePreference?.trim().orEmpty(),
     subtitlesAlways = subtitleMode == SubtitlePlaybackMode.ALWAYS,
+    enableNextEpisodeAutoPlay = enableNextEpisodeAutoPlay,
+    hidePlayedInLatest = hidePlayedInLatest,
 )

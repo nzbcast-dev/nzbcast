@@ -247,7 +247,7 @@ private fun FlowContent.libraryBackup() {
     div(SettingsHtml.Css.MAINTENANCE_SUBSECTION) {
         h3 { +"Library backup" }
         p(SettingsHtml.Css.MUTED) {
-            +"Download a consistent snapshot of library.db (My List, watch progress, and locks)."
+            +"Download a consistent snapshot of library.db (My List, watch progress, preferences, and locks)."
         }
         div(SettingsHtml.Css.TEST_ACTION) {
             a(

@@ -63,6 +63,9 @@ internal class FakeCore : NzbCore {
 
     var preferences = PlaybackPreferences()
     val preferenceUpdates = mutableListOf<PlaybackPreferences>()
+    val displayPreferencesByKey = mutableMapOf<Pair<String, String>, String>()
+    var savedUserConfiguration: String? = null
+    val watchedIdsByType = mutableMapOf<MediaType, Set<Int>>()
     var frontendSettings = FrontendSettings()
 
     override fun frontendSettings(): FrontendSettings = frontendSettings
@@ -254,6 +257,27 @@ internal class FakeCore : NzbCore {
         this.preferences = preferences
         preferenceUpdates += preferences
     }
+
+    override suspend fun displayPreferences(
+        id: String,
+        client: String,
+    ): String? = displayPreferencesByKey[id.trim().lowercase() to client.trim().lowercase()]
+
+    override suspend fun saveDisplayPreferences(
+        id: String,
+        client: String,
+        payload: String,
+    ) {
+        displayPreferencesByKey[id.trim().lowercase() to client.trim().lowercase()] = payload
+    }
+
+    override suspend fun userConfiguration(): String? = savedUserConfiguration
+
+    override suspend fun saveUserConfiguration(payload: String) {
+        savedUserConfiguration = payload
+    }
+
+    override suspend fun watchedTitleIds(type: MediaType): Set<Int> = watchedIdsByType[type].orEmpty()
 
     override fun streamPath(streamId: String): String = "/stream/$streamId"
 

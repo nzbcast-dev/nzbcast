@@ -14,8 +14,10 @@ import nzbcast.server.settings.AUDIO_LANGUAGE_CHOICES
 import nzbcast.server.settings.KEY_NZBCAST_CLAMP_RELEASE_GROUPS
 import nzbcast.server.settings.KEY_NZBCAST_EXTERNAL_SEGMENTS
 import nzbcast.server.settings.KEY_NZBCAST_FALLBACK_OUTRO
+import nzbcast.server.settings.KEY_NZBCAST_HIDE_PLAYED_IN_LATEST
 import nzbcast.server.settings.KEY_NZBCAST_LANGUAGE
 import nzbcast.server.settings.KEY_NZBCAST_MAX_QUALITY
+import nzbcast.server.settings.KEY_NZBCAST_NEXT_EPISODE_AUTO_PLAY
 import nzbcast.server.settings.KEY_NZBCAST_PLAYABILITY_CHECK
 import nzbcast.server.settings.KEY_NZBCAST_PREFER_HEARING_IMPAIRED
 import nzbcast.server.settings.KEY_NZBCAST_PREWARM_NEXT_EPISODE
@@ -40,6 +42,10 @@ internal fun FlowContent.playbackPanel(
     val preferHearingImpaired = submittedForm?.booleanOrNull(KEY_NZBCAST_PREFER_HEARING_IMPAIRED)
         ?: savedValues[KEY_NZBCAST_PREFER_HEARING_IMPAIRED]?.parseBooleanFlag()
         ?: false
+    val nextEpisodeAutoPlay = submittedForm?.booleanOrNull(KEY_NZBCAST_NEXT_EPISODE_AUTO_PLAY)
+        ?: savedValues[KEY_NZBCAST_NEXT_EPISODE_AUTO_PLAY].parseEnabled()
+    val hidePlayedInLatest = submittedForm?.booleanOrNull(KEY_NZBCAST_HIDE_PLAYED_IN_LATEST)
+        ?: savedValues[KEY_NZBCAST_HIDE_PLAYED_IN_LATEST].parseEnabled()
     val prewarmNextEpisode = submittedForm?.booleanOrNull(KEY_NZBCAST_PREWARM_NEXT_EPISODE)
         ?: savedValues[KEY_NZBCAST_PREWARM_NEXT_EPISODE].parseEnabled()
     val clampReleaseGroups = submittedForm?.booleanOrNull(KEY_NZBCAST_CLAMP_RELEASE_GROUPS)
@@ -114,6 +120,19 @@ internal fun FlowContent.playbackPanel(
                 +"Background helpers and intro/outro skip detection during playback."
             }
             div(SettingsHtml.Css.FIELDS) {
+                checkboxField(
+                    name = KEY_NZBCAST_NEXT_EPISODE_AUTO_PLAY,
+                    label = "Auto-play next episode",
+                    checked = nextEpisodeAutoPlay,
+                    hint = "Queue and start the next episode automatically in Jellyfin apps. " +
+                        "Synced with client settings.",
+                )
+                checkboxField(
+                    name = KEY_NZBCAST_HIDE_PLAYED_IN_LATEST,
+                    label = "Hide played titles in Latest",
+                    checked = hidePlayedInLatest,
+                    hint = "Filter already-watched titles out of the Latest row. Synced with client settings.",
+                )
                 checkboxField(
                     name = KEY_NZBCAST_PREWARM_NEXT_EPISODE,
                     label = "Pre-warm next episode search",

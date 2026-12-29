@@ -15,12 +15,14 @@ import kotlin.test.assertTrue
 
 class SystemUserConfigurationTest {
     @Test
-    fun `user dto reflects server playback preferences`() {
+    fun `user dto reflects server playback preferences`() = runBlocking {
         val core = FakeCore().apply {
             preferences = PlaybackPreferences(
                 audioLanguage = "fre",
                 subtitleLanguage = "spa",
                 subtitlesAlways = true,
+                enableNextEpisodeAutoPlay = false,
+                hidePlayedInLatest = false,
             )
         }
         val routes = SystemRoutes(core)
@@ -41,10 +43,12 @@ class SystemUserConfigurationTest {
             expected = SubtitlePlaybackMode.ALWAYS,
             actual = decoded.configuration.subtitleMode,
         )
+        assertFalse(decoded.configuration.enableNextEpisodeAutoPlay)
+        assertFalse(decoded.configuration.hidePlayedInLatest)
     }
 
     @Test
-    fun `original audio and default subtitles map to Smart mode`() {
+    fun `original audio and default subtitles map to Smart mode`() = runBlocking {
         val core = FakeCore().apply {
             preferences = PlaybackPreferences(
                 audioLanguage = null,
@@ -69,10 +73,12 @@ class SystemUserConfigurationTest {
             expected = SubtitlePlaybackMode.SMART,
             actual = configuration.subtitleMode,
         )
+        assertTrue(configuration.enableNextEpisodeAutoPlay)
+        assertTrue(configuration.hidePlayedInLatest)
     }
 
     @Test
-    fun `updating configuration forwards mapped preferences to core`() = runBlocking {
+    fun `updating configuration forwards mapped preferences and persists client fields`() = runBlocking {
         val core = FakeCore()
         val routes = SystemRoutes(core)
         val payload = JellyfinJson.decodeFromString<UserConfiguration>(
@@ -81,7 +87,12 @@ class SystemUserConfigurationTest {
                 "AudioLanguagePreference": "ger",
                 "PlayDefaultAudioTrack": false,
                 "SubtitleLanguagePreference": "fre",
-                "SubtitleMode": "Always"
+                "SubtitleMode": "Always",
+                "EnableNextEpisodeAutoPlay": false,
+                "HidePlayedInLatest": false,
+                "RememberAudioSelections": true,
+                "OrderedViews": ["10", "11"],
+                "LatestItemsExcludes": ["13"]
             }
             """.trimIndent(),
         )
@@ -94,9 +105,37 @@ class SystemUserConfigurationTest {
                     audioLanguage = "ger",
                     subtitleLanguage = "fre",
                     subtitlesAlways = true,
+                    enableNextEpisodeAutoPlay = false,
+                    hidePlayedInLatest = false,
                 ),
             ),
             actual = core.preferenceUpdates,
+        )
+
+        val loaded = routes.user().configuration
+        assertTrue(loaded.rememberAudioSelections)
+        assertEquals(
+            expected = listOf("10", "11"),
+            actual = loaded.orderedViews,
+        )
+        assertEquals(
+            expected = listOf("13"),
+            actual = loaded.latestItemsExcludes,
+        )
+        assertFalse(loaded.enableNextEpisodeAutoPlay)
+        assertFalse(loaded.hidePlayedInLatest)
+
+        // Mirrored server settings stay authoritative over the stored client JSON.
+        core.preferences = core.preferences.copy(
+            enableNextEpisodeAutoPlay = true,
+            hidePlayedInLatest = true,
+        )
+        val refreshed = routes.user().configuration
+        assertTrue(refreshed.enableNextEpisodeAutoPlay)
+        assertTrue(refreshed.hidePlayedInLatest)
+        assertEquals(
+            expected = listOf("10", "11"),
+            actual = refreshed.orderedViews,
         )
     }
 
@@ -124,5 +163,7 @@ class SystemUserConfigurationTest {
             actual = updated.subtitleLanguage,
         )
         assertFalse(updated.subtitlesAlways)
+        assertTrue(updated.enableNextEpisodeAutoPlay)
+        assertTrue(updated.hidePlayedInLatest)
     }
 }

@@ -9,7 +9,7 @@ import java.nio.file.Path
 import java.sql.Connection
 import kotlin.io.path.createDirectories
 
-/** The user's own data (My List, progress, failed releases) lives in one SQLite file. */
+/** The user's own data (My List, progress, preferences, failed releases) lives in one SQLite file. */
 object LibraryDatabase {
     /** Opens (creating if needed) the library at [file]. */
     fun open(file: Path): Database {
@@ -29,6 +29,7 @@ object LibraryDatabase {
                 UnavailableTable,
                 PlayabilityTable,
                 SeriesReleaseGroupTable,
+                DisplayPreferencesTable,
             )
             SchemaUtils.create(*tables)
             SchemaUtils.addMissingColumnsStatements(*tables).forEach { exec(it) }

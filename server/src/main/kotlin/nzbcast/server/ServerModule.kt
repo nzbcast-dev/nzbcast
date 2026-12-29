@@ -18,8 +18,7 @@ import nzbcast.server.playback.NextEpisodePrewarmer
 import nzbcast.server.playback.playbackModule
 import nzbcast.server.settings.testing.NntpProbe
 import nzbcast.server.settings.testing.SocketNntpProbe
-import nzbcast.server.settings.writeLanguagePreferences
-import nzbcast.server.sources.LanguagePreferencesStore
+import nzbcast.server.settings.writePlaybackPreferences
 import nzbcast.server.sources.sourcesModule
 import org.koin.core.module.Module
 import org.koin.dsl.module
@@ -47,12 +46,17 @@ fun serverModule(
     )
 
     single {
-        LanguagePreferencesStore(
-            initial = settings.languages,
-            persist = { updated ->
-                writeLanguagePreferences(
+        PlaybackPreferencesStore(
+            initialLanguages = settings.languages,
+            initialBehavior = PlaybackBehavior(
+                enableNextEpisodeAutoPlay = settings.nextEpisodeAutoPlay,
+                hidePlayedInLatest = settings.hidePlayedInLatest,
+            ),
+            persist = { languages, behavior ->
+                writePlaybackPreferences(
                     file = settings.environmentFile,
-                    preferences = updated,
+                    languages = languages,
+                    behavior = behavior,
                 )
             },
         )
@@ -92,7 +96,8 @@ fun serverModule(
             streams = get(),
             mediaProbe = get(),
             access = access,
-            languagePreferences = get(),
+            playbackPreferences = get(),
+            displayPreferences = get(),
             segmentLookup = get(),
             nextEpisodePrewarmer = prewarmer,
             changes = get(),

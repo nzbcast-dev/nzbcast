@@ -1,5 +1,6 @@
 package nzbcast.server.settings
 
+import nzbcast.server.PlaybackBehavior
 import nzbcast.server.createOwnerOnlyFile
 import nzbcast.server.sources.LanguagePreferences
 import java.nio.file.Path
@@ -39,21 +40,24 @@ internal fun writeEnvironment(
     file.writeText(lines.joinToString(separator = "\n", postfix = "\n"))
 }
 
-/** Persists [preferences] to server.env, preserving unrelated keys and removing default-valued language keys. */
-internal fun writeLanguagePreferences(
+/** Persists [languages] and [behavior] to server.env, preserving unrelated keys and removing default language keys. */
+internal fun writePlaybackPreferences(
     file: Path,
-    preferences: LanguagePreferences,
+    languages: LanguagePreferences,
+    behavior: PlaybackBehavior,
 ) {
     val values = buildMap {
-        preferences.audio?.let { put(KEY_NZBCAST_LANGUAGE, it.code) }
-        put(KEY_NZBCAST_SUBTITLE_LANGUAGE, preferences.subtitles.code)
-        if (preferences.subtitlesAlways) {
+        languages.audio?.let { put(KEY_NZBCAST_LANGUAGE, it.code) }
+        put(KEY_NZBCAST_SUBTITLE_LANGUAGE, languages.subtitles.code)
+        if (languages.subtitlesAlways) {
             put(KEY_NZBCAST_SUBTITLES, ALWAYS_SUBTITLE_MODE)
         }
+        put(KEY_NZBCAST_NEXT_EPISODE_AUTO_PLAY, behavior.enableNextEpisodeAutoPlay.toString())
+        put(KEY_NZBCAST_HIDE_PLAYED_IN_LATEST, behavior.hidePlayedInLatest.toString())
     }
     val removed = buildSet {
-        if (preferences.audio == null) add(KEY_NZBCAST_LANGUAGE)
-        if (!preferences.subtitlesAlways) add(KEY_NZBCAST_SUBTITLES)
+        if (languages.audio == null) add(KEY_NZBCAST_LANGUAGE)
+        if (!languages.subtitlesAlways) add(KEY_NZBCAST_SUBTITLES)
     }
 
     writeEnvironment(

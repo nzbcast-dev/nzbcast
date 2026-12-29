@@ -122,11 +122,33 @@ interface NzbCore {
         media: ProbedMedia,
     ): TrackChoice?
 
-    /** The server's current audio and subtitle language preferences. */
+    /** The server's current playback and language preferences. */
     fun playbackPreferences(): PlaybackPreferences = PlaybackPreferences()
 
-    /** Updates the server's audio and subtitle language preferences and persists them. */
+    /** Updates the server's playback and language preferences and persists them. */
     suspend fun updatePlaybackPreferences(preferences: PlaybackPreferences) {}
+
+    /** Persisted frontend display preferences JSON for [id] and [client], or null when none is saved. */
+    suspend fun displayPreferences(
+        id: String,
+        client: String,
+    ): String? = null
+
+    /** Persists frontend display preferences JSON [payload] for [id] and [client]. */
+    suspend fun saveDisplayPreferences(
+        id: String,
+        client: String,
+        payload: String,
+    ) {}
+
+    /** Persisted frontend user configuration JSON, or null when none is saved. */
+    suspend fun userConfiguration(): String? = null
+
+    /** Persists frontend user configuration JSON [payload]. */
+    suspend fun saveUserConfiguration(payload: String) {}
+
+    /** TMDB ids of watched movies, or shows with at least one watched episode (fast local lookup). */
+    suspend fun watchedTitleIds(type: MediaType): Set<Int> = emptySet()
 
     /** Frontend-facing server preferences (display name, library visibility, segment fallback). */
     fun frontendSettings(): FrontendSettings = FrontendSettings()

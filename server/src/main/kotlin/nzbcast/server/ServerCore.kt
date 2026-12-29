@@ -11,6 +11,7 @@ import nzbcast.api.ProbedMedia
 import nzbcast.api.TrackChoice
 import nzbcast.server.access.Access
 import nzbcast.server.catalog.CatalogService
+import nzbcast.server.library.DisplayPreferencesStore
 import nzbcast.server.library.LibraryChanges
 import nzbcast.server.library.MyListStore
 import nzbcast.server.library.ProgressStore
@@ -21,7 +22,6 @@ import nzbcast.server.playback.PlaybackService
 import nzbcast.server.playback.segments.SegmentLookupService
 import nzbcast.server.sources.Language
 import nzbcast.server.sources.LanguagePreferences
-import nzbcast.server.sources.LanguagePreferencesStore
 import nzbcast.server.sources.SourceService
 import nzbcast.server.sources.parseReleaseGroup
 import nzbcast.shared.catalog.AnimeFilter
@@ -52,13 +52,14 @@ class ServerCore(
     private val streams: StreamRegistry,
     private val mediaProbe: MediaProbe,
     private val access: Access,
-    private val languagePreferences: LanguagePreferencesStore = LanguagePreferencesStore(
-        initial = LanguagePreferences(
+    private val playbackPreferences: PlaybackPreferencesStore = PlaybackPreferencesStore(
+        initialLanguages = LanguagePreferences(
             audio = null,
             subtitles = Language.ENGLISH,
             subtitlesAlways = false,
         ),
     ),
+    private val displayPreferences: DisplayPreferencesStore? = null,
     private val segmentLookup: SegmentLookupService? = null,
     private val nextEpisodePrewarmer: NextEpisodePrewarmer? = null,
     private val changes: LibraryChanges = LibraryChanges(),
@@ -189,10 +190,10 @@ class ServerCore(
     )
 
     override fun playbackPreferences(): PlaybackPreferences =
-        languagePreferences.current().toPlaybackPreferences()
+        playbackPreferences.toPlaybackPreferences()
 
     override suspend fun updatePlaybackPreferences(preferences: PlaybackPreferences) {
-        val current = languagePreferences.current()
+        val current = playbackPreferences.languages()
         val audio = if (preferences.audioLanguage.isNullOrBlank()) {
             null
         } else {
@@ -200,23 +201,60 @@ class ServerCore(
         }
         val subtitles = Language.fromTrackCode(preferences.subtitleLanguage) ?: current.subtitles
 
-        languagePreferences.update(
-            LanguagePreferences(
+        playbackPreferences.update(
+            languages = LanguagePreferences(
                 audio = audio,
                 subtitles = subtitles,
                 subtitlesAlways = preferences.subtitlesAlways,
                 preferHearingImpaired = current.preferHearingImpaired,
             ),
+            behavior = PlaybackBehavior(
+                enableNextEpisodeAutoPlay = preferences.enableNextEpisodeAutoPlay,
+                hidePlayedInLatest = preferences.hidePlayedInLatest,
+            ),
         )
     }
+
+    override suspend fun displayPreferences(
+        id: String,
+        client: String,
+    ): String? = displayPreferences?.get(
+        id = id,
+        client = client,
+    )
+
+    override suspend fun saveDisplayPreferences(
+        id: String,
+        client: String,
+        payload: String,
+    ) {
+        displayPreferences?.save(
+            id = id,
+            client = client,
+            payload = payload,
+        )
+    }
+
+    override suspend fun userConfiguration(): String? = displayPreferences?.getUserConfiguration()
+
+    override suspend fun saveUserConfiguration(payload: String) {
+        displayPreferences?.saveUserConfiguration(payload)
+    }
+
+    override suspend fun watchedTitleIds(type: MediaType): Set<Int> = progress.watchedTitleIds(type)
 
     override fun frontendSettings(): FrontendSettings = frontendSettings
 
     override fun streamPath(streamId: String): String = "/stream/$streamId"
 }
 
-private fun LanguagePreferences.toPlaybackPreferences(): PlaybackPreferences = PlaybackPreferences(
-    audioLanguage = audio?.iso6392Code,
-    subtitleLanguage = subtitles.iso6392Code,
-    subtitlesAlways = subtitlesAlways,
-)
+private fun PlaybackPreferencesStore.toPlaybackPreferences(): PlaybackPreferences {
+    val [languages, behavior] = current()
+    return PlaybackPreferences(
+        audioLanguage = languages.audio?.iso6392Code,
+        subtitleLanguage = languages.subtitles.iso6392Code,
+        subtitlesAlways = languages.subtitlesAlways,
+        enableNextEpisodeAutoPlay = behavior.enableNextEpisodeAutoPlay,
+        hidePlayedInLatest = behavior.hidePlayedInLatest,
+    )
+}

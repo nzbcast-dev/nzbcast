@@ -8,11 +8,13 @@ import nzbcast.server.settings.KEY_NZBCAST_ANIME_LIBRARY
 import nzbcast.server.settings.KEY_NZBCAST_CLAMP_RELEASE_GROUPS
 import nzbcast.server.settings.KEY_NZBCAST_EXTERNAL_SEGMENTS
 import nzbcast.server.settings.KEY_NZBCAST_FALLBACK_OUTRO
+import nzbcast.server.settings.KEY_NZBCAST_HIDE_PLAYED_IN_LATEST
 import nzbcast.server.settings.KEY_NZBCAST_HOSTNAMES
 import nzbcast.server.settings.KEY_NZBCAST_LANGUAGE
 import nzbcast.server.settings.KEY_NZBCAST_LOG_REQUESTS
 import nzbcast.server.settings.KEY_NZBCAST_MATCH_ARTWORK_LANGUAGE
 import nzbcast.server.settings.KEY_NZBCAST_MAX_QUALITY
+import nzbcast.server.settings.KEY_NZBCAST_NEXT_EPISODE_AUTO_PLAY
 import nzbcast.server.settings.KEY_NZBCAST_PASSWORD
 import nzbcast.server.settings.KEY_NZBCAST_PLAYABILITY_CHECK
 import nzbcast.server.settings.KEY_NZBCAST_PREFER_HEARING_IMPAIRED
@@ -280,6 +282,8 @@ private val OPTIONAL_REMOVABLE_KEYS = setOf(
 
 private val BOOLEAN_SCALAR_KEYS = listOf(
     KEY_USENET_TLS,
+    KEY_NZBCAST_NEXT_EPISODE_AUTO_PLAY,
+    KEY_NZBCAST_HIDE_PLAYED_IN_LATEST,
     KEY_NZBCAST_PREWARM_NEXT_EPISODE,
     KEY_NZBCAST_PREFER_HEARING_IMPAIRED,
     KEY_NZBCAST_CLAMP_RELEASE_GROUPS,

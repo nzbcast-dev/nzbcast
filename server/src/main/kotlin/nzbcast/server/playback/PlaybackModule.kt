@@ -2,10 +2,10 @@ package nzbcast.server.playback
 
 import io.github.carterhudson.usenet.UsenetClient
 import io.github.carterhudson.usenet.ktor.StreamRegistry
+import nzbcast.server.PlaybackPreferencesStore
 import nzbcast.server.Settings
 import nzbcast.server.library.LibraryChanges
 import nzbcast.server.playback.segments.SegmentLookupService
-import nzbcast.server.sources.LanguagePreferencesStore
 import org.koin.core.module.Module
 import org.koin.dsl.module
 import java.io.Closeable
@@ -25,7 +25,7 @@ internal fun playbackModule(
     single {
         PlaybackService(
             sources = get(),
-            languages = get<LanguagePreferencesStore>()::current,
+            languages = get<PlaybackPreferencesStore>()::languages,
             usenet = get(),
             streams = get(),
             streamBaseUrl = streamBaseUrl,
