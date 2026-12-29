@@ -2,6 +2,7 @@ package nzbcast.server
 
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.http.ContentType
 import io.ktor.serialization.kotlinx.json.json
@@ -64,6 +65,7 @@ fun serverModule(
     single {
         HttpClient(CIO) {
             expectSuccess = true
+            install(HttpTimeout)
             install(ContentNegotiation) {
                 json(
                     json = LenientJson,

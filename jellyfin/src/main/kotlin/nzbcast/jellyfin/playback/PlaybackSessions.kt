@@ -110,5 +110,5 @@ private val RANDOM = SecureRandom()
 private fun randomMediaSourceId(): String {
     val bytes = ByteArray(MEDIA_SOURCE_ID_BYTES)
     RANDOM.nextBytes(bytes)
-    return bytes.joinToString("") { "%02x".format(it) }
+    return bytes.toHexString()
 }

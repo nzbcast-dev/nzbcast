@@ -2,9 +2,10 @@ package nzbcast.server
 
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
-import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.ResponseException
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.pluginOrNull
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.get
 import io.ktor.client.statement.HttpResponse
@@ -12,35 +13,18 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlin.time.Duration
 
 internal val LenientJson = Json { ignoreUnknownKeys = true }
 
-/**
- * Runs [block] on this client's engine dispatcher within [timeout]. A local timeout invokes [onTimeout] after
- * verifying the caller's coroutine is still active, so parent cancellation always propagates.
- */
-internal suspend fun <T> HttpClient.withRequestTimeout(
-    timeout: Duration,
-    onTimeout: (TimeoutCancellationException) -> T,
-    block: suspend () -> T,
-): T = try {
-    withContext(engine.dispatcher) {
-        withTimeout(timeout) {
-            block()
-        }
+/** Applies a per-request timeout via Ktor's [io.ktor.client.plugins.HttpTimeout] plugin. */
+internal fun HttpRequestBuilder.requestTimeout(timeout: Duration) {
+    timeout {
+        requestTimeoutMillis = timeout.inWholeMilliseconds
     }
-} catch (exception: TimeoutCancellationException) {
-    currentCoroutineContext().ensureActive()
-    onTimeout(exception)
-} catch (exception: CancellationException) {
-    throw exception
 }
 
 /** Issues a GET request and returns its status and body text, even when `expectSuccess` throws [ResponseException]. */
@@ -64,24 +48,25 @@ internal suspend inline fun <reified T, R> HttpClient.fetchJsonOrNull(
     onNotFound: R,
     crossinline request: HttpRequestBuilder.() -> Unit = {},
     crossinline transform: (T) -> R,
-): R? = try {
-    withRequestTimeout(
-        timeout = timeout,
-        onTimeout = { null },
-    ) {
-        val response = get(url) { request() }
-        if (response.status == HttpStatusCode.NotFound) return@withRequestTimeout onNotFound
-        if (!response.status.isSuccess()) return@withRequestTimeout null
+): R? {
+    return try {
+        val response = get(url) {
+            requestTimeout(timeout)
+            request()
+        }
+        if (response.status == HttpStatusCode.NotFound) return onNotFound
+        if (!response.status.isSuccess()) return null
 
-        val parsed = decodeJsonOrNull<T>(response) ?: return@withRequestTimeout null
+        val parsed = decodeJsonOrNull<T>(response) ?: return null
         transform(parsed)
+    } catch (exception: ResponseException) {
+        if (exception.response.status == HttpStatusCode.NotFound) onNotFound else null
+    } catch (exception: CancellationException) {
+        throw exception
+    } catch (_: Exception) {
+        currentCoroutineContext().ensureActive()
+        null
     }
-} catch (exception: ResponseException) {
-    if (exception.response.status == HttpStatusCode.NotFound) onNotFound else null
-} catch (exception: CancellationException) {
-    throw exception
-} catch (_: Exception) {
-    null
 }
 
 internal suspend inline fun <reified T> HttpClient.decodeJsonOrNull(response: HttpResponse): T? = try {

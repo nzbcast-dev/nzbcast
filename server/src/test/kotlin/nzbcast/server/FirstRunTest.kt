@@ -1,5 +1,8 @@
 package nzbcast.server
 
+import io.ktor.client.HttpClient
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.pluginOrNull
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import io.ktor.server.response.respondText
@@ -7,9 +10,12 @@ import io.ktor.server.routing.get
 import io.ktor.server.testing.testApplication
 import nzbcast.server.access.Access
 import nzbcast.server.access.readOrCreateSecret
+import org.koin.dsl.koinApplication
+import java.io.Closeable
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class FirstRunTest {
@@ -43,5 +49,38 @@ class FirstRunTest {
         assertEquals("unconfigured", client.get("/health").bodyAsText())
         assertTrue("Set a password first" in client.get("/settings").bodyAsText())
         assertEquals("signed in without a token: false", client.get("/frontend").bodyAsText())
+    }
+
+    @Test
+    fun `serverModule installs HttpTimeout on the shared HttpClient`() {
+        val data = createTempDirectory()
+        val settings = Settings.fromEnvironment(
+            mapOf(
+                "HOME" to "/nonexistent",
+                "NZBCAST_DATA_DIR" to data.toString(),
+                "XDG_CONFIG_HOME" to data.resolve("config").toString(),
+            ),
+        )
+        val access = Access(
+            password = settings.password,
+            secret = readOrCreateSecret(data.resolve("secret.key")),
+        )
+        val closeables = mutableListOf<Closeable>()
+        val koin = koinApplication {
+            modules(
+                serverModule(
+                    settings = settings,
+                    access = access,
+                    onCreateCloseable = closeables::add,
+                ),
+            )
+        }.koin
+
+        try {
+            assertNotNull(koin.get<HttpClient>().pluginOrNull(HttpTimeout))
+        } finally {
+            koin.close()
+            closeables.forEach(Closeable::close)
+        }
     }
 }

@@ -1,6 +1,7 @@
 package nzbcast.server.catalog.omdb
 
 import io.ktor.client.HttpClient
+import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.request.parameter
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
@@ -13,7 +14,7 @@ import nzbcast.server.fetchJsonOrNull
 import nzbcast.server.getStatusAndBody
 import nzbcast.server.library.OmdbRatingsStore
 import nzbcast.server.logs.redactedMessage
-import nzbcast.server.withRequestTimeout
+import nzbcast.server.requestTimeout
 import nzbcast.shared.catalog.Ratings
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration
@@ -120,14 +121,10 @@ class OmdbClient(
             apiKey: String,
             http: HttpClient,
             timeout: Duration = VERIFY_TIMEOUT,
-        ): ConnectionCheck = try {
-            http.withRequestTimeout(
-                timeout = timeout,
-                onTimeout = {
-                    ConnectionCheckFailed(message = "Timed out reaching OMDb after ${timeout.inWholeSeconds}s.")
-                },
-            ) {
+        ): ConnectionCheck {
+            return try {
                 val [status, body] = http.getStatusAndBody(OMDB_URL) {
+                    requestTimeout(timeout)
                     parameter(
                         key = QUERY_IMDB_ID,
                         value = SAMPLE_IMDB_ID,
@@ -146,7 +143,7 @@ class OmdbClient(
                             "OMDb rejected the API key (HTTP ${status.value})."
                         else -> "OMDb returned HTTP ${status.value}."
                     }
-                    return@withRequestTimeout ConnectionCheckFailed(message = message)
+                    return ConnectionCheckFailed(message = message)
                 }
                 when {
                     parsed?.response.equals(
@@ -159,11 +156,13 @@ class OmdbClient(
                     ) -> ConnectionCheckFailed(message = parsed?.error ?: "OMDb rejected the API key.")
                     else -> ConnectionCheckFailed(message = "Unexpected response from OMDb.")
                 }
+            } catch (_: HttpRequestTimeoutException) {
+                ConnectionCheckFailed(message = "Timed out reaching OMDb after ${timeout.inWholeSeconds}s.")
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                ConnectionCheckFailed(message = "OMDb unreachable: ${exception.redactedMessage()}")
             }
-        } catch (exception: CancellationException) {
-            throw exception
-        } catch (exception: Exception) {
-            ConnectionCheckFailed(message = "OMDb unreachable: ${exception.redactedMessage()}")
         }
     }
 }

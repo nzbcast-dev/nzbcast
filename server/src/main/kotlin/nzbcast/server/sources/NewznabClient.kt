@@ -1,13 +1,14 @@
 package nzbcast.server.sources
 
 import io.ktor.client.HttpClient
+import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
 import io.ktor.client.statement.readRawBytes
 import kotlinx.coroutines.CancellationException
 import nzbcast.server.logs.redactedMessage
-import nzbcast.server.withRequestTimeout
+import nzbcast.server.requestTimeout
 import org.w3c.dom.Element
 import java.io.IOException
 import java.time.ZonedDateTime
@@ -50,8 +51,9 @@ class NewznabClient(
      * search shows whether the key works.
      */
     suspend fun status(): IndexerStatus = try {
-        withRequestTimeout {
+        mapTimeout {
             val caps = http.get(baseUrl) {
+                requestTimeout(timeout)
                 parameter(
                     key = PARAM_TYPE,
                     value = TYPE_CAPS,
@@ -77,12 +79,15 @@ class NewznabClient(
     }
 
     /** The NZB behind a result's link, which already carries the API key. */
-    suspend fun nzb(link: String): ByteArray = withRequestTimeout {
-        http.get(link).readRawBytes()
+    suspend fun nzb(link: String): ByteArray = mapTimeout {
+        http.get(link) {
+            requestTimeout(timeout)
+        }.readRawBytes()
     }
 
-    private suspend fun search(vararg params: Pair<String, String>): List<NewznabItem> = withRequestTimeout {
+    private suspend fun search(vararg params: Pair<String, String>): List<NewznabItem> = mapTimeout {
         val xml = http.get(baseUrl) {
+            requestTimeout(timeout)
             params.forEach { [name, value] ->
                 parameter(
                     key = name,
@@ -101,16 +106,14 @@ class NewznabClient(
         parseNewznab(xml)
     }
 
-    private suspend fun <T> withRequestTimeout(block: suspend () -> T): T = http.withRequestTimeout(
-        timeout = timeout,
-        onTimeout = { exception ->
-            throw IOException(
-                "Indexer request timed out after ${timeout.inWholeSeconds}s",
-                exception,
-            )
-        },
-        block = block,
-    )
+    private inline fun <T> mapTimeout(block: () -> T): T = try {
+        block()
+    } catch (exception: HttpRequestTimeoutException) {
+        throw IOException(
+            "Indexer request timed out after ${timeout.inWholeSeconds}s",
+            exception,
+        )
+    }
 
     private companion object {
         const val PARAM_TYPE = "t"

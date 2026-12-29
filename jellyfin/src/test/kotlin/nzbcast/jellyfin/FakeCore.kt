@@ -1,5 +1,7 @@
 package nzbcast.jellyfin
 
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import nzbcast.api.FrontendSettings
 import nzbcast.api.MediaSegment
 import nzbcast.api.NzbCore
@@ -67,6 +69,9 @@ internal class FakeCore : NzbCore {
     var savedUserConfiguration: String? = null
     val watchedIdsByType = mutableMapOf<MediaType, Set<Int>>()
     var frontendSettings = FrontendSettings()
+    val libraryChangeEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 4)
+
+    override val libraryChanges: Flow<Unit> = libraryChangeEvents
 
     override fun frontendSettings(): FrontendSettings = frontendSettings
 

@@ -8,6 +8,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -15,7 +17,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.decodeFromJsonElement
 import nzbcast.server.LenientJson
-import nzbcast.server.withRequestTimeout
+import nzbcast.server.requestTimeout
 import nzbcast.shared.playback.PlayTarget
 import java.nio.file.Files
 import java.nio.file.Path
@@ -168,19 +170,19 @@ internal class AnimeIdIndex(
         return cachedIndex
     }
 
-    private suspend fun fetchRemoteJson(): String? = try {
-        http.withRequestTimeout(
-            timeout = timeout,
-            onTimeout = { null },
-        ) {
-            val response = http.get(url)
-            if (!response.status.isSuccess()) return@withRequestTimeout null
+    private suspend fun fetchRemoteJson(): String? {
+        return try {
+            val response = http.get(url) {
+                requestTimeout(timeout)
+            }
+            if (!response.status.isSuccess()) return null
             response.bodyAsText()
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (_: Exception) {
+            currentCoroutineContext().ensureActive()
+            null
         }
-    } catch (exception: CancellationException) {
-        throw exception
-    } catch (_: Exception) {
-        null
     }
 
     private suspend fun readDiskCache(): Pair<Map<Int, List<SeasonEntry>>, Long>? {

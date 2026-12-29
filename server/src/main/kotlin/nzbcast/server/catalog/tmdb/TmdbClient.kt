@@ -4,6 +4,8 @@ import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.cio.CIO
+import io.ktor.client.plugins.HttpRequestTimeoutException
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.request.HttpRequestBuilder
@@ -24,7 +26,7 @@ import nzbcast.server.catalog.TMDB_MEDIA_TYPE_MOVIE
 import nzbcast.server.catalog.TMDB_MEDIA_TYPE_TV
 import nzbcast.server.getStatusAndBody
 import nzbcast.server.logs.redactedMessage
-import nzbcast.server.withRequestTimeout
+import nzbcast.server.requestTimeout
 import nzbcast.shared.catalog.MediaType
 import nzbcast.shared.catalog.TitleOrder
 import nzbcast.shared.catalog.TitleSort
@@ -132,6 +134,7 @@ class TmdbClient(
         private const val BASE_URL = "https://api.themoviedb.org/3/"
         private const val BEARER_PREFIX = "Bearer "
         private const val PARAM_QUERY = "query"
+        val DEFAULT_REQUEST_TIMEOUT: Duration = 15.seconds
         val VERIFY_TIMEOUT: Duration = 10.seconds
 
         suspend fun verify(
@@ -139,28 +142,24 @@ class TmdbClient(
             readToken: String,
             timeout: Duration = VERIFY_TIMEOUT,
         ): ConnectionCheck = try {
-            http.withRequestTimeout(
-                timeout = timeout,
-                onTimeout = {
-                    ConnectionCheckFailed(message = "Timed out reaching TMDB after ${timeout.inWholeSeconds}s.")
-                },
-            ) {
-                val [status, body] = http.getStatusAndBody(AUTH_URL) {
-                    header(
-                        key = HttpHeaders.Authorization,
-                        value = "$BEARER_PREFIX$readToken",
-                    )
-                }
-                when {
-                    status.isSuccess() -> ConnectionCheckOk(message = "TMDB token verified.")
-                    status == HttpStatusCode.Unauthorized || status == HttpStatusCode.Forbidden ->
-                        ConnectionCheckFailed(message = "TMDB rejected the token (HTTP ${status.value}).")
-                    else -> ConnectionCheckFailed(
-                        message = "TMDB returned HTTP ${status.value}.",
-                        detail = body.takeIf { it.isNotBlank() },
-                    )
-                }
+            val [status, body] = http.getStatusAndBody(AUTH_URL) {
+                requestTimeout(timeout)
+                header(
+                    key = HttpHeaders.Authorization,
+                    value = "$BEARER_PREFIX$readToken",
+                )
             }
+            when {
+                status.isSuccess() -> ConnectionCheckOk(message = "TMDB token verified.")
+                status == HttpStatusCode.Unauthorized || status == HttpStatusCode.Forbidden ->
+                    ConnectionCheckFailed(message = "TMDB rejected the token (HTTP ${status.value}).")
+                else -> ConnectionCheckFailed(
+                    message = "TMDB returned HTTP ${status.value}.",
+                    detail = body.takeIf { it.isNotBlank() },
+                )
+            }
+        } catch (_: HttpRequestTimeoutException) {
+            ConnectionCheckFailed(message = "Timed out reaching TMDB after ${timeout.inWholeSeconds}s.")
         } catch (exception: CancellationException) {
             throw exception
         } catch (exception: Exception) {
@@ -170,8 +169,12 @@ class TmdbClient(
         fun httpClient(
             readToken: String,
             engine: HttpClientEngine = CIO.create(),
+            requestTimeout: Duration = DEFAULT_REQUEST_TIMEOUT,
         ) = HttpClient(engine) {
             expectSuccess = true
+            install(HttpTimeout) {
+                requestTimeoutMillis = requestTimeout.inWholeMilliseconds
+            }
             install(ContentNegotiation) { json(LenientJson) }
             defaultRequest {
                 url(BASE_URL)

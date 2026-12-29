@@ -5,6 +5,7 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.respondError
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.HttpRequestData
 import io.ktor.client.request.HttpResponseData
 import io.ktor.client.request.basicAuth
@@ -184,7 +185,9 @@ class ConnectionTesterTest {
     @Test
     fun `stalled response body after 200 headers times out cleanly and propagates parent cancel`() = runTest {
         val stalledOmdbChannel = ByteChannel(autoFlush = true)
-        val stalledOmdbClient = mockClient {
+        val stalledOmdbClient = mockClient { request ->
+            // MockEngine does not tie external channels to the call job the way CIO does.
+            request.executionContext.invokeOnCompletion { cause -> stalledOmdbChannel.cancel(cause) }
             respond(
                 content = stalledOmdbChannel,
                 status = HttpStatusCode.OK,
@@ -205,7 +208,9 @@ class ConnectionTesterTest {
         }
 
         val stalledTmdbChannel = ByteChannel(autoFlush = true)
-        val stalledTmdbClient = mockClient {
+        val stalledTmdbClient = mockClient { request ->
+            // MockEngine does not tie external channels to the call job the way CIO does.
+            request.executionContext.invokeOnCompletion { cause -> stalledTmdbChannel.cancel(cause) }
             respond(
                 content = stalledTmdbChannel,
                 status = HttpStatusCode.OK,
@@ -743,7 +748,10 @@ class ConnectionTesterTest {
             dispatcher = StandardTestDispatcher(testScheduler)
             addHandler(handler)
         },
-    ) { expectSuccess = true }
+    ) {
+        expectSuccess = true
+        install(HttpTimeout)
+    }
 
     private fun jsonHeaders() = headersOf(
         name = HttpHeaders.ContentType,
