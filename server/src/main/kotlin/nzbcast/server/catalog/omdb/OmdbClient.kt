@@ -1,8 +1,6 @@
 package nzbcast.server.catalog.omdb
 
 import io.ktor.client.HttpClient
-import io.ktor.client.call.body
-import io.ktor.client.request.get
 import io.ktor.client.request.parameter
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
@@ -11,12 +9,15 @@ import nzbcast.server.LenientJson
 import nzbcast.server.catalog.ConnectionCheck
 import nzbcast.server.catalog.ConnectionCheckFailed
 import nzbcast.server.catalog.ConnectionCheckOk
+import nzbcast.server.fetchJsonOrNull
 import nzbcast.server.getStatusAndBody
+import nzbcast.server.library.OmdbRatingsStore
 import nzbcast.server.logs.redactedMessage
 import nzbcast.server.withRequestTimeout
 import nzbcast.shared.catalog.Ratings
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -26,14 +27,43 @@ import kotlin.time.Duration.Companion.seconds
 class OmdbClient(
     private val apiKey: String,
     private val http: HttpClient,
+    private val store: OmdbRatingsStore,
+    private val clock: () -> Long = System::currentTimeMillis,
 ) {
-    // ponytail: in memory for the server's life. The TV asks on every focused poster, and the free key allows
-    // 1,000 calls a day; persist it if restarts make that a problem.
-    private val cache = ConcurrentHashMap<String, Ratings>()
+    private val cache = ConcurrentHashMap<String, CachedRatings>()
 
-    /** Never fails the caller: missing or unreachable scores come back as nulls. Only answers are cached. */
-    suspend fun ratings(imdbId: String): Ratings = cache[imdbId] ?: try {
-        val response: OmdbResponse = http.get(OMDB_URL) {
+    /** Never fails the caller: missing or unreachable scores come back as nulls. Only valid answers are cached. */
+    suspend fun ratings(imdbId: String): Ratings {
+        val now = clock()
+        cache[imdbId]?.takeIf { it.isFreshAt(now) }?.let { return it.ratings }
+
+        storeOrNull { store.find(imdbId) }?.let { cached ->
+            cache[imdbId] = CachedRatings(
+                ratings = cached,
+                cachedAt = now,
+            )
+            return cached
+        }
+
+        val fetched = fetchRatings(imdbId) ?: return NO_RATINGS
+        cache[imdbId] = CachedRatings(
+            ratings = fetched,
+            cachedAt = clock(),
+        )
+        storeOrNull {
+            store.save(
+                imdbId = imdbId,
+                ratings = fetched,
+            )
+        }
+        return fetched
+    }
+
+    private suspend fun fetchRatings(imdbId: String): Ratings? = http.fetchJsonOrNull<OmdbResponse, Ratings?>(
+        url = OMDB_URL,
+        timeout = FETCH_TIMEOUT,
+        onNotFound = null,
+        request = {
             parameter(
                 key = QUERY_IMDB_ID,
                 value = imdbId,
@@ -42,61 +72,36 @@ class OmdbClient(
                 key = QUERY_API_KEY,
                 value = apiKey,
             )
-        }.body()
-        response
-            .toRatings()
-            .also { cache[imdbId] = it }
+        },
+        transform = { parsed ->
+            parsed
+                .takeIf {
+                    it.response.equals(
+                        other = RESPONSE_TRUE,
+                        ignoreCase = true,
+                    )
+                }
+                ?.toRatings()
+        },
+    )
+
+    /** A cache that cannot be read or written only costs another OMDb call. */
+    private suspend fun <T> storeOrNull(block: suspend () -> T): T? = try {
+        block()
     } catch (exception: CancellationException) {
         throw exception
     } catch (_: Exception) {
-        NO_RATINGS
+        null
     }
 
-    /** Checks whether [apiKey] is accepted by OMDb without touching the ratings cache. */
-    suspend fun verify(timeout: Duration = VERIFY_TIMEOUT): ConnectionCheck = try {
-        http.withRequestTimeout(
-            timeout = timeout,
-            onTimeout = {
-                ConnectionCheckFailed(message = "Timed out reaching OMDb after ${timeout.inWholeSeconds}s.")
-            },
-        ) {
-            val [status, body] = http.getStatusAndBody(OMDB_URL) {
-                parameter(
-                    key = QUERY_IMDB_ID,
-                    value = SAMPLE_IMDB_ID,
-                )
-                parameter(
-                    key = QUERY_API_KEY,
-                    value = apiKey,
-                )
-            }
-            val parsed = runCatching { LenientJson.decodeFromString<OmdbResponse>(body) }.getOrNull()
-            if (!status.isSuccess()) {
-                val error = parsed?.error?.takeIf { it.isNotBlank() }
-                val message = when {
-                    error != null -> error
-                    status == HttpStatusCode.Unauthorized || status == HttpStatusCode.Forbidden ->
-                        "OMDb rejected the API key (HTTP ${status.value})."
-                    else -> "OMDb returned HTTP ${status.value}."
-                }
-                return@withRequestTimeout ConnectionCheckFailed(message = message)
-            }
-            when {
-                parsed?.response.equals(
-                    other = RESPONSE_TRUE,
-                    ignoreCase = true,
-                ) -> ConnectionCheckOk(message = "OMDb API key verified.")
-                parsed?.response.equals(
-                    other = RESPONSE_FALSE,
-                    ignoreCase = true,
-                ) -> ConnectionCheckFailed(message = parsed?.error ?: "OMDb rejected the API key.")
-                else -> ConnectionCheckFailed(message = "Unexpected response from OMDb.")
-            }
+    private data class CachedRatings(
+        val ratings: Ratings,
+        val cachedAt: Long,
+    ) {
+        fun isFreshAt(now: Long): Boolean {
+            val ageMillis = now - cachedAt
+            return ageMillis >= 0 && ageMillis < MEMORY_CACHE_TTL.inWholeMilliseconds
         }
-    } catch (exception: CancellationException) {
-        throw exception
-    } catch (exception: Exception) {
-        ConnectionCheckFailed(message = "OMDb unreachable: ${exception.redactedMessage()}")
     }
 
     companion object {
@@ -106,7 +111,60 @@ class OmdbClient(
         private const val QUERY_API_KEY = "apikey"
         private const val RESPONSE_TRUE = "True"
         private const val RESPONSE_FALSE = "False"
+        private val MEMORY_CACHE_TTL: Duration = 1.days
+        private val FETCH_TIMEOUT: Duration = 10.seconds
         val VERIFY_TIMEOUT: Duration = 10.seconds
+
+        /** Checks whether [apiKey] is accepted by OMDb without touching the ratings cache. */
+        suspend fun verify(
+            apiKey: String,
+            http: HttpClient,
+            timeout: Duration = VERIFY_TIMEOUT,
+        ): ConnectionCheck = try {
+            http.withRequestTimeout(
+                timeout = timeout,
+                onTimeout = {
+                    ConnectionCheckFailed(message = "Timed out reaching OMDb after ${timeout.inWholeSeconds}s.")
+                },
+            ) {
+                val [status, body] = http.getStatusAndBody(OMDB_URL) {
+                    parameter(
+                        key = QUERY_IMDB_ID,
+                        value = SAMPLE_IMDB_ID,
+                    )
+                    parameter(
+                        key = QUERY_API_KEY,
+                        value = apiKey,
+                    )
+                }
+                val parsed = runCatching { LenientJson.decodeFromString<OmdbResponse>(body) }.getOrNull()
+                if (!status.isSuccess()) {
+                    val error = parsed?.error?.takeIf { it.isNotBlank() }
+                    val message = when {
+                        error != null -> error
+                        status == HttpStatusCode.Unauthorized || status == HttpStatusCode.Forbidden ->
+                            "OMDb rejected the API key (HTTP ${status.value})."
+                        else -> "OMDb returned HTTP ${status.value}."
+                    }
+                    return@withRequestTimeout ConnectionCheckFailed(message = message)
+                }
+                when {
+                    parsed?.response.equals(
+                        other = RESPONSE_TRUE,
+                        ignoreCase = true,
+                    ) -> ConnectionCheckOk(message = "OMDb API key verified.")
+                    parsed?.response.equals(
+                        other = RESPONSE_FALSE,
+                        ignoreCase = true,
+                    ) -> ConnectionCheckFailed(message = parsed?.error ?: "OMDb rejected the API key.")
+                    else -> ConnectionCheckFailed(message = "Unexpected response from OMDb.")
+                }
+            }
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (exception: Exception) {
+            ConnectionCheckFailed(message = "OMDb unreachable: ${exception.redactedMessage()}")
+        }
     }
 }
 

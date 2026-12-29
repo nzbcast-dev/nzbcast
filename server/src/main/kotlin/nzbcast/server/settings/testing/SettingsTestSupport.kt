@@ -94,10 +94,11 @@ internal suspend fun handleOmdbTest(
     ) ?: return badTestRequest("Enter an OMDb API key first.")
 
     val startNanos = System.nanoTime()
-    val check = OmdbClient(
+    val check = OmdbClient.verify(
         apiKey = resolved,
         http = http,
-    ).verify(timeout = timeout)
+        timeout = timeout,
+    )
     return okCheckResult(
         check = check,
         secret = resolved,

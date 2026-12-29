@@ -18,6 +18,7 @@ internal fun libraryModule(settings: Settings): Module = module {
     single { MyListStore(get()) }
     single { SeriesReleaseGroupStore(get()) }
     single { DisplayPreferencesStore(get()) }
+    single { OmdbRatingsStore(get()) }
     single {
         FailedReleaseStore(
             database = get(),

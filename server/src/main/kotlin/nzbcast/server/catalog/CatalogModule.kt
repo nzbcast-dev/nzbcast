@@ -35,6 +35,7 @@ internal fun catalogModule(
             OmdbClient(
                 apiKey = apiKey,
                 http = get(),
+                store = get(),
             )
         }
     }

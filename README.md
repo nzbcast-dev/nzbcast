@@ -172,8 +172,8 @@ NZBCAST_LOG_REQUESTS=true     # optional, log every HTTP request with auth token
 NZBCAST_HOSTNAMES=...         # optional, extra allowed Host headers (comma- or space-separated)
 ```
 
-`library.db` stores watch progress, Favorites, client preferences, and failed releases. `secret.key` signs client
-auth tokens; delete it to sign every app out.
+`library.db` stores watch progress, Favorites, client preferences, cached ratings, and failed releases. `secret.key`
+signs client auth tokens; delete it to sign every app out.
 
 ## Building from source
 
