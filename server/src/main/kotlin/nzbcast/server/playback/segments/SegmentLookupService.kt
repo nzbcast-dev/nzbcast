@@ -33,7 +33,7 @@ class SegmentLookupService internal constructor(
                 }
                 TitleInfo(
                     anime = detail.isAnime,
-                    imdbId = detail.externalIds?.imdbId,
+                    imdbId = detail.imdbId,
                 )
             } catch (exception: CancellationException) {
                 throw exception
@@ -52,7 +52,6 @@ class SegmentLookupService internal constructor(
         val info = titleInfo(target) ?: return emptyList()
 
         val introDbSegments = info.imdbId
-            ?.takeIf { it.isNotBlank() }
             ?.let { id ->
                 introDb.segments(
                     imdbId = id,

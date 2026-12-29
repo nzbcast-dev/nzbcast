@@ -59,6 +59,28 @@ class SourceServiceTest {
     }
 
     @Test
+    fun `a title with a blank IMDb id does not query indexers`() = runTest {
+        var indexerRequests = 0
+        val service = fakeSourceService { url ->
+            if (url.isIndexer()) {
+                indexerRequests++
+                newznabResults("Movie.2020.1080p")
+            } else {
+                """{"id":1,"external_ids":{"imdb_id":"  "}}"""
+            }
+        }
+
+        assertEquals(
+            expected = Outcome.Ok(emptyList()),
+            actual = service.sources(movie),
+        )
+        assertEquals(
+            expected = 0,
+            actual = indexerRequests,
+        )
+    }
+
+    @Test
     fun `the original language comes from the search without asking TMDB again`() = runTest {
         var tmdbRequests = 0
         val service = fakeSourceService { url ->

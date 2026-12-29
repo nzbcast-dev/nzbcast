@@ -26,6 +26,7 @@ import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 
 class CatalogServiceTest {
     private fun service(
@@ -279,5 +280,27 @@ class CatalogServiceTest {
         assertEquals("28,878", withGenres)
         assertEquals(listOf("Example Film"), found.map { it.name })
         assertEquals(listOf<String?>("2020-06-25"), found.map { it.releaseDate })
+    }
+
+    @Test
+    fun `detail trims IMDb id and drops blank ones`() = runTest {
+        val withImdb = service(
+            body = """{"id":1,"title":"Sample Movie","external_ids":{"imdb_id":" tt0000001 "}}""",
+        ).detail(
+            type = MediaType.MOVIE,
+            tmdbId = 1,
+        )
+        val withBlankImdb = service(
+            body = """{"id":2,"name":"Sample Show","external_ids":{"imdb_id":"  "}}""",
+        ).detail(
+            type = MediaType.SHOW,
+            tmdbId = 2,
+        )
+
+        assertEquals(
+            expected = "tt0000001",
+            actual = assertIs<Outcome.Ok<TitleDetail>>(withImdb).value.imdbId,
+        )
+        assertNull(assertIs<Outcome.Ok<TitleDetail>>(withBlankImdb).value.imdbId)
     }
 }

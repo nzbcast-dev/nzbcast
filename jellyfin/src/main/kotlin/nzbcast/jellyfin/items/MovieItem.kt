@@ -11,10 +11,13 @@ import nzbcast.jellyfin.id
 import nzbcast.jellyfin.items.images.ImageType
 import nzbcast.jellyfin.items.images.ItemImages
 import nzbcast.jellyfin.items.types.BaseItemKind
+import nzbcast.jellyfin.items.types.ExternalUrl
 import nzbcast.jellyfin.items.types.JellyfinMediaType
 import nzbcast.jellyfin.items.types.LocationType
-import nzbcast.jellyfin.items.types.ProviderId
+import nzbcast.jellyfin.items.types.externalUrls
+import nzbcast.jellyfin.items.types.providerIds
 import nzbcast.jellyfin.playback.source.MediaSourceInfo
+import nzbcast.shared.catalog.MediaType
 import nzbcast.shared.playback.PlayTarget
 import nzbcast.shared.catalog.TitleDetail
 import nzbcast.shared.catalog.TitleSummary
@@ -44,6 +47,7 @@ internal data class MovieItem(
     val container: String = DEFAULT_CONTAINER,
     val path: String? = null,
     val providerIds: Map<String, String> = emptyMap(),
+    val externalUrls: List<ExternalUrl>? = null,
     val canDelete: Boolean = false,
     val canDownload: Boolean = false,
     val imageTags: Map<ImageType, String> = emptyMap(),
@@ -68,7 +72,7 @@ internal fun TitleSummary.toMovieItem(images: ItemImages): MovieItem {
         productionYear = year,
         premiereDate = releaseDate?.let(::premiereDate),
         path = itemPath,
-        providerIds = mapOf(ProviderId.TMDB to tmdbId.toString()),
+        providerIds = providerIds(tmdbId = tmdbId),
         imageTags = listOfNotNull(
             images.put(
                 itemId = id,
@@ -126,6 +130,15 @@ internal fun TitleDetail.toMovieItem(images: ItemImages): MovieItem {
         officialRating = officialRating,
         studio = studio,
         runTimeTicks = runTimeTicks,
+        providerIds = providerIds(
+            tmdbId = summary.tmdbId,
+            imdbId = imdbId,
+        ),
+        externalUrls = externalUrls(
+            type = MediaType.MOVIE,
+            tmdbId = summary.tmdbId,
+            imdbId = imdbId,
+        ),
         backdropImageTags = listOfNotNull(
             images.put(
                 itemId = id,

@@ -10,8 +10,11 @@ import nzbcast.jellyfin.id
 import nzbcast.jellyfin.items.images.ImageType
 import nzbcast.jellyfin.items.images.ItemImages
 import nzbcast.jellyfin.items.types.BaseItemKind
+import nzbcast.jellyfin.items.types.ExternalUrl
 import nzbcast.jellyfin.items.types.LocationType
-import nzbcast.jellyfin.items.types.ProviderId
+import nzbcast.jellyfin.items.types.externalUrls
+import nzbcast.jellyfin.items.types.providerIds
+import nzbcast.shared.catalog.MediaType
 import nzbcast.shared.catalog.TitleDetail
 import nzbcast.shared.catalog.TitleSummary
 
@@ -39,6 +42,7 @@ internal data class SeriesItem(
     override val serverId: String = JellyfinServer.ID,
     override val locationType: LocationType = LocationType.FILE_SYSTEM,
     val providerIds: Map<String, String> = emptyMap(),
+    val externalUrls: List<ExternalUrl>? = null,
     val canDelete: Boolean = false,
     val canDownload: Boolean = false,
     val imageTags: Map<ImageType, String> = emptyMap(),
@@ -57,7 +61,7 @@ internal fun TitleSummary.toSeriesItem(images: ItemImages): SeriesItem {
         name = name,
         productionYear = year,
         premiereDate = releaseDate?.let(::premiereDate),
-        providerIds = mapOf(ProviderId.TMDB to tmdbId.toString()),
+        providerIds = providerIds(tmdbId = tmdbId),
         imageTags = listOfNotNull(
             images.put(
                 itemId = id,
@@ -103,6 +107,15 @@ internal fun TitleDetail.toSeriesItem(
         dateLastMediaAdded = latestEpisodeDate?.let(::premiereDate),
         runTimeTicks = runtimeMinutes?.let { it * TICKS_PER_MINUTE },
         childCount = seasons.count { it.number > 0 },
+        providerIds = providerIds(
+            tmdbId = summary.tmdbId,
+            imdbId = imdbId,
+        ),
+        externalUrls = externalUrls(
+            type = MediaType.SHOW,
+            tmdbId = summary.tmdbId,
+            imdbId = imdbId,
+        ),
         backdropImageTags = listOfNotNull(
             images.put(
                 itemId = id,

@@ -34,6 +34,10 @@ data class TmdbDetail(
     val date: String?
         get() = (releaseDate ?: firstAirDate)?.ifEmpty { null }
 
+    /** The title's IMDb id; TMDB sometimes sends a blank string when it has none. */
+    val imdbId: String?
+        get() = externalIds?.imdbId?.trim()?.takeIf { it.isNotEmpty() }
+
     /** The age rating in the US, whose ratings most titles have. */
     val officialRating: String?
         get() {

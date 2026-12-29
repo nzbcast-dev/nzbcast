@@ -152,7 +152,7 @@ class CatalogService(
             MediaType.MOVIE -> tmdb.movie(tmdbId)
             MediaType.SHOW -> tmdb.show(tmdbId)
         }
-        val imdbId = detail.externalIds?.imdbId
+        val imdbId = detail.imdbId
         val titleDetail = detail.toTitleDetail(
             type = type,
             ratings = imdbId?.let { omdb?.ratings(it) } ?: NO_RATINGS,
@@ -283,7 +283,7 @@ internal fun TmdbDetail.toTitleDetail(
     latestEpisodeDate = lastEpisodeToAir?.airDate,
     backdropUrl = backdropPath?.let { "$BACKDROP_BASE_URL$it" },
     logoUrl = images?.logoPath(preferredLanguage = preferredLogoLanguage)?.let { "$LOGO_BASE_URL$it" },
-    imdbId = externalIds?.imdbId,
+    imdbId = imdbId,
     // A handful of votes says little, so TMDB's score shows only past that.
     ratings = ratings.copy(tmdbPercent = if (voteCount >= MIN_TMDB_VOTES) (voteAverage * 10).roundToInt() else null),
     similar = recommendations

@@ -205,7 +205,7 @@ class SourceService(
         detail: TmdbDetail,
     ): List<NewznabItem> = when (target) {
         is PlayTarget.Movie -> {
-            val imdbId = detail.externalIds?.imdbId
+            val imdbId = detail.imdbId
                 ?: return emptyList()
             fromAll { it.movie(imdbId) }
         }
