@@ -1,6 +1,6 @@
 package nzbcast.jellyfin.items.images
 
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import nzbcast.jellyfin.FakeCore
 import nzbcast.jellyfin.ItemRef
 import nzbcast.jellyfin.id
@@ -30,32 +30,30 @@ class ImageUrlTest {
     )
     private val showId = ItemRef.Series(1).id()
 
-    private fun imageUrl(
+    private suspend fun imageUrl(
         signedIn: Boolean,
         kind: String = "Primary",
-    ) = runBlocking {
-        catalog.imageUrl(
-            itemId = showId,
-            kind = kind,
-            signedIn = signedIn,
-        )
-    }
+    ) = catalog.imageUrl(
+        itemId = showId,
+        kind = kind,
+        signedIn = signedIn,
+    )
 
     @Test
-    fun `a picture not yet listed is not looked up for a client that has not signed in`() {
+    fun `a picture not yet listed is not looked up for a client that has not signed in`() = runTest {
         assertNull(imageUrl(signedIn = false))
         assertEquals(emptyList(), core.detailCalls)
     }
 
     @Test
-    fun `a picture looked up once is remembered`() {
+    fun `a picture looked up once is remembered`() = runTest {
         assertEquals("https://image.example/1.jpg", imageUrl(signedIn = true))
         assertEquals("https://image.example/1.jpg", imageUrl(signedIn = false))
         assertEquals(1, core.detailCalls.size)
     }
 
     @Test
-    fun `matches image kinds regardless of case and ignores unknown kinds without calling TMDB`() {
+    fun `matches image kinds regardless of case and ignores unknown kinds without calling TMDB`() = runTest {
         assertNull(
             imageUrl(
                 signedIn = true,
@@ -73,7 +71,7 @@ class ImageUrlTest {
     }
 
     @Test
-    fun `resolves season and episode images on cache miss for signed-in clients`() = runBlocking {
+    fun `resolves season and episode images on cache miss for signed-in clients`() = runTest {
         core.addTitle(
             type = MediaType.SHOW,
             tmdbId = 5,

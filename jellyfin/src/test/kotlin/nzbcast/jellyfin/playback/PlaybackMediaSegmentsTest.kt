@@ -1,6 +1,6 @@
 package nzbcast.jellyfin.playback
 
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import nzbcast.api.FrontendSettings
 import nzbcast.api.MediaChapter
 import nzbcast.api.MediaSegment
@@ -40,7 +40,7 @@ class PlaybackMediaSegmentsTest {
     )
 
     @Test
-    fun `returns empty without starting a release when nothing is held`() = runBlocking {
+    fun `returns empty without starting a release when nothing is held`() = runTest {
         val page = coordinator.mediaSegments(episodeRef.id())
 
         assertEquals(MediaSegmentPage.EMPTY, page)
@@ -48,7 +48,7 @@ class PlaybackMediaSegmentsTest {
     }
 
     @Test
-    fun `returns segments for a held release and filters by includeTypes`() = runBlocking {
+    fun `returns segments for a held release and filters by includeTypes`() = runTest {
         val streamId = coordinator.ensureStream(episodeTarget)!!.streamId
         core.probes[streamId] = ProbedMedia(
             container = "matroska,webm",
@@ -77,7 +77,7 @@ class PlaybackMediaSegmentsTest {
     }
 
     @Test
-    fun `serializes MediaSegmentPage with PascalCase Jellyfin fields`() = runBlocking {
+    fun `serializes MediaSegmentPage with PascalCase Jellyfin fields`() = runTest {
         val streamId = coordinator.ensureStream(episodeTarget)!!.streamId
         core.probes[streamId] = ProbedMedia(
             container = "matroska,webm",
@@ -98,7 +98,7 @@ class PlaybackMediaSegmentsTest {
     }
 
     @Test
-    fun `uses external segments from core when chapters are unmarked`() = runBlocking {
+    fun `uses external segments from core when chapters are unmarked`() = runTest {
         val streamId = coordinator.ensureStream(episodeTarget)!!.streamId
         core.probes[streamId] = ProbedMedia(
             container = "matroska,webm",
@@ -122,7 +122,7 @@ class PlaybackMediaSegmentsTest {
     }
 
     @Test
-    fun `playbackInfo caches probed chapters until stopped and serializes Jellyfin ChapterInfo`() = runBlocking {
+    fun `playbackInfo caches probed chapters until stopped and serializes Jellyfin ChapterInfo`() = runTest {
         val media = ProbedMedia(
             container = "matroska,webm",
             video = MediaTrack.Video(
@@ -176,7 +176,7 @@ class PlaybackMediaSegmentsTest {
     }
 
     @Test
-    fun `playbackInfo sets hasSegments true when external segments are enabled`() = runBlocking {
+    fun `playbackInfo sets hasSegments true when external segments are enabled`() = runTest {
         core.frontendSettings = FrontendSettings(
             externalSegmentsEnabled = true,
             fallbackOutroEnabled = false,
@@ -211,7 +211,7 @@ class PlaybackMediaSegmentsTest {
     }
 
     @Test
-    fun `playbackInfo leaves hasSegments false when nothing can supply segments`() = runBlocking {
+    fun `playbackInfo leaves hasSegments false when nothing can supply segments`() = runTest {
         core.frontendSettings = FrontendSettings(
             externalSegmentsEnabled = false,
             fallbackOutroEnabled = false,

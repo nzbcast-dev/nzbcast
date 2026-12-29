@@ -1,6 +1,6 @@
 package nzbcast.jellyfin.userdata
 
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import nzbcast.jellyfin.FakeCore
 import nzbcast.jellyfin.ItemRef
 import nzbcast.shared.catalog.EpisodeSummary
@@ -18,7 +18,7 @@ class UserMarksTest {
     private val marks = UserMarks(core)
 
     @Test
-    fun `a movie's marks are both as they are, not only the one changed`() = runBlocking {
+    fun `a movie's marks are both as they are, not only the one changed`() = runTest {
         core.addTitle(
             type = MediaType.MOVIE,
             tmdbId = 3,
@@ -32,7 +32,7 @@ class UserMarksTest {
     }
 
     @Test
-    fun `an episode's marks come from its progress`() = runBlocking {
+    fun `an episode's marks come from its progress`() = runTest {
         core.addTitle(
             type = MediaType.SHOW,
             tmdbId = 1,
@@ -61,7 +61,7 @@ class UserMarksTest {
     }
 
     @Test
-    fun `a season and an episode are favorites while their show is in My List`() = runBlocking {
+    fun `a season and an episode are favorites while their show is in My List`() = runTest {
         core.addTitle(
             type = MediaType.SHOW,
             tmdbId = 1,
@@ -104,14 +104,14 @@ class UserMarksTest {
     }
 
     @Test
-    fun `no marks when TMDB cannot be reached`() = runBlocking {
+    fun `no marks when TMDB cannot be reached`() = runTest {
         assertNull(
             marks.of(ItemRef.Series(9)),
         )
     }
 
     @Test
-    fun `a favorite season or episode puts its show in My List, and clearing it takes the show out`() = runBlocking {
+    fun `a favorite season or episode puts its show in My List, and clearing it takes the show out`() = runTest {
         val show = core.addTitle(
             type = MediaType.SHOW,
             tmdbId = 1,
@@ -139,7 +139,7 @@ class UserMarksTest {
     }
 
     @Test
-    fun `played marks one movie or episode, a season, or the whole show`() = runBlocking {
+    fun `played marks one movie or episode, a season, or the whole show`() = runTest {
         core.addTitle(
             type = MediaType.SHOW,
             tmdbId = 1,
@@ -178,7 +178,7 @@ class UserMarksTest {
     }
 
     @Test
-    fun `only a position of zero with no other change hides a title from Continue watching`() = runBlocking {
+    fun `only a position of zero with no other change hides a title from Continue watching`() = runTest {
         core.addTitle(
             type = MediaType.MOVIE,
             tmdbId = 3,
@@ -208,7 +208,7 @@ class UserMarksTest {
     }
 
     @Test
-    fun `a change fails when TMDB cannot be reached`() = runBlocking {
+    fun `a change fails when TMDB cannot be reached`() = runTest {
         assertFalse(
             marks.setFavorite(
                 ref = ItemRef.Movie(9),

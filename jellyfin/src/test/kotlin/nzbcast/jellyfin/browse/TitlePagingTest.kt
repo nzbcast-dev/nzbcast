@@ -1,6 +1,6 @@
 package nzbcast.jellyfin.browse
 
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import nzbcast.jellyfin.FakeCore
 import nzbcast.jellyfin.ItemRef
 import nzbcast.jellyfin.browse.query.ItemFilter
@@ -45,20 +45,18 @@ class TitlePagingTest {
         )
     }
 
-    private fun page(query: ItemsQuery): JellyfinItemPage = runBlocking {
-        itemsPage(
-            query = query,
+    private suspend fun page(query: ItemsQuery): JellyfinItemPage = itemsPage(
+        query = query,
+        core = core,
+        images = images,
+        catalog = BrowseCatalog(
             core = core,
             images = images,
-            catalog = BrowseCatalog(
-                core = core,
-                images = images,
-            ),
-        ) ?: error("Nothing is unreachable")
-    }
+        ),
+    ) ?: error("Nothing is unreachable")
 
     /** What a client shows after scrolling to the end: it asks for more until it has the total. */
-    private fun scroll(query: ItemsQuery): List<String> = buildList {
+    private suspend fun scroll(query: ItemsQuery): List<String> = buildList {
         do {
             val page = page(query.copy(startIndex = size))
             addAll(page.items.map { it.name })
@@ -66,7 +64,7 @@ class TitlePagingTest {
     }
 
     @Test
-    fun `scrolling a genre reaches every show and movie once`() {
+    fun `scrolling a genre reaches every show and movie once`() = runTest {
         val shows = titles(
             type = MediaType.SHOW,
             count = 130,
@@ -92,7 +90,7 @@ class TitlePagingTest {
     }
 
     @Test
-    fun `a search pages in order of match`() {
+    fun `a search pages in order of match`() = runTest {
         val movies = titles(
             type = MediaType.MOVIE,
             count = 120,
@@ -109,7 +107,7 @@ class TitlePagingTest {
     }
 
     @Test
-    fun `what TMDB cannot sort is sorted among the most popular titles`() {
+    fun `what TMDB cannot sort is sorted among the most popular titles`() = runTest {
         val shows = titles(
             type = MediaType.SHOW,
             count = 300,

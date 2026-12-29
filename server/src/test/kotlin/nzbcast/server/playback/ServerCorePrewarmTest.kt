@@ -4,7 +4,9 @@ import io.github.carterhudson.usenet.NntpServer
 import io.github.carterhudson.usenet.UsenetClient
 import io.github.carterhudson.usenet.ktor.StreamRegistry
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.job
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import nzbcast.server.ServerCore
 import nzbcast.server.access.Access
@@ -47,10 +49,15 @@ class ServerCorePrewarmTest {
          ]}
     """.trimIndent()
 
+    private data class Harness(
+        val core: ServerCore,
+        val searched: List<Pair<String?, String?>>,
+    )
+
     private fun coreWithRecordedSearches(
         prewarmNextEpisode: Boolean,
         scope: CoroutineScope,
-    ): Pair<ServerCore, List<Pair<String?, String?>>> {
+    ): Harness {
         val database = testDatabase()
         val seriesReleaseGroups = SeriesReleaseGroupStore(database)
         val progress = ProgressStore(database)
@@ -133,92 +140,91 @@ class ServerCorePrewarmTest {
                 null
             },
         )
-        return core to searchedEpisodes
+        return Harness(
+            core = core,
+            searched = searchedEpisodes,
+        )
+    }
+
+    private suspend fun TestScope.awaitPrewarms() {
+        backgroundScope.coroutineContext.job.children.toList().joinAll()
     }
 
     @Test
     fun `nearing the end of an episode pre-warms the next episode once and rolls across seasons`() = runTest {
-        val prewarmJob = SupervisorJob()
         val (core, searched) = coreWithRecordedSearches(
             prewarmNextEpisode = true,
-            scope = CoroutineScope(coroutineContext + prewarmJob),
+            scope = backgroundScope,
         )
-        try {
-            // Below 85%: nothing warmed.
-            core.recordProgress(
-                ProgressReport(
-                    title = show,
-                    target = PlayTarget.Episode(tmdbId = 42, season = 1, episode = 1),
-                    positionSeconds = 800.0,
-                    durationSeconds = 1_000.0,
-                ),
-            )
-            prewarmJob.children.toList().forEach { it.join() }
-            assertEquals(emptyList(), searched)
 
-            // Crossing 85% warms S1E2 once; another tick at 95% does not search again.
-            core.recordProgress(
-                ProgressReport(
-                    title = show,
-                    target = PlayTarget.Episode(tmdbId = 42, season = 1, episode = 1),
-                    positionSeconds = 860.0,
-                    durationSeconds = 1_000.0,
-                ),
-            )
-            core.recordProgress(
-                ProgressReport(
-                    title = show,
-                    target = PlayTarget.Episode(tmdbId = 42, season = 1, episode = 1),
-                    positionSeconds = 950.0,
-                    durationSeconds = 1_000.0,
-                ),
-            )
-            prewarmJob.children.toList().forEach { it.join() }
-            assertEquals(
-                expected = listOf("1" to "2"),
-                actual = searched,
-            )
+        // Below 85%: nothing warmed.
+        core.recordProgress(
+            ProgressReport(
+                title = show,
+                target = PlayTarget.Episode(tmdbId = 42, season = 1, episode = 1),
+                positionSeconds = 800.0,
+                durationSeconds = 1_000.0,
+            ),
+        )
+        awaitPrewarms()
+        assertEquals(emptyList(), searched)
 
-            // Season 1 finale warms S2E1.
-            core.recordProgress(
-                ProgressReport(
-                    title = show,
-                    target = PlayTarget.Episode(tmdbId = 42, season = 1, episode = 2),
-                    positionSeconds = 900.0,
-                    durationSeconds = 1_000.0,
-                ),
-            )
-            prewarmJob.children.toList().forEach { it.join() }
-            assertEquals(
-                expected = listOf("1" to "2", "2" to "1"),
-                actual = searched,
-            )
-        } finally {
-            prewarmJob.cancel()
-        }
+        // Crossing 85% warms S1E2 once; another tick at 95% does not search again.
+        core.recordProgress(
+            ProgressReport(
+                title = show,
+                target = PlayTarget.Episode(tmdbId = 42, season = 1, episode = 1),
+                positionSeconds = 860.0,
+                durationSeconds = 1_000.0,
+            ),
+        )
+        core.recordProgress(
+            ProgressReport(
+                title = show,
+                target = PlayTarget.Episode(tmdbId = 42, season = 1, episode = 1),
+                positionSeconds = 950.0,
+                durationSeconds = 1_000.0,
+            ),
+        )
+        awaitPrewarms()
+        assertEquals(
+            expected = listOf("1" to "2"),
+            actual = searched,
+        )
+
+        // Season 1 finale warms S2E1.
+        core.recordProgress(
+            ProgressReport(
+                title = show,
+                target = PlayTarget.Episode(tmdbId = 42, season = 1, episode = 2),
+                positionSeconds = 900.0,
+                durationSeconds = 1_000.0,
+            ),
+        )
+        awaitPrewarms()
+        assertEquals(
+            expected = listOf("1" to "2", "2" to "1"),
+            actual = searched,
+        )
     }
 
     @Test
     fun `pre-warming does nothing when disabled in settings`() = runTest {
-        val prewarmJob = SupervisorJob()
         val (core, searched) = coreWithRecordedSearches(
             prewarmNextEpisode = false,
-            scope = CoroutineScope(coroutineContext + prewarmJob),
+            scope = backgroundScope,
         )
-        try {
-            core.recordProgress(
-                ProgressReport(
-                    title = show,
-                    target = PlayTarget.Episode(tmdbId = 42, season = 1, episode = 1),
-                    positionSeconds = 950.0,
-                    durationSeconds = 1_000.0,
-                ),
-            )
-            prewarmJob.children.toList().forEach { it.join() }
 
-            assertEquals(emptyList(), searched)
-        } finally {
-            prewarmJob.cancel()
-        }
+        core.recordProgress(
+            ProgressReport(
+                title = show,
+                target = PlayTarget.Episode(tmdbId = 42, season = 1, episode = 1),
+                positionSeconds = 950.0,
+                durationSeconds = 1_000.0,
+            ),
+        )
+        awaitPrewarms()
+
+        assertEquals(emptyList(), searched)
     }
 }

@@ -1,6 +1,6 @@
 package nzbcast.jellyfin.browse
 
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import nzbcast.jellyfin.FakeCore
 import nzbcast.jellyfin.ItemRef
 import nzbcast.jellyfin.browse.query.ItemFilter
@@ -66,25 +66,23 @@ class EpisodeListTest {
         }
     }
 
-    private fun page(query: ItemsQuery): JellyfinItemPage = runBlocking {
-        itemsPage(
-            query = query,
-            core = core,
-            images = images,
-            catalog = catalog,
-        ) ?: error("The show is known")
-    }
+    private suspend fun page(query: ItemsQuery): JellyfinItemPage = itemsPage(
+        query = query,
+        core = core,
+        images = images,
+        catalog = catalog,
+    ) ?: error("The show is known")
 
-    private fun names(query: ItemsQuery): List<String> = page(query).items.map { it.name }
+    private suspend fun names(query: ItemsQuery): List<String> = page(query).items.map { it.name }
 
     @Test
-    fun `played filters apply`() {
+    fun `played filters apply`() = runTest {
         assertEquals(listOf("Delta", "Charlie"), names(episodes.copy(isPlayed = true)))
         assertEquals(listOf("Alpha", "Bravo"), names(episodes.copy(filters = setOf(ItemFilter.IS_UNPLAYED))))
     }
 
     @Test
-    fun `a filtered page counts only what matched`() {
+    fun `a filtered page counts only what matched`() = runTest {
         val page = page(
             episodes.copy(
                 isPlayed = true,
@@ -98,7 +96,7 @@ class EpisodeListTest {
     }
 
     @Test
-    fun `excluded types and items are left out`() {
+    fun `excluded types and items are left out`() = runTest {
         val first = ItemRef.Episode(
             tmdbId = 1,
             season = 1,
@@ -110,7 +108,7 @@ class EpisodeListTest {
     }
 
     @Test
-    fun `the name sorts by title and the sort name by show order`() {
+    fun `the name sorts by title and the sort name by show order`() = runTest {
         val bySortName = episodes.copy(sortBy = listOf(ItemSortBy.SORT_NAME))
 
         assertEquals(
@@ -131,7 +129,7 @@ class EpisodeListTest {
     }
 
     @Test
-    fun `random order shuffles every season's episodes`() {
+    fun `random order shuffles every season's episodes`() = runTest {
         val shuffled = episodes.copy(sortBy = listOf(ItemSortBy.RANDOM))
         val orders = List(50) { names(shuffled) }
 
@@ -140,7 +138,7 @@ class EpisodeListTest {
     }
 
     @Test
-    fun `show order loads only the seasons the page needs`() {
+    fun `show order loads only the seasons the page needs`() = runTest {
         val firstPage = episodes.copy(
             sortBy = listOf(ItemSortBy.SORT_NAME),
             sortOrder = SortOrder.ASCENDING,

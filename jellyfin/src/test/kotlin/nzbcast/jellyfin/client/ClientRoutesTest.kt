@@ -1,6 +1,6 @@
 package nzbcast.jellyfin.client
 
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import nzbcast.jellyfin.FakeCore
 import nzbcast.jellyfin.browse.query.ItemSortBy
 import nzbcast.jellyfin.browse.query.SortOrder
@@ -13,7 +13,7 @@ import kotlin.test.assertTrue
 
 class ClientRoutesTest {
     @Test
-    fun `display preferences return defaults when nothing is saved`() = runBlocking {
+    fun `display preferences return defaults when nothing is saved`() = runTest {
         val routes = ClientRoutes(FakeCore())
 
         val prefs = routes.displayPreferences(
@@ -33,7 +33,7 @@ class ClientRoutesTest {
     }
 
     @Test
-    fun `display preferences persist per id and client without clobbering other clients`() = runBlocking {
+    fun `display preferences persist per id and client without clobbering other clients`() = runTest {
         val core = FakeCore()
         val routes = ClientRoutes(core)
 
@@ -90,7 +90,7 @@ class ClientRoutesTest {
     }
 
     @Test
-    fun `corrupt stored display preferences fall back to defaults`() = runBlocking {
+    fun `corrupt stored display preferences fall back to defaults`() = runTest {
         val core = FakeCore().apply {
             displayPreferencesByKey["usersettings" to "emby"] = "{not valid json"
         }
@@ -109,7 +109,7 @@ class ClientRoutesTest {
 
     @Test
     fun `display preferences decode Jellyfin payloads with null SortBy, null CustomPrefs values, and ViewType`() =
-        runBlocking {
+        runTest {
             val core = FakeCore()
             val routes = ClientRoutes(core)
             val incoming = JellyfinJson.decodeFromString<DisplayPreferences>(

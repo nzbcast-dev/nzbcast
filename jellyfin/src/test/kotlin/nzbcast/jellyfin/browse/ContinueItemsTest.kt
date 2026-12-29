@@ -1,6 +1,6 @@
 package nzbcast.jellyfin.browse
 
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import nzbcast.jellyfin.FakeCore
 import nzbcast.jellyfin.ItemRef
 import nzbcast.jellyfin.id
@@ -81,19 +81,17 @@ class ContinueItemsTest {
         positionSeconds = positionSeconds,
     )
 
-    private fun continueItems(
+    private suspend fun continueItems(
         only: ItemRef?,
         started: Boolean,
-    ) = runBlocking {
-        core.continueItems(
-            images = images,
-            only = only,
-            started = started,
-        ).map { it.id }
-    }
+    ) = core.continueItems(
+        images = images,
+        only = only,
+        started = started,
+    ).map { it.id }
 
     @Test
-    fun `Resume has what was stopped part way, shows and movies`() {
+    fun `Resume has what was stopped part way, shows and movies`() = runTest {
         assertEquals(
             expected = listOf(
                 ItemRef.Episode(
@@ -111,7 +109,7 @@ class ContinueItemsTest {
     }
 
     @Test
-    fun `Next Up has the shows' next episodes not yet started`() {
+    fun `Next Up has the shows' next episodes not yet started`() = runTest {
         assertEquals(
             expected = listOf(
                 ItemRef.Episode(
@@ -128,7 +126,7 @@ class ContinueItemsTest {
     }
 
     @Test
-    fun `a show page asks for its own show only`() {
+    fun `a show page asks for its own show only`() = runTest {
         assertEquals(
             expected = emptyList(),
             actual = continueItems(
@@ -139,7 +137,7 @@ class ContinueItemsTest {
     }
 
     @Test
-    fun `a library continues only its own shows`() {
+    fun `a library continues only its own shows`() = runTest {
         core.details[MediaType.SHOW to 1] = core.details.getValue(MediaType.SHOW to 1).copy(anime = true)
 
         assertEquals(

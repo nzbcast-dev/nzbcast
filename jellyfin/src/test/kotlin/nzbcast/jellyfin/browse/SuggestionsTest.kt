@@ -1,6 +1,6 @@
 package nzbcast.jellyfin.browse
 
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import nzbcast.jellyfin.FakeCore
 import nzbcast.jellyfin.items.types.BaseItemKind
 import nzbcast.jellyfin.items.images.ImageType
@@ -32,7 +32,7 @@ class SuggestionsTest {
 
     @Test
     fun `interleaves seed recommendations, dedupes, excludes watched and saved, and enriches backdrop and genres`() =
-        runBlocking<Unit> {
+        runTest {
             val firstMovieRecommendation = summary(
                 type = MediaType.MOVIE,
                 tmdbId = 10,
@@ -132,7 +132,7 @@ class SuggestionsTest {
         }
 
     @Test
-    fun `falls back to interleaved trending movies and shows and respects startIndex and limit`() = runBlocking {
+    fun `falls back to interleaved trending movies and shows and respects startIndex and limit`() = runTest {
         core.trendingByList[TrendingList.MOVIES] = listOf(
             summary(
                 type = MediaType.MOVIE,
@@ -179,7 +179,7 @@ class SuggestionsTest {
     }
 
     @Test
-    fun `respects types filter and returns empty for unsupported types without fetching`() = runBlocking {
+    fun `respects types filter and returns empty for unsupported types without fetching`() = runTest {
         core.trendingByList[TrendingList.MOVIES] = listOf(
             summary(
                 type = MediaType.MOVIE,
@@ -224,7 +224,7 @@ class SuggestionsTest {
     }
 
     @Test
-    fun `falls back to summary item when detail is unavailable for a candidate`() = runBlocking {
+    fun `falls back to summary item when detail is unavailable for a candidate`() = runTest {
         core.trendingByList[TrendingList.MOVIES] = listOf(
             summary(
                 type = MediaType.MOVIE,

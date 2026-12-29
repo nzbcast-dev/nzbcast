@@ -1,6 +1,6 @@
 package nzbcast.jellyfin.browse
 
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import nzbcast.api.FrontendSettings
 import nzbcast.api.MediaChapter
 import nzbcast.api.MediaTrack
@@ -58,7 +58,7 @@ class LibraryRoutesTest {
     )
 
     @Test
-    fun `itemDetail attaches available sources with compact labels for movies and episodes`() = runBlocking {
+    fun `itemDetail attaches available sources with compact labels for movies and episodes`() = runTest {
         core.addTitle(
             type = MediaType.MOVIE,
             tmdbId = 3,
@@ -133,7 +133,7 @@ class LibraryRoutesTest {
     }
 
     @Test
-    fun `itemDetail keeps the placeholder source when no releases are available`() = runBlocking {
+    fun `itemDetail keeps the placeholder source when no releases are available`() = runTest {
         core.addTitle(
             type = MediaType.MOVIE,
             tmdbId = 9,
@@ -148,7 +148,7 @@ class LibraryRoutesTest {
     }
 
     @Test
-    fun `itemDetail treats an empty season as missing`() = runBlocking {
+    fun `itemDetail treats an empty season as missing`() = runTest {
         core.addTitle(
             type = MediaType.SHOW,
             tmdbId = 11,
@@ -174,7 +174,7 @@ class LibraryRoutesTest {
 
     @Test
     fun `disabling the anime library moves anime into Shows across detail, trending, favorites, and resume`() =
-        runBlocking {
+        runTest {
             core.frontendSettings = FrontendSettings(
                 serverName = "Living Room",
                 animeLibraryEnabled = false,
@@ -266,7 +266,7 @@ class LibraryRoutesTest {
         }
 
     @Test
-    fun `itemDetail attaches probed chapters once PlaybackInfo has probed the movie`() = runBlocking {
+    fun `itemDetail attaches probed chapters once PlaybackInfo has probed the movie`() = runTest {
         core.addTitle(
             type = MediaType.MOVIE,
             tmdbId = 77,
@@ -321,7 +321,7 @@ class LibraryRoutesTest {
     }
 
     @Test
-    fun `latestItems hides played movies and fully watched shows when hidePlayedInLatest is enabled`() = runBlocking {
+    fun `latestItems hides played movies and fully watched shows when hidePlayedInLatest is enabled`() = runTest {
         val watchedMovie = core.addTitle(
             type = MediaType.MOVIE,
             tmdbId = 10,

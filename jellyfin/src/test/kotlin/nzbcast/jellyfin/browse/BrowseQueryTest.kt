@@ -1,6 +1,6 @@
 package nzbcast.jellyfin.browse
 
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import nzbcast.jellyfin.FakeCore
 import nzbcast.jellyfin.ItemRef
 import nzbcast.jellyfin.browse.genres.genreScopeOf
@@ -74,7 +74,7 @@ class BrowseQueryTest {
     }
 
     @Test
-    fun `items resolves views, movies, shows, seasons and episodes while skipping unknown ids`() = runBlocking {
+    fun `items resolves views, movies, shows, seasons and episodes while skipping unknown ids`() = runTest {
         val movieId = ItemRef.Movie(10).id()
         val seriesId = ItemRef.Series(20).id()
         val seasonId = ItemRef.Season(
@@ -105,7 +105,7 @@ class BrowseQueryTest {
     }
 
     @Test
-    fun `item tells one that does not exist from one TMDB cannot be reached for`() = runBlocking {
+    fun `item tells one that does not exist from one TMDB cannot be reached for`() = runTest {
         val missingSeason = ItemRef.Season(
             tmdbId = 20,
             season = 9,
@@ -125,7 +125,7 @@ class BrowseQueryTest {
     }
 
     @Test
-    fun `ancestors returns parent chain up to library view and null when show is unavailable`() = runBlocking {
+    fun `ancestors returns parent chain up to library view and null when show is unavailable`() = runTest {
         val episodeAncestors = catalog.ancestors(
             ItemRef.Episode(
                 tmdbId = 20,
@@ -318,7 +318,7 @@ class BrowseQueryTest {
     }
 
     @Test
-    fun `dashed uppercase episode GUID normalizes to match EpisodeItem id`() = runBlocking {
+    fun `dashed uppercase episode GUID normalizes to match EpisodeItem id`() = runTest {
         val canonical = ItemRef.Episode(
             tmdbId = 20,
             season = 1,
@@ -341,7 +341,7 @@ class BrowseQueryTest {
     }
 
     @Test
-    fun `resolveGenreIds combines genre parent, encoded GenreIds, and case-insensitive genre names`() = runBlocking {
+    fun `resolveGenreIds combines genre parent, encoded GenreIds, and case-insensitive genre names`() = runTest {
         core.genresByType[MediaType.MOVIE] = listOf(
             Genre(id = 28, name = "Action"),
             Genre(id = 878, name = "Science Fiction"),
@@ -376,7 +376,7 @@ class BrowseQueryTest {
     }
 
     @Test
-    fun `anime is filed under its own library`() = runBlocking {
+    fun `anime is filed under its own library`() = runTest {
         val anime = core.addTitle(
             type = MediaType.SHOW,
             tmdbId = 30,
@@ -422,7 +422,7 @@ class BrowseQueryTest {
     }
 
     @Test
-    fun `a genre narrows a search, and leaves anime out of the shows library only`() = runBlocking {
+    fun `a genre narrows a search, and leaves anime out of the shows library only`() = runTest {
         val show = core.addTitle(
             type = MediaType.SHOW,
             tmdbId = 40,
@@ -456,7 +456,7 @@ class BrowseQueryTest {
 
     @Test
     fun `combined recently added row returns empty while per-library date-created sorting still returns titles`() =
-        runBlocking {
+        runTest {
             val show = core.addTitle(
                 type = MediaType.SHOW,
                 tmdbId = 50,

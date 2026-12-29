@@ -1,6 +1,6 @@
 package nzbcast.jellyfin.playback
 
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import nzbcast.api.MediaTrack
 import nzbcast.api.ProbedMedia
 import nzbcast.api.TrackChoice
@@ -37,7 +37,7 @@ class PlaybackCoordinatorTest {
     )
 
     @Test
-    fun `a title keeps its release until playback stops`() = runBlocking {
+    fun `a title keeps its release until playback stops`() = runTest {
         val first = coordinator.ensureStream(movie)
 
         assertEquals(first, coordinator.ensureStream(movie))
@@ -50,7 +50,7 @@ class PlaybackCoordinatorTest {
     }
 
     @Test
-    fun `a resume asks first for the release its position was saved on`() = runBlocking {
+    fun `a resume asks first for the release its position was saved on`() = runTest {
         core.addTitle(
             type = MediaType.MOVIE,
             tmdbId = 3,
@@ -66,7 +66,7 @@ class PlaybackCoordinatorTest {
     }
 
     @Test
-    fun `an episode other than the one to resume asks for no release in particular`() = runBlocking {
+    fun `an episode other than the one to resume asks for no release in particular`() = runTest {
         core.addTitle(
             type = MediaType.SHOW,
             tmdbId = 1,
@@ -92,7 +92,7 @@ class PlaybackCoordinatorTest {
     }
 
     @Test
-    fun `active stream caches title summary across reads and replacements`() = runBlocking {
+    fun `active stream caches title summary across reads and replacements`() = runTest {
         val detail = core.addTitle(
             type = MediaType.MOVIE,
             tmdbId = 3,
@@ -113,7 +113,7 @@ class PlaybackCoordinatorTest {
     }
 
     @Test
-    fun `replace keeps a newer stream when called with a stale failed stream id`() = runBlocking {
+    fun `replace keeps a newer stream when called with a stale failed stream id`() = runTest {
         val first = coordinator.ensureStream(movie)
         val replaced = coordinator.replace(
             target = movie,
@@ -125,7 +125,7 @@ class PlaybackCoordinatorTest {
     }
 
     @Test
-    fun `playable passes over releases it cannot read or that lack the tracks wanted`() = runBlocking {
+    fun `playable passes over releases it cannot read or that lack the tracks wanted`() = runTest {
         val lacking = media(durationSeconds = 100.0)
         val wanted = media(durationSeconds = 200.0)
         core.probes["stream2"] = lacking
@@ -147,14 +147,14 @@ class PlaybackCoordinatorTest {
     }
 
     @Test
-    fun `playable gives up after five replacements`() = runBlocking {
+    fun `playable gives up after five replacements`() = runTest {
         assertNull(coordinator.playable(movie))
 
         assertEquals(6, core.plays.size)
     }
 
     @Test
-    fun `playbackInfo returns active probed release first followed by unprobed non-failed alternates`() = runBlocking {
+    fun `playbackInfo returns active probed release first followed by unprobed non-failed alternates`() = runTest {
         val probed = media(durationSeconds = 3600.0)
         core.probes["stream1"] = probed
         core.trackChoices[probed] = tracks
@@ -196,7 +196,7 @@ class PlaybackCoordinatorTest {
     }
 
     @Test
-    fun `playbackInfo switches to an explicitly requested alternate source and keeps ids stable`() = runBlocking {
+    fun `playbackInfo switches to an explicitly requested alternate source and keeps ids stable`() = runTest {
         val probed1 = media(durationSeconds = 3600.0)
         val probed2 = media(durationSeconds = 3610.0)
         core.probes["stream1"] = probed1
@@ -243,7 +243,7 @@ class PlaybackCoordinatorTest {
     }
 
     @Test
-    fun `explicitly requested source fails cleanly without falling back when unplayable`() = runBlocking {
+    fun `explicitly requested source fails cleanly without falling back when unplayable`() = runTest {
         core.sourcesByTarget[movie] = listOf(
             source(id = "source1", name = "Sample.Movie.2160p.GroupA", sizeBytes = 8_000_000_000L),
             source(id = "source2", name = "Sample.Movie.1080p.GroupB", sizeBytes = 4_000_000_000L),
@@ -268,7 +268,7 @@ class PlaybackCoordinatorTest {
     }
 
     @Test
-    fun `availableSources caps at top five non-failed releases with compact labels`() = runBlocking {
+    fun `availableSources caps at top five non-failed releases with compact labels`() = runTest {
         core.sourcesByTarget[movie] = (1..7).map { index ->
             source(
                 id = "source$index",

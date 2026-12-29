@@ -2,8 +2,11 @@ package nzbcast.server.settings
 
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.respondError
+import io.ktor.client.request.HttpRequestData
+import io.ktor.client.request.HttpResponseData
 import io.ktor.client.request.basicAuth
 import io.ktor.client.request.header
 import io.ktor.client.request.post
@@ -22,6 +25,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import nzbcast.server.access.Access
 import nzbcast.server.Settings
@@ -63,7 +70,7 @@ class ConnectionTesterTest {
     private val json = Json { ignoreUnknownKeys = true }
 
     @Test
-    fun `tmdb check distinguishes verified, rejected, and unreachable tokens`() = runBlocking {
+    fun `tmdb check distinguishes verified, rejected, and unreachable tokens`() = runTest {
         val secret = "tmdb-secret-999"
         val okClient = HttpClient(
             MockEngine { request ->
@@ -134,7 +141,7 @@ class ConnectionTesterTest {
     }
 
     @Test
-    fun `omdb check handles true, false on 200 or 401, and secret stripping`() = runBlocking {
+    fun `omdb check handles true, false on 200 or 401, and secret stripping`() = runTest {
         val secret = "omdb-secret-777"
         val okClient = HttpClient(
             MockEngine { request ->
@@ -175,17 +182,15 @@ class ConnectionTesterTest {
     }
 
     @Test
-    fun `stalled response body after 200 headers times out cleanly and propagates parent cancel`(): Unit = runBlocking {
+    fun `stalled response body after 200 headers times out cleanly and propagates parent cancel`() = runTest {
         val stalledOmdbChannel = ByteChannel(autoFlush = true)
-        val stalledOmdbClient = HttpClient(
-            MockEngine {
-                respond(
-                    content = stalledOmdbChannel,
-                    status = HttpStatusCode.OK,
-                    headers = jsonHeaders(),
-                )
-            },
-        ) { expectSuccess = true }
+        val stalledOmdbClient = mockClient {
+            respond(
+                content = stalledOmdbChannel,
+                status = HttpStatusCode.OK,
+                headers = jsonHeaders(),
+            )
+        }
         try {
             val result = handleOmdbTest(
                 request = OmdbTestRequest(apiKey = "omdb-secret"),
@@ -200,15 +205,13 @@ class ConnectionTesterTest {
         }
 
         val stalledTmdbChannel = ByteChannel(autoFlush = true)
-        val stalledTmdbClient = HttpClient(
-            MockEngine {
-                respond(
-                    content = stalledTmdbChannel,
-                    status = HttpStatusCode.OK,
-                    headers = jsonHeaders(),
-                )
-            },
-        ) { expectSuccess = true }
+        val stalledTmdbClient = mockClient {
+            respond(
+                content = stalledTmdbChannel,
+                status = HttpStatusCode.OK,
+                headers = jsonHeaders(),
+            )
+        }
         try {
             val result = handleTmdbTest(
                 request = TmdbTestRequest(token = "tmdb-secret"),
@@ -223,16 +226,14 @@ class ConnectionTesterTest {
         }
 
         val started = CompletableDeferred<Unit>()
-        val waitingClient = HttpClient(
-            MockEngine {
-                started.complete(Unit)
-                delay(5_000)
-                respond(
-                    content = """{"Response":"True"}""",
-                    headers = jsonHeaders(),
-                )
-            },
-        ) { expectSuccess = true }
+        val waitingClient = mockClient {
+            started.complete(Unit)
+            delay(5.seconds)
+            respond(
+                content = """{"Response":"True"}""",
+                headers = jsonHeaders(),
+            )
+        }
         val job = async {
             handleOmdbTest(
                 request = OmdbTestRequest(apiKey = "omdb-secret"),
@@ -247,7 +248,7 @@ class ConnectionTesterTest {
     }
 
     @Test
-    fun `indexer check verifies working key, strips secrets on failure, and blocks url mismatch`() = runBlocking {
+    fun `indexer check verifies working key, strips secrets on failure, and blocks url mismatch`() = runTest {
         val secret = "nzb-secret-555"
         val workingClient = HttpClient(
             MockEngine { request ->
@@ -320,13 +321,11 @@ class ConnectionTesterTest {
     }
 
     @Test
-    fun `newznab timeout fails locally while parent cancellation still propagates`(): Unit = runBlocking {
-        val slowClient = HttpClient(
-            MockEngine {
-                delay(500)
-                respond(content = """<caps><server title="Slow"/></caps>""")
-            },
-        ) { expectSuccess = true }
+    fun `newznab timeout fails locally while parent cancellation still propagates`() = runTest {
+        val slowClient = mockClient {
+            delay(500.milliseconds)
+            respond(content = """<caps><server title="Slow"/></caps>""")
+        }
         val client = NewznabClient(
             http = slowClient,
             baseUrl = "https://slow.example/api",
@@ -338,13 +337,11 @@ class ConnectionTesterTest {
         assertTrue("timed out" in status.reason.lowercase())
 
         val started = CompletableDeferred<Unit>()
-        val waitingClient = HttpClient(
-            MockEngine {
-                started.complete(Unit)
-                delay(5_000)
-                respond(content = """<rss><channel></channel></rss>""")
-            },
-        ) { expectSuccess = true }
+        val waitingClient = mockClient {
+            started.complete(Unit)
+            delay(5.seconds)
+            respond(content = """<rss><channel></channel></rss>""")
+        }
         val job = async {
             NewznabClient(
                 http = waitingClient,
@@ -471,26 +468,28 @@ class ConnectionTesterTest {
             timeout = 150.milliseconds,
         )
         val release = CompletableDeferred<Unit>()
-        ServerSocket(0).use { server ->
-            val acceptThread = thread(isDaemon = true) {
-                try {
-                    server.accept().use {
-                        runBlocking { release.await() }
+        withContext(Dispatchers.IO) {
+            ServerSocket(0).use { server ->
+                val acceptThread = thread(isDaemon = true) {
+                    try {
+                        server.accept().use {
+                            runBlocking { release.await() }
+                        }
+                    } catch (_: Exception) {
                     }
-                } catch (_: Exception) {
                 }
+                val timedOut = probe.test(
+                    host = "127.0.0.1",
+                    port = server.localPort,
+                    tls = false,
+                    username = "alice",
+                    password = "password",
+                )
+                release.complete(Unit)
+                acceptThread.join(1_000)
+                assertFalse(timedOut.ok)
+                assertTrue("timed out" in timedOut.message.lowercase())
             }
-            val timedOut = probe.test(
-                host = "127.0.0.1",
-                port = server.localPort,
-                tls = false,
-                username = "alice",
-                password = "password",
-            )
-            release.complete(Unit)
-            acceptThread.join(1_000)
-            assertFalse(timedOut.ok)
-            assertTrue("timed out" in timedOut.message.lowercase())
         }
 
         val injected = probe.test(
@@ -505,7 +504,7 @@ class ConnectionTesterTest {
     }
 
     @Test
-    fun `usenet tester enforces host match for saved passwords`() = runBlocking {
+    fun `usenet tester enforces host match for saved passwords`() = runTest {
         var capturedPassword: String? = "unset"
         val probe = NntpProbe { _, _, _, _, password ->
             capturedPassword = password
@@ -736,6 +735,15 @@ class ConnectionTesterTest {
         assertTrue("\"latencyMs\":12" in usenetBody)
         assertTrue(json.decodeFromString<TestResult>(usenetBody).ok)
     }
+
+    private fun TestScope.mockClient(
+        handler: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData,
+    ): HttpClient = HttpClient(
+        MockEngine.create {
+            dispatcher = StandardTestDispatcher(testScheduler)
+            addHandler(handler)
+        },
+    ) { expectSuccess = true }
 
     private fun jsonHeaders() = headersOf(
         name = HttpHeaders.ContentType,

@@ -1,6 +1,6 @@
 package nzbcast.jellyfin.system
 
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import nzbcast.api.PlaybackPreferences
 import nzbcast.jellyfin.FakeCore
 import nzbcast.jellyfin.http.JellyfinJson
@@ -15,7 +15,7 @@ import kotlin.test.assertTrue
 
 class SystemUserConfigurationTest {
     @Test
-    fun `user dto reflects server playback preferences`() = runBlocking {
+    fun `user dto reflects server playback preferences`() = runTest {
         val core = FakeCore().apply {
             preferences = PlaybackPreferences(
                 audioLanguage = "fre",
@@ -48,7 +48,7 @@ class SystemUserConfigurationTest {
     }
 
     @Test
-    fun `original audio and default subtitles map to Smart mode`() = runBlocking {
+    fun `original audio and default subtitles map to Smart mode`() = runTest {
         val core = FakeCore().apply {
             preferences = PlaybackPreferences(
                 audioLanguage = null,
@@ -78,7 +78,7 @@ class SystemUserConfigurationTest {
     }
 
     @Test
-    fun `updating configuration forwards mapped preferences and persists client fields`() = runBlocking {
+    fun `updating configuration forwards mapped preferences and persists client fields`() = runTest {
         val core = FakeCore()
         val routes = SystemRoutes(core)
         val payload = JellyfinJson.decodeFromString<UserConfiguration>(
@@ -140,7 +140,7 @@ class SystemUserConfigurationTest {
     }
 
     @Test
-    fun `PlayDefaultAudioTrack and null subtitle language map to original audio`() = runBlocking {
+    fun `PlayDefaultAudioTrack and null subtitle language map to original audio`() = runTest {
         val core = FakeCore()
         val routes = SystemRoutes(core)
         val payload = JellyfinJson.decodeFromString<UserConfiguration>(

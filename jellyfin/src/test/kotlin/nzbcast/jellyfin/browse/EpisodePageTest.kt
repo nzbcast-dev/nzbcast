@@ -1,6 +1,6 @@
 package nzbcast.jellyfin.browse
 
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import nzbcast.jellyfin.FakeCore
 import nzbcast.jellyfin.items.EpisodeItem
 import nzbcast.jellyfin.items.images.ItemImages
@@ -45,19 +45,17 @@ class EpisodePageTest {
         }
     }
 
-    private fun page(
+    private suspend fun page(
         startIndex: Int,
         limit: Int?,
-    ) = runBlocking {
-        catalog.episodePage(
-            tmdbId = 1,
-            startIndex = startIndex,
-            limit = limit,
-        ) ?: error("The show is known")
-    }
+    ) = catalog.episodePage(
+        tmdbId = 1,
+        startIndex = startIndex,
+        limit = limit,
+    ) ?: error("The show is known")
 
     @Test
-    fun `a first page loads only the seasons it needs but counts every episode`() {
+    fun `a first page loads only the seasons it needs but counts every episode`() = runTest {
         val page = page(
             startIndex = 0,
             limit = 5,
@@ -69,7 +67,7 @@ class EpisodePageTest {
     }
 
     @Test
-    fun `a later page starts in a later season`() {
+    fun `a later page starts in a later season`() = runTest {
         val page = page(
             startIndex = 12,
             limit = 5,
@@ -83,7 +81,7 @@ class EpisodePageTest {
     }
 
     @Test
-    fun `every season loaded counts what was found`() {
+    fun `every season loaded counts what was found`() = runTest {
         assertEquals(
             expected = 30,
             actual = page(

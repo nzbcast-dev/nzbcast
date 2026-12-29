@@ -1,6 +1,6 @@
 package nzbcast.jellyfin.browse
 
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import nzbcast.jellyfin.FakeCore
 import nzbcast.jellyfin.ItemRef
 import nzbcast.jellyfin.browse.query.ItemFilter
@@ -71,7 +71,7 @@ class LibraryFilterTest {
     }
 
     @Test
-    fun `a letter keeps the names that start with it, and less than A the ones that start with no letter`() {
+    fun `a letter keeps the names that start with it, and less than A the ones that start with no letter`() = runTest {
         assertEquals(listOf("Alpha"), names(shows.copy(nameStartsWith = "a")))
         assertEquals(listOf("3 Samples"), names(shows.copy(nameLessThan = "A")))
         assertEquals(listOf("Beta"), names(comedies.copy(nameStartsWith = "B")))
@@ -79,7 +79,7 @@ class LibraryFilterTest {
     }
 
     @Test
-    fun `played and unplayed go by what the viewer watched`() {
+    fun `played and unplayed go by what the viewer watched`() = runTest {
         val played = setOf(ItemFilter.IS_PLAYED)
         val unplayed = setOf(ItemFilter.IS_UNPLAYED)
 
@@ -90,7 +90,7 @@ class LibraryFilterTest {
     }
 
     @Test
-    fun `favorites stay in their own library and genre`() {
+    fun `favorites stay in their own library and genre`() = runTest {
         val favorites = setOf(ItemFilter.IS_FAVORITE)
 
         assertEquals(listOf("Alpha", "Beta", "3 Samples"), names(shows.copy(filters = favorites)))
@@ -125,13 +125,13 @@ class LibraryFilterTest {
     }
 
     @Test
-    fun `every favorite is listed without loading any when no library is named`() {
+    fun `every favorite is listed without loading any when no library is named`() = runTest {
         assertEquals(5, names(ItemsQuery(isFavorite = true)).size)
         assertEquals(emptyList(), core.detailCalls)
     }
 
     @Test
-    fun `rating and release date change the order`() {
+    fun `rating and release date change the order`() = runTest {
         val byRating = shows.copy(
             sortBy = listOf(ItemSortBy.COMMUNITY_RATING),
             sortOrder = SortOrder.DESCENDING,
@@ -144,15 +144,13 @@ class LibraryFilterTest {
         assertEquals(listOf("Beta", "3 Samples", "Alpha"), names(byDate.copy(isFavorite = true)))
     }
 
-    private fun names(query: ItemsQuery): List<String> = runBlocking {
-        itemsPage(
-            query = query,
+    private suspend fun names(query: ItemsQuery): List<String> = itemsPage(
+        query = query,
+        core = core,
+        images = images,
+        catalog = BrowseCatalog(
             core = core,
             images = images,
-            catalog = BrowseCatalog(
-                core = core,
-                images = images,
-            ),
-        )?.items.orEmpty().map { it.name }
-    }
+        ),
+    )?.items.orEmpty().map { it.name }
 }
