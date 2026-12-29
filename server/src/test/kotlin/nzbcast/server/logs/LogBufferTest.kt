@@ -107,4 +107,46 @@ class LogBufferTest {
         assertEquals(listOf("new"), logs.after(2).map { it.text })
         assertEquals(listOf("new"), LogBuffer(file = file, clock = noon).after(-1).map { it.text })
     }
+
+    @Test
+    fun `levels are classified, preserved across restarts, and legacy two-column files still load`() {
+        val file = createTempDirectory().resolve("server.log")
+        file.writeText(
+            "11:59:00\tServer started\n" +
+                "11:59:01\t\tat nzbcast.Example(Example.kt:1)\n" +
+                "11:59:02\tHTTP 200 GET /health (1ms)\n",
+        )
+
+        val logs = LogBuffer(
+            file = file,
+            clock = noon,
+        )
+        logs.add("Indexer 1 failed: timeout")
+        logs.add("Jellyfin API not answered: GET /Unknown")
+        PrintStream(
+            LineTee(
+                original = ByteArrayOutputStream(),
+                logs = logs,
+                fromErrorStream = true,
+            ),
+            true,
+            Charsets.UTF_8,
+        ).println("\tat nzbcast.Server.handle(Server.kt:42)")
+
+        val reloaded = LogBuffer(
+            file = file,
+            clock = noon,
+        ).after(-1)
+        assertEquals(
+            expected = listOf(
+                LogLevel.INFO to "Server started",
+                LogLevel.INFO to "\tat nzbcast.Example(Example.kt:1)",
+                LogLevel.HTTP to "HTTP 200 GET /health (1ms)",
+                LogLevel.ERROR to "Indexer 1 failed: timeout",
+                LogLevel.WARN to "Jellyfin API not answered: GET /Unknown",
+                LogLevel.ERROR to "\tat nzbcast.Server.handle(Server.kt:42)",
+            ),
+            actual = reloaded.map { it.level to it.text },
+        )
+    }
 }

@@ -5,6 +5,7 @@ import io.ktor.client.HttpClient
 import nzbcast.server.access.Access
 import nzbcast.server.Settings
 import nzbcast.server.logs.LogRoutes
+import nzbcast.server.logs.RequestTraceToggle
 import nzbcast.server.settings.page.SignInRoutes
 import nzbcast.server.settings.testing.NntpProbe
 import nzbcast.server.settings.testing.SettingsTestRoutes
@@ -50,5 +51,11 @@ internal fun settingsRoutesModule(
             nntpProbe = lazy { getOrNull<NntpProbe>() ?: SocketNntpProbe() },
         )
     }
-    single { LogRoutes(logs = get()) }
+    single { RequestTraceToggle(initial = settings.logRequests) }
+    single {
+        LogRoutes(
+            logs = get(),
+            requestTrace = get(),
+        )
+    }
 }

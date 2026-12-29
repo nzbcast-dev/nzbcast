@@ -8,4 +8,5 @@ data class LogLine(
     val seq: Long,
     val time: String,
     val text: String,
+    val level: LogLevel = LogLevel.INFO,
 )

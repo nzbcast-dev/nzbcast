@@ -16,7 +16,7 @@ clients default to or require the server root (for example `http://nzbcast.local
   `RouteSelector`s instead of application-level plugins.
 - Guard root CORS headers, root `OPTIONS /{...}`, and unanswered-route logging (`shouldLogUnanswered`) with
   `isServerPath(path)` in `JellyfinCors.kt` (`SERVER_PATHS`: `/`, `/health`, `/settings`, `/signin`, `/logs`,
-  `/logs.txt`, `/stream`, plus `/stream/...`).
+  `/logs.txt`, `/stream`, plus `/stream/...`, `/logs/...`, and `/settings/...`).
 - Keep the `/jellyfin` unanswered fallback inside `signInRequired` so unauthenticated probes receive `401`.
 
 ## Consequences

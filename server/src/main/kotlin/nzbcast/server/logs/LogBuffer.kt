@@ -19,7 +19,7 @@ import kotlin.io.path.readLines
  */
 class LogBuffer(
     private val file: Path,
-    private val capacity: Int = 2000,
+    internal val capacity: Int = 2000,
     private val maxFileBytes: Long = 1_000_000,
     private val clock: () -> LocalTime = LocalTime::now,
 ) {
@@ -36,27 +36,27 @@ class LogBuffer(
             .filter { it.exists() }
             .flatMap { it.readLines() }
             .takeLast(capacity)
-            .forEach { stored ->
-                remember(
-                    time = stored.substringBefore('\t'),
-                    text = stored.substringAfter('\t'),
-                )
-            }
+            .forEach(::rememberStored)
     }
 
     @Synchronized
-    fun add(text: String) {
+    fun add(
+        text: String,
+        level: LogLevel = classifyLogLevel(text),
+    ) {
         val time = clock().format(TIME)
         val safe = text.redacted()
+
         remember(
             time = time,
+            level = level,
             text = safe,
         )
         if (file.exists() && file.fileSize() > maxFileBytes) {
             Files.move(file, rolled(), StandardCopyOption.REPLACE_EXISTING)
         }
         if (!file.exists()) createOwnerOnlyFile(file)
-        Files.writeString(file, "$time\t$safe\n", StandardOpenOption.APPEND)
+        Files.writeString(file, "$time\t${level.name}\t$safe\n", StandardOpenOption.APPEND)
     }
 
     /**
@@ -77,8 +77,46 @@ class LogBuffer(
     @Synchronized
     fun after(seq: Long): List<LogLine> = if (seq >= nextSeq) lines.toList() else lines.filter { it.seq > seq }
 
+    private fun rememberStored(stored: String) {
+        val firstTab = stored.indexOf('\t')
+        if (firstTab < 0) {
+            remember(
+                time = "",
+                level = classifyLogLevel(stored),
+                text = stored,
+            )
+            return
+        }
+
+        val time = stored.substring(
+            startIndex = 0,
+            endIndex = firstTab,
+        )
+        val rest = stored.substring(firstTab + 1)
+        val secondTab = rest.indexOf('\t')
+        val parsedLevel = if (secondTab > 0) {
+            LogLevel.fromNameOrNull(
+                rest.substring(
+                    startIndex = 0,
+                    endIndex = secondTab,
+                ),
+            )
+        } else {
+            null
+        }
+        val level = parsedLevel ?: classifyLogLevel(rest)
+        val text = if (parsedLevel != null) rest.substring(secondTab + 1) else rest
+
+        remember(
+            time = time,
+            level = level,
+            text = text,
+        )
+    }
+
     private fun remember(
         time: String,
+        level: LogLevel,
         text: String,
     ) {
         lines.addLast(
@@ -86,6 +124,7 @@ class LogBuffer(
                 seq = nextSeq++,
                 time = time,
                 text = text,
+                level = level,
             ),
         )
         if (lines.size > capacity) lines.removeFirst()

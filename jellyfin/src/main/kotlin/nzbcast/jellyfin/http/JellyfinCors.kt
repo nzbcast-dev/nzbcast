@@ -25,10 +25,15 @@ private val ALLOWED_HEADERS = listOf(
 ).joinToString(", ")
 
 private val SERVER_PATHS = setOf("/", "/health", "/settings", "/signin", "/logs", "/logs.txt", "/stream")
+private val SERVER_PATH_PREFIXES = listOf(
+    JellyfinPath.STREAM_PREFIX,
+    "/logs/",
+    "/settings/",
+)
 
 internal fun isServerPath(path: String): Boolean {
     val normalized = path.lowercase()
-    return normalized in SERVER_PATHS || normalized.startsWith(JellyfinPath.STREAM_PREFIX)
+    return normalized in SERVER_PATHS || SERVER_PATH_PREFIXES.any { normalized.startsWith(it) }
 }
 
 /**

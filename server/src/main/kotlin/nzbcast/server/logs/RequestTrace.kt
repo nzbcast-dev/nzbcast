@@ -14,32 +14,39 @@ import nzbcast.server.settings.ROUTE_LOGS
 private const val PLUGIN_NAME = "RequestTrace"
 private const val NANOS_PER_MILLISECOND = 1_000_000L
 private const val UNKNOWN_STATUS = "-"
+private const val UNKNOWN_ELAPSED = "-"
 private val REQUEST_START_NANOS = AttributeKey<Long>("RequestTraceStartNanos")
 private val IGNORED_TRACE_PATHS = setOf(
     ROUTE_LOGS,
     ROUTE_LOGS_DOWNLOAD,
+    ROUTE_LOGS_REQUEST_LOGGING,
 )
 
 /**
- * Logs one line per completed HTTP request with sensitive query parameters redacted. Skips `/logs` and `/logs.txt`
- * so polling the log viewer does not feed back into itself.
+ * Logs one line per completed HTTP request with sensitive query parameters redacted while [enabled] returns true.
+ * Skips `/logs`, `/logs.txt`, and `/logs/request-logging` so the log viewer does not feed back into itself.
  */
-fun Application.traceRequests(log: (String) -> Unit = ::println) {
+fun Application.traceRequests(
+    enabled: () -> Boolean = { true },
+    log: (String) -> Unit = ::println,
+) {
     install(
         createApplicationPlugin(name = PLUGIN_NAME) {
             onCall { call ->
+                if (!enabled()) return@onCall
                 call.attributes.put(REQUEST_START_NANOS, System.nanoTime())
             }
             on(ResponseSent) { call ->
+                if (!enabled()) return@on
                 if (call.request.path() in IGNORED_TRACE_PATHS) return@on
                 val status = call.response.status()?.value?.toString() ?: UNKNOWN_STATUS
-                val elapsedMs = call.attributes
+                val elapsed = call.attributes
                     .getOrNull(REQUEST_START_NANOS)
-                    ?.let { started -> (System.nanoTime() - started) / NANOS_PER_MILLISECOND }
-                    ?: 0L
+                    ?.let { started -> "${(System.nanoTime() - started) / NANOS_PER_MILLISECOND}ms" }
+                    ?: UNKNOWN_ELAPSED
                 val method = call.request.httpMethod.value
                 val uri = redactUri(call.request.uri)
-                log("HTTP $status $method $uri (${elapsedMs}ms)")
+                log("HTTP $status $method $uri ($elapsed)")
             }
         },
     )

@@ -21,6 +21,7 @@ import nzbcast.server.access.passwordRequired
 import nzbcast.server.catalog.TrendingTitles
 import nzbcast.server.logs.LogBuffer
 import nzbcast.server.logs.LogRoutes
+import nzbcast.server.logs.RequestTraceToggle
 import nzbcast.server.logs.reportFailures
 import nzbcast.server.logs.traceRequests
 import nzbcast.server.playback.PlayabilityCheck
@@ -63,7 +64,8 @@ fun Application.configureServer(
     install(WebSockets)
     knownHostsOnly(settings.hostNames)
     reportFailures()
-    if (settings.logRequests) traceRequests()
+    val requestTrace = getKoin().get<RequestTraceToggle>()
+    traceRequests(enabled = { requestTrace.enabled })
 
     routing {
         val koin = application.getKoin()

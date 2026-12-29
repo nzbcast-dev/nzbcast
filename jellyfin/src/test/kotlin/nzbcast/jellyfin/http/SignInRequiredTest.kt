@@ -40,7 +40,17 @@ class SignInRequiredTest {
 
     @Test
     fun `server-owned paths are excluded from Jellyfin CORS and unanswered route logs`() {
-        listOf("/", "/settings", "/signin", "/logs", "/logs.txt", "/health", "/stream/abc123").forEach { path ->
+        listOf(
+            "/",
+            "/settings",
+            "/settings/backup",
+            "/signin",
+            "/logs",
+            "/logs.txt",
+            "/logs/request-logging",
+            "/health",
+            "/stream/abc123",
+        ).forEach { path ->
             assertTrue(isServerPath(path), path)
             assertFalse(shouldLogUnanswered(path), path)
         }
