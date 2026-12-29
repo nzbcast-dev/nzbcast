@@ -21,6 +21,7 @@ import nzbcast.server.access.refuseCrossSite
 import nzbcast.server.library.FailedReleaseStore
 import nzbcast.server.library.UnavailableStore
 import nzbcast.server.parseTimeoutSeconds
+import nzbcast.server.settings.form.BlockFormRow
 import nzbcast.server.settings.form.IndexerFormRow
 import nzbcast.server.settings.form.SettingsValidator
 import nzbcast.server.settings.page.FLAG_TRUE
@@ -46,6 +47,7 @@ class SettingsRoutes(
     private val http: Lazy<HttpClient>,
     private val failedReleases: FailedReleaseStore? = null,
     private val unavailable: UnavailableStore? = null,
+    private val blockArticles: () -> Map<Int, Long> = { emptyMap() },
     clock: () -> Long = System::currentTimeMillis,
     private val restart: () -> Unit = ::restartSoon,
 ) {
@@ -59,12 +61,21 @@ class SettingsRoutes(
             val savedValues = readEnvironment(settings.environmentFile)
             val savedBanner = call.request.queryParameters[QUERY_SAVED] == FLAG_TRUE
             val indexers = SettingsValidator.indexerRowsFromEnvironment(savedValues)
+            val blocks = SettingsValidator.blockRowsFromEnvironment(savedValues)
             val statuses = if (savedBanner) {
                 emptyMap()
             } else {
                 indexerStatuses(
                     indexers = indexers,
                     savedValues = savedValues,
+                )
+            }
+            val blockArticleCounts = if (savedBanner) {
+                emptyMap()
+            } else {
+                blockArticleCountsForRows(
+                    blocks = blocks,
+                    articles = blockArticles(),
                 )
             }
             val failedCount = failedReleaseCount()
@@ -74,10 +85,11 @@ class SettingsRoutes(
                     savedValues = savedValues,
                     submittedForm = null,
                     indexers = indexers,
-                    blocks = SettingsValidator.blockRowsFromEnvironment(savedValues),
+                    blocks = blocks,
                     validation = null,
                     savedBanner = savedBanner,
                     indexerStatuses = statuses,
+                    blockArticleCounts = blockArticleCounts,
                     missing = settings.missing,
                     hasPassword = !settings.password.isNullOrBlank(),
                     failedReleaseCount = failedCount,
@@ -110,6 +122,10 @@ class SettingsRoutes(
             if (!validation.isValid) {
                 val failedCount = failedReleaseCount()
                 val unavailableCount = unavailableTitleCount()
+                val blockArticleCounts = blockArticleCountsForRows(
+                    blocks = validation.blocks,
+                    articles = blockArticles(),
+                )
                 return@post call.respondHtml(HttpStatusCode.BadRequest) {
                     settingsPage(
                         savedValues = savedValues,
@@ -119,6 +135,7 @@ class SettingsRoutes(
                         validation = validation,
                         savedBanner = false,
                         indexerStatuses = emptyMap(),
+                        blockArticleCounts = blockArticleCounts,
                         missing = settings.missing,
                         hasPassword = !settings.password.isNullOrBlank(),
                         failedReleaseCount = failedCount,
@@ -179,6 +196,18 @@ class SettingsRoutes(
             }
         }.awaitAll().toMap()
     }
+}
+
+private fun blockArticleCountsForRows(
+    blocks: List<BlockFormRow>,
+    articles: Map<Int, Long>,
+): Map<Int, Long> {
+    if (articles.isEmpty()) return emptyMap()
+    return blocks.mapNotNull { row ->
+        val sourceSlot = row.sourceSlot ?: return@mapNotNull null
+        val count = articles[sourceSlot] ?: return@mapNotNull null
+        row.slot to count
+    }.toMap()
 }
 
 /** Exits a moment after the response leaves; fallback when no in-process reload callback is wired. */

@@ -94,7 +94,7 @@ data class Settings(
      * Servers for articles [usenet] has lost, asked in order: block accounts on other backbones, or one provider's
      * servers in other regions, where different retention policies may have left the article in place.
      */
-    val usenetBlocks: List<NntpServer>,
+    val usenetBlocks: List<UsenetBlock>,
     /** NZBCAST_PASSWORD: asked for by the server's pages and by apps signing in; null until the first run sets it. */
     val password: String?,
     /**
@@ -163,6 +163,12 @@ data class Settings(
                     environment = environment,
                 )
             }
+            val enabledBlocks = blockNumbers(environment).mapNotNull { number ->
+                blockFromEnvironment(
+                    slot = number,
+                    environment = environment,
+                )
+            }
             val audioLanguage = Language.audioSetting(environment[KEY_NZBCAST_LANGUAGE])
             return Settings(
                 tmdbReadToken = required(KEY_TMDB_READ_TOKEN),
@@ -209,47 +215,7 @@ data class Settings(
                     connections = environment[KEY_USENET_CONNECTIONS]?.trim()?.toIntOrNull()
                         ?: DEFAULT_USENET_CONNECTIONS,
                 ),
-                usenetBlocks = blockNumbers(environment).mapNotNull { number ->
-                    val enabledKey = blockKey(
-                        slot = number,
-                        suffix = SUFFIX_ENABLED,
-                    )
-                    if (!environment[enabledKey].parseEnabled()) return@mapNotNull null
-                    val portKey = blockKey(
-                        slot = number,
-                        suffix = SUFFIX_PORT,
-                    )
-                    val hostKey = blockKey(
-                        slot = number,
-                        suffix = SUFFIX_HOST,
-                    )
-                    val tlsKey = blockKey(
-                        slot = number,
-                        suffix = SUFFIX_TLS,
-                    )
-                    val userKey = blockKey(
-                        slot = number,
-                        suffix = SUFFIX_USER,
-                    )
-                    val passKey = blockKey(
-                        slot = number,
-                        suffix = SUFFIX_PASS,
-                    )
-                    val connectionsKey = blockKey(
-                        slot = number,
-                        suffix = SUFFIX_CONNECTIONS,
-                    )
-                    val port = environment[portKey]?.trim()?.toIntOrNull() ?: DEFAULT_USENET_PORT
-                    NntpServer(
-                        host = environment.getValue(hostKey).trim(),
-                        port = port,
-                        tls = environment[tlsKey].parseTls(port = port),
-                        username = environment[userKey]?.takeIf { it.isNotBlank() },
-                        password = environment[passKey]?.takeIf { it.isNotBlank() },
-                        connections = environment[connectionsKey]?.trim()?.toIntOrNull()
-                            ?: DEFAULT_BLOCK_CONNECTIONS,
-                    )
-                },
+                usenetBlocks = enabledBlocks,
                 password = environment[KEY_NZBCAST_PASSWORD]?.takeIf { it.isNotBlank() },
                 hostNames = environment[KEY_NZBCAST_HOSTNAMES]
                     .orEmpty()
@@ -398,6 +364,56 @@ private fun indexerFromEnvironment(
         name = environment[nameKey]?.trim()?.takeIf { it.isNotEmpty() },
         enabled = environment[enabledKey].parseEnabled(),
         timeoutSeconds = environment[timeoutKey].parseTimeoutSeconds(),
+    )
+}
+
+private fun blockFromEnvironment(
+    slot: Int,
+    environment: Map<String, String>,
+): UsenetBlock? {
+    val enabledKey = blockKey(
+        slot = slot,
+        suffix = SUFFIX_ENABLED,
+    )
+    if (!environment[enabledKey].parseEnabled()) return null
+
+    val hostKey = blockKey(
+        slot = slot,
+        suffix = SUFFIX_HOST,
+    )
+    val portKey = blockKey(
+        slot = slot,
+        suffix = SUFFIX_PORT,
+    )
+    val tlsKey = blockKey(
+        slot = slot,
+        suffix = SUFFIX_TLS,
+    )
+    val userKey = blockKey(
+        slot = slot,
+        suffix = SUFFIX_USER,
+    )
+    val passKey = blockKey(
+        slot = slot,
+        suffix = SUFFIX_PASS,
+    )
+    val connectionsKey = blockKey(
+        slot = slot,
+        suffix = SUFFIX_CONNECTIONS,
+    )
+    val port = environment[portKey]?.trim()?.toIntOrNull() ?: DEFAULT_USENET_PORT
+
+    return UsenetBlock(
+        slot = slot,
+        server = NntpServer(
+            host = environment.getValue(hostKey).trim(),
+            port = port,
+            tls = environment[tlsKey].parseTls(port = port),
+            username = environment[userKey]?.takeIf { it.isNotBlank() },
+            password = environment[passKey]?.takeIf { it.isNotBlank() },
+            connections = environment[connectionsKey]?.trim()?.toIntOrNull()
+                ?: DEFAULT_BLOCK_CONNECTIONS,
+        ),
     )
 }
 

@@ -236,15 +236,23 @@ class SettingsTest {
             actual = settings.usenetBlocks.size,
         )
         assertEquals(
-            expected = "block1.example.com",
-            actual = settings.usenetBlocks[0].host,
+            expected = 1,
+            actual = settings.usenetBlocks[0].slot,
         )
-        assertTrue(settings.usenetBlocks[0].tls)
+        assertEquals(
+            expected = "block1.example.com",
+            actual = settings.usenetBlocks[0].server.host,
+        )
+        assertTrue(settings.usenetBlocks[0].server.tls)
+        assertEquals(
+            expected = 3,
+            actual = settings.usenetBlocks[1].slot,
+        )
         assertEquals(
             expected = "block3.example.com",
-            actual = settings.usenetBlocks[1].host,
+            actual = settings.usenetBlocks[1].server.host,
         )
-        assertFalse(settings.usenetBlocks[1].tls)
+        assertFalse(settings.usenetBlocks[1].server.tls)
     }
 
     @Test

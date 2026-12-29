@@ -67,6 +67,7 @@ internal object SettingsHtml {
         const val HEALTH_CHECK = "health-check"
         const val HEALTH_LABEL = "health-label"
         const val HEALTH_ICON = "health-icon"
+        const val BLOCK_USAGE = "block-usage"
 
         fun span(columns: Int): String = "span$columns"
     }

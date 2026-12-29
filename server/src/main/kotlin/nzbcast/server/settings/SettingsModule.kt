@@ -1,5 +1,6 @@
 package nzbcast.server.settings
 
+import io.github.carterhudson.usenet.UsenetClient
 import io.ktor.client.HttpClient
 import nzbcast.server.access.Access
 import nzbcast.server.Settings
@@ -29,6 +30,12 @@ internal fun settingsRoutesModule(
             http = lazy { get<HttpClient>() },
             failedReleases = getOrNull(),
             unavailable = getOrNull(),
+            blockArticles = {
+                val counts = getOrNull<UsenetClient>()?.articlesFromFallbacks().orEmpty()
+                settings.usenetBlocks
+                    .zip(counts) { block, count -> block.slot to count }
+                    .toMap()
+            },
             restart = restart,
         )
     }

@@ -40,6 +40,7 @@ internal fun HTML.settingsPage(
     validation: SettingsValidationResult?,
     savedBanner: Boolean,
     indexerStatuses: Map<Int, IndexerStatus>,
+    blockArticleCounts: Map<Int, Long>,
     missing: List<String>,
     hasPassword: Boolean,
     failedReleaseCount: Long = 0L,
@@ -152,6 +153,7 @@ internal fun HTML.settingsPage(
                     scalar = ::scalar,
                     isChecked = ::isChecked,
                     blocks = blocks,
+                    blockArticleCounts = blockArticleCounts,
                     validation = validation,
                     active = activeSection == SettingsSection.USENET,
                 )

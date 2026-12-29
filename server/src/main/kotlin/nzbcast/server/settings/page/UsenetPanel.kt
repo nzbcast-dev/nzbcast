@@ -50,6 +50,7 @@ internal fun FlowContent.usenetPanel(
     scalar: (String) -> String,
     isChecked: (String) -> Boolean,
     blocks: List<BlockFormRow>,
+    blockArticleCounts: Map<Int, Long>,
     validation: SettingsValidationResult?,
     active: Boolean,
 ) {
@@ -160,6 +161,7 @@ internal fun FlowContent.usenetPanel(
                         row = row,
                         savedValues = savedValues,
                         validation = validation,
+                        fallbackArticles = blockArticleCounts[row.slot],
                     )
                 }
             }
@@ -199,6 +201,7 @@ private fun FlowContent.blockCard(
     row: BlockFormRow,
     savedValues: Map<String, String>,
     validation: SettingsValidationResult?,
+    fallbackArticles: Long? = null,
     isTemplate: Boolean = false,
 ) {
     val slot = if (isTemplate) 0 else row.slot
@@ -312,5 +315,10 @@ private fun FlowContent.blockCard(
         }
 
         cardFooter(testAttributeName = SettingsHtml.Attr.DATA_TEST_BLOCK)
+        if (!isTemplate && fallbackArticles != null) {
+            p("${SettingsHtml.Css.MUTED} ${SettingsHtml.Css.BLOCK_USAGE}") {
+                +"Fallback articles since restart: $fallbackArticles"
+            }
+        }
     }
 }

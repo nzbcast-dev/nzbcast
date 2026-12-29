@@ -18,7 +18,7 @@ internal fun playbackModule(
     single {
         UsenetClient(
             server = settings.usenet,
-            fallbacks = settings.usenetBlocks,
+            fallbacks = settings.usenetBlocks.map { it.server },
         ).also(onCreateCloseable)
     }
     single { StreamRegistry() }

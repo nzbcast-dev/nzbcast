@@ -365,6 +365,7 @@ button:disabled { opacity: .45; cursor: not-allowed; }
   font-size: .9rem;
 }
 .info-links { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
+.block-usage { margin-top: .65rem; font-size: .85rem; }
 button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 footer {
   position: sticky;

@@ -89,7 +89,7 @@ fun Application.configureServer(
                     launch {
                         reportBlockUsage(
                             client = client,
-                            blocks = settings.usenetBlocks,
+                            blocks = settings.usenetBlocks.map { it.server },
                         )
                     }
                 }
