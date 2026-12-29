@@ -33,7 +33,7 @@ internal fun FlowContent.indexersPanel(
     savedValues: Map<String, String>,
     indexers: List<IndexerFormRow>,
     validation: SettingsValidationResult?,
-    indexerStatus: IndexerStatus?,
+    indexerStatuses: Map<Int, IndexerStatus>,
     active: Boolean,
 ) {
     div(SettingsHtml.Css.TAB_PANEL) {
@@ -64,7 +64,7 @@ internal fun FlowContent.indexersPanel(
                         row = row,
                         savedValues = savedValues,
                         validation = validation,
-                        initialStatus = if (index == 0) indexerStatus else null,
+                        initialStatus = indexerStatuses[row.slot],
                     )
                 }
             }

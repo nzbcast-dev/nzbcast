@@ -11,18 +11,20 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import nzbcast.server.Settings
 import nzbcast.server.access.refuseCrossSite
 import nzbcast.server.library.FailedReleaseStore
 import nzbcast.server.library.UnavailableStore
-import nzbcast.server.parseEnabled
+import nzbcast.server.parseTimeoutSeconds
+import nzbcast.server.settings.form.IndexerFormRow
 import nzbcast.server.settings.form.SettingsValidator
 import nzbcast.server.settings.page.FLAG_TRUE
 import nzbcast.server.settings.page.settingsPage
-import nzbcast.server.sources.NewznabClient
 import nzbcast.server.sources.IndexerStatus
 import kotlin.system.exitProcess
 import kotlin.time.Duration.Companion.seconds
@@ -44,24 +46,38 @@ class SettingsRoutes(
     private val http: Lazy<HttpClient>,
     private val failedReleases: FailedReleaseStore? = null,
     private val unavailable: UnavailableStore? = null,
+    clock: () -> Long = System::currentTimeMillis,
     private val restart: () -> Unit = ::restartSoon,
 ) {
+    private val indexerStatusCache = IndexerStatusCache(
+        http = http,
+        clock = clock,
+    )
+
     fun mount(route: Route) = with(route) {
         get(ROUTE_SETTINGS) {
             val savedValues = readEnvironment(settings.environmentFile)
             val savedBanner = call.request.queryParameters[QUERY_SAVED] == FLAG_TRUE
-            val status = if (savedBanner) null else http.value.indexerStatus(savedValues)
+            val indexers = SettingsValidator.indexerRowsFromEnvironment(savedValues)
+            val statuses = if (savedBanner) {
+                emptyMap()
+            } else {
+                indexerStatuses(
+                    indexers = indexers,
+                    savedValues = savedValues,
+                )
+            }
             val failedCount = failedReleaseCount()
             val unavailableCount = unavailableTitleCount()
             call.respondHtml {
                 settingsPage(
                     savedValues = savedValues,
                     submittedForm = null,
-                    indexers = SettingsValidator.indexerRowsFromEnvironment(savedValues),
+                    indexers = indexers,
                     blocks = SettingsValidator.blockRowsFromEnvironment(savedValues),
                     validation = null,
                     savedBanner = savedBanner,
-                    indexerStatus = status,
+                    indexerStatuses = statuses,
                     missing = settings.missing,
                     hasPassword = !settings.password.isNullOrBlank(),
                     failedReleaseCount = failedCount,
@@ -102,7 +118,7 @@ class SettingsRoutes(
                         blocks = validation.blocks,
                         validation = validation,
                         savedBanner = false,
-                        indexerStatus = null,
+                        indexerStatuses = emptyMap(),
                         missing = settings.missing,
                         hasPassword = !settings.password.isNullOrBlank(),
                         failedReleaseCount = failedCount,
@@ -129,33 +145,40 @@ class SettingsRoutes(
     private suspend fun failedReleaseCount(): Long = failedReleases?.count() ?: 0L
 
     private suspend fun unavailableTitleCount(): Long = unavailable?.count() ?: 0L
-}
 
-/** Whether the saved primary indexer answers with its key; null if disabled or until URL and key are set. */
-private suspend fun HttpClient.indexerStatus(values: Map<String, String>): IndexerStatus? {
-    val enabledKey = indexerKey(
-        slot = 1,
-        suffix = SUFFIX_ENABLED,
-    )
-    if (!values[enabledKey].parseEnabled()) return null
-    val urlKey = indexerKey(
-        slot = 1,
-        suffix = SUFFIX_URL,
-    )
-    val apiKeyName = indexerKey(
-        slot = 1,
-        suffix = SUFFIX_API_KEY,
-    )
-    val url = values[urlKey]
-    val apiKey = values[apiKeyName]
-    if (url.isNullOrBlank() || apiKey.isNullOrBlank()) return null
-    return withTimeoutOrNull(INDEXER_CHECK_TIMEOUT) {
-        NewznabClient(
-            http = this@indexerStatus,
-            baseUrl = url.trim(),
-            apiKey = apiKey.trim(),
-        ).status()
-    } ?: IndexerStatus.Failed("No answer in ${INDEXER_CHECK_TIMEOUT.inWholeSeconds} seconds")
+    /** Checks every enabled indexer with a saved URL and API key in parallel, reusing recent results. */
+    private suspend fun indexerStatuses(
+        indexers: List<IndexerFormRow>,
+        savedValues: Map<String, String>,
+    ): Map<Int, IndexerStatus> = coroutineScope {
+        indexers.mapNotNull { row ->
+            if (!row.enabled) return@mapNotNull null
+
+            val url = row.url.trim()
+            val apiKey = row.sourceSlot?.let { source ->
+                savedValues[
+                    indexerKey(
+                        slot = source,
+                        suffix = SUFFIX_API_KEY,
+                    ),
+                ]
+            }?.trim()
+            if (url.isEmpty() || apiKey.isNullOrEmpty()) return@mapNotNull null
+
+            val timeout = minOf(
+                row.timeout.parseTimeoutSeconds().seconds,
+                INDEXER_CHECK_TIMEOUT,
+            )
+            async {
+                val status = indexerStatusCache.status(
+                    url = url,
+                    apiKey = apiKey,
+                    timeout = timeout,
+                )
+                row.slot to status
+            }
+        }.awaitAll().toMap()
+    }
 }
 
 /** Exits a moment after the response leaves; fallback when no in-process reload callback is wired. */

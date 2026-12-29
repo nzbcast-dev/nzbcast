@@ -39,7 +39,7 @@ internal fun HTML.settingsPage(
     blocks: List<BlockFormRow>,
     validation: SettingsValidationResult?,
     savedBanner: Boolean,
-    indexerStatus: IndexerStatus?,
+    indexerStatuses: Map<Int, IndexerStatus>,
     missing: List<String>,
     hasPassword: Boolean,
     failedReleaseCount: Long = 0L,
@@ -143,7 +143,7 @@ internal fun HTML.settingsPage(
                     savedValues = savedValues,
                     indexers = indexers,
                     validation = validation,
-                    indexerStatus = indexerStatus,
+                    indexerStatuses = indexerStatuses,
                     active = activeSection == SettingsSection.INDEXERS,
                 )
                 usenetPanel(
