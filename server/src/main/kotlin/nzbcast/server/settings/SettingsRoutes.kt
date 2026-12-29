@@ -1,25 +1,33 @@
 package nzbcast.server.settings
 
 import io.ktor.client.HttpClient
+import io.ktor.http.ContentDisposition
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.html.respondHtml
 import io.ktor.server.request.receiveParameters
+import io.ktor.server.response.header
 import io.ktor.server.response.respond
+import io.ktor.server.response.respondBytes
 import io.ktor.server.response.respondRedirect
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import nzbcast.server.Settings
 import nzbcast.server.access.refuseCrossSite
 import nzbcast.server.library.FailedReleaseStore
 import nzbcast.server.library.LibraryChanges
+import nzbcast.server.library.LibraryDatabase
 import nzbcast.server.library.PlayabilityStore
 import nzbcast.server.library.SeriesReleaseGroup
 import nzbcast.server.library.SeriesReleaseGroupStore
@@ -32,7 +40,11 @@ import nzbcast.server.settings.page.FLAG_TRUE
 import nzbcast.server.settings.page.MaintenanceState
 import nzbcast.server.settings.page.settingsPage
 import nzbcast.server.sources.IndexerStatus
+import org.jetbrains.exposed.v1.jdbc.Database
 import java.nio.file.Path
+import kotlin.io.path.createTempDirectory
+import kotlin.io.path.deleteIfExists
+import kotlin.io.path.readBytes
 import kotlin.system.exitProcess
 import kotlin.time.Duration.Companion.seconds
 
@@ -41,10 +53,13 @@ internal const val ROUTE_SETTINGS = "/settings"
 internal const val ROUTE_SETTINGS_SAVED = "/settings?saved=1"
 internal const val ROUTE_RESET_FAILED = "/settings/reset-failed"
 internal const val ROUTE_CLEAR_RELEASE_GROUPS = "/settings/release-groups/clear"
+internal const val ROUTE_BACKUP = "/settings/backup"
 internal const val ROUTE_LOGS = "/logs"
 internal const val ROUTE_HEALTH = "/health"
 internal const val PARAM_TMDB_ID = "tmdbId"
 private const val QUERY_SAVED = "saved"
+private const val BACKUP_FILE_NAME = "nzbcast-library.db"
+private const val BACKUP_TEMP_DIR_PREFIX = "nzbcast-backup-"
 
 /**
  * A sectioned web form on the LAN for the server's keys and addresses. Saving validates inputs, rewrites server.env,
@@ -58,6 +73,7 @@ class SettingsRoutes(
     private val playability: PlayabilityStore? = null,
     private val libraryChanges: LibraryChanges? = null,
     private val releaseGroups: SeriesReleaseGroupStore? = null,
+    private val database: Database? = null,
     private val blockArticles: () -> Map<Int, Long> = { emptyMap() },
     clock: () -> Long = System::currentTimeMillis,
     private val restart: () -> Unit = ::restartSoon,
@@ -90,6 +106,7 @@ class SettingsRoutes(
                 )
             }
             val maintenance = maintenanceState()
+
             call.respondHtml {
                 settingsPage(
                     savedValues = savedValues,
@@ -111,10 +128,12 @@ class SettingsRoutes(
 
         post(ROUTE_RESET_FAILED) {
             if (call.refuseCrossSite()) return@post
+
             failedReleases?.clearAll()
             unavailable?.clearAll()
             playability?.clearHidden()
             libraryChanges?.emit()
+
             call.respond(
                 ResetFailedResult(
                     failedCount = failedReleaseCount(),
@@ -142,8 +161,43 @@ class SettingsRoutes(
             call.respond(HttpStatusCode.NoContent)
         }
 
+        get(ROUTE_BACKUP) {
+            val libraryDatabase = database ?: return@get call.respond(
+                status = HttpStatusCode.ServiceUnavailable,
+                message = "Library database is not available",
+            )
+
+            val tempDir = withContext(Dispatchers.IO) { createTempDirectory(BACKUP_TEMP_DIR_PREFIX) }
+            val backupFile = tempDir.resolve(BACKUP_FILE_NAME)
+            val bytes = try {
+                LibraryDatabase.backupTo(
+                    database = libraryDatabase,
+                    destination = backupFile,
+                )
+                withContext(Dispatchers.IO) { backupFile.readBytes() }
+            } finally {
+                withContext(NonCancellable + Dispatchers.IO) {
+                    backupFile.deleteIfExists()
+                    tempDir.deleteIfExists()
+                }
+            }
+
+            call.response.header(
+                name = HttpHeaders.ContentDisposition,
+                value = ContentDisposition.Attachment.withParameter(
+                    key = ContentDisposition.Parameters.FileName,
+                    value = BACKUP_FILE_NAME,
+                ).toString(),
+            )
+            call.respondBytes(
+                bytes = bytes,
+                contentType = ContentType.Application.OctetStream,
+            )
+        }
+
         post(ROUTE_SETTINGS) {
             if (call.refuseCrossSite()) return@post
+
             val savedValues = readEnvironment(settings.environmentFile)
             val form = call.receiveParameters()
             val validation = SettingsValidator.validate(
@@ -195,6 +249,7 @@ class SettingsRoutes(
         hiddenPlayabilityCount = hiddenPlayabilityCount(),
         releaseGroups = releaseGroupLocks(),
         clampReleaseGroups = settings.clampReleaseGroups,
+        canDownloadBackup = database != null,
         failureTtlDays = settings.tuning.failureTtlDays,
     )
 

@@ -438,4 +438,26 @@ class LibraryStoresTest {
         store.clearAll()
         assertEquals(emptyList(), store.listAll())
     }
+
+    @Test
+    fun `library database backupTo writes a readable snapshot`() = runTest {
+        val dir = createTempDirectory()
+        val sourceDb = LibraryDatabase.open(dir.resolve("library.db"))
+        SeriesReleaseGroupStore(sourceDb).remember(
+            tmdbId = 42,
+            releaseGroup = "GroupA",
+        )
+
+        val backupFile = dir.resolve("backup.db")
+        LibraryDatabase.backupTo(
+            database = sourceDb,
+            destination = backupFile,
+        )
+
+        val restoredDb = LibraryDatabase.open(backupFile)
+        assertEquals(
+            expected = "GroupA",
+            actual = SeriesReleaseGroupStore(restoredDb).groupFor(tmdbId = 42),
+        )
+    }
 }

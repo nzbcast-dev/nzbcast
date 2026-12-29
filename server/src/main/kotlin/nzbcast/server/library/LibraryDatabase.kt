@@ -6,6 +6,7 @@ import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.SchemaUtils
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import java.nio.file.Path
+import java.sql.Connection
 import kotlin.io.path.createDirectories
 
 /** The user's own data (My List, progress, failed releases) lives in one SQLite file. */
@@ -34,7 +35,30 @@ object LibraryDatabase {
         }
         return database
     }
+
+    /** Writes a consistent SQLite snapshot of [database] to [destination], which must not already exist. */
+    suspend fun backupTo(
+        database: Database,
+        destination: Path,
+    ): Unit = withContext(Dispatchers.IO) {
+        destination.parent?.createDirectories()
+        val exposedConnection = database.connector()
+        try {
+            val jdbcConnection = exposedConnection.connection as Connection
+            jdbcConnection.prepareStatement(SQL_VACUUM_INTO).use { statement ->
+                statement.setString(
+                    1,
+                    destination.toAbsolutePath().toString(),
+                )
+                statement.execute()
+            }
+        } finally {
+            exposedConnection.close()
+        }
+    }
 }
+
+private const val SQL_VACUUM_INTO = "VACUUM INTO ?"
 
 /** Runs [block] in a transaction, off the caller's thread. */
 internal suspend fun <T> Database.query(block: () -> T): T = withContext(Dispatchers.IO) {

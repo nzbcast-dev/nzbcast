@@ -1,5 +1,7 @@
 package nzbcast.server.settings
 
+import io.github.carterhudson.usenet.UsenetClient
+import io.github.carterhudson.usenet.ktor.StreamRegistry
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -9,31 +11,47 @@ import io.ktor.client.request.forms.submitForm
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
+import io.ktor.client.statement.bodyAsBytes
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
+import io.ktor.http.headersOf
 import io.ktor.http.parameters
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeout
 import nzbcast.server.access.Access
 import nzbcast.server.Settings
 import nzbcast.server.library.FailedReleaseStore
+import nzbcast.server.library.LibraryChanges
 import nzbcast.server.library.LibraryDatabase
+import nzbcast.server.library.PlayabilityStore
+import nzbcast.server.library.SeriesReleaseGroupStore
 import nzbcast.server.library.UnavailableStore
 import nzbcast.server.configureServer
 import nzbcast.server.settings.form.SettingsValidator
+import nzbcast.shared.catalog.MediaType
 import nzbcast.shared.playback.PlayTarget
+import org.jetbrains.exposed.v1.jdbc.Database
 import java.nio.file.Path
+import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.io.path.createDirectories
 import kotlin.io.path.createTempDirectory
 import kotlin.io.path.readText
+import kotlin.io.path.writeBytes
 import kotlin.io.path.writeText
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 class SettingsPageTest {
     @Test
@@ -636,14 +654,23 @@ class SettingsPageTest {
         val database = LibraryDatabase.open(createTempDirectory().resolve("library.db"))
         val failed = FailedReleaseStore(database)
         val unavailable = UnavailableStore(database)
+        val playability = PlayabilityStore(database)
+        val libraryChanges = LibraryChanges()
 
         testSettingsApplication(
             environmentContent = "NZBCAST_PASSWORD=hunter2\n",
             failedReleases = failed,
             unavailable = unavailable,
+            playability = playability,
+            libraryChanges = libraryChanges,
         ) { _ ->
             failed.markFailed("dead-guid")
             unavailable.mark(PlayTarget.Movie(tmdbId = 12))
+            playability.record(
+                type = MediaType.MOVIE,
+                tmdbId = 99,
+                plays = false,
+            )
 
             val initialPage = client.get("/settings") {
                 basicAuth(
@@ -651,7 +678,7 @@ class SettingsPageTest {
                     password = "hunter2",
                 )
             }.bodyAsText()
-            assertTrue("1 failed release, 1 unavailable title" in initialPage)
+            assertTrue("1 failed release, 1 unavailable title, 1 hidden title" in initialPage)
 
             val unauthenticated = client.post("/settings/reset-failed") {
                 header(
@@ -682,8 +709,84 @@ class SettingsPageTest {
             assertEquals(HttpStatusCode.Forbidden, crossOrigin.status)
             assertEquals(1L, failed.count())
             assertEquals(1L, unavailable.count())
+            assertEquals(1L, playability.countHidden())
 
-            val cleared = client.post("/settings/reset-failed") {
+            coroutineScope {
+                val changeReceived = async(start = CoroutineStart.UNDISPATCHED) {
+                    libraryChanges.events.first()
+                }
+                val cleared = client.post("/settings/reset-failed") {
+                    basicAuth(
+                        username = "me",
+                        password = "hunter2",
+                    )
+                    header(
+                        key = HttpHeaders.Host,
+                        value = "localhost",
+                    )
+                    header(
+                        key = HttpHeaders.Origin,
+                        value = "http://localhost",
+                    )
+                }
+                assertEquals(HttpStatusCode.OK, cleared.status)
+                assertEquals(0L, failed.count())
+                assertEquals(0L, unavailable.count())
+                assertEquals(0L, playability.countHidden())
+                withTimeout(1.seconds) { changeReceived.await() }
+            }
+        }
+    }
+
+    @Test
+    fun `POST settings release-groups clear removes single or all locks`() {
+        val database = LibraryDatabase.open(createTempDirectory().resolve("library.db"))
+        val releaseGroups = SeriesReleaseGroupStore(database)
+
+        testSettingsApplication(
+            environmentContent = "NZBCAST_PASSWORD=hunter2\n",
+            releaseGroups = releaseGroups,
+        ) { _ ->
+            releaseGroups.remember(
+                tmdbId = 101,
+                releaseGroup = "GroupA",
+                seriesName = "Sample Show One",
+            )
+            releaseGroups.remember(
+                tmdbId = 202,
+                releaseGroup = "GroupB",
+                seriesName = "Sample Show Two",
+            )
+
+            val page = client.get("/settings") {
+                basicAuth(
+                    username = "me",
+                    password = "hunter2",
+                )
+            }.bodyAsText()
+            assertTrue("Sample Show One: GroupA" in page)
+            assertTrue("Sample Show Two: GroupB" in page)
+            assertTrue("data-clear-release-groups=\"/settings/release-groups/clear?tmdbId=101\"" in page)
+            assertTrue("aria-label=\"Clear release group lock for Sample Show One\"" in page)
+            assertFalse("TMDB #101" in page)
+
+            val crossOrigin = client.post("/settings/release-groups/clear?tmdbId=101") {
+                basicAuth(
+                    username = "me",
+                    password = "hunter2",
+                )
+                header(
+                    key = HttpHeaders.Host,
+                    value = "localhost",
+                )
+                header(
+                    key = HttpHeaders.Origin,
+                    value = "http://attacker.example",
+                )
+            }
+            assertEquals(HttpStatusCode.Forbidden, crossOrigin.status)
+
+            val invalid = client.post("/settings/release-groups/clear?tmdbId=abc") {
                 basicAuth(
                     username = "me",
                     password = "hunter2",
@@ -697,11 +800,230 @@ class SettingsPageTest {
                     value = "http://localhost",
                 )
             }
-            assertEquals(HttpStatusCode.OK, cleared.status)
-            assertEquals(0L, failed.count())
-            assertEquals(0L, unavailable.count())
+            assertEquals(HttpStatusCode.BadRequest, invalid.status)
+
+            val clearOne = client.post("/settings/release-groups/clear?tmdbId=101") {
+                basicAuth(
+                    username = "me",
+                    password = "hunter2",
+                )
+                header(
+                    key = HttpHeaders.Host,
+                    value = "localhost",
+                )
+                header(
+                    key = HttpHeaders.Origin,
+                    value = "http://localhost",
+                )
+            }
+            assertEquals(HttpStatusCode.NoContent, clearOne.status)
+            assertEquals(listOf(202), releaseGroups.listAll().map { it.tmdbId })
+
+            val clearAll = client.post("/settings/release-groups/clear") {
+                basicAuth(
+                    username = "me",
+                    password = "hunter2",
+                )
+                header(
+                    key = HttpHeaders.Host,
+                    value = "localhost",
+                )
+                header(
+                    key = HttpHeaders.Origin,
+                    value = "http://localhost",
+                )
+            }
+            assertEquals(HttpStatusCode.NoContent, clearAll.status)
+            assertEquals(emptyList(), releaseGroups.listAll())
         }
     }
+
+    @Test
+    fun `GET settings backup downloads a readable SQLite snapshot`() {
+        val dbDir = createTempDirectory()
+        val database = LibraryDatabase.open(dbDir.resolve("library.db"))
+        val releaseGroups = SeriesReleaseGroupStore(database)
+
+        testSettingsApplication(
+            environmentContent = "NZBCAST_PASSWORD=hunter2\n",
+            database = database,
+            releaseGroups = releaseGroups,
+        ) { _ ->
+            releaseGroups.remember(
+                tmdbId = 55,
+                releaseGroup = "GroupBackup",
+            )
+
+            val unauthenticated = client.get("/settings/backup")
+            assertEquals(HttpStatusCode.Unauthorized, unauthenticated.status)
+
+            val response = client.get("/settings/backup") {
+                basicAuth(
+                    username = "me",
+                    password = "hunter2",
+                )
+            }
+            assertEquals(HttpStatusCode.OK, response.status)
+            val disposition = response.headers[HttpHeaders.ContentDisposition].orEmpty()
+            assertTrue("nzbcast-library.db" in disposition)
+
+            val downloaded = createTempDirectory().resolve("downloaded.db")
+            downloaded.writeBytes(response.bodyAsBytes())
+            val restored = LibraryDatabase.open(downloaded)
+            assertEquals(
+                expected = "GroupBackup",
+                actual = SeriesReleaseGroupStore(restored).groupFor(tmdbId = 55),
+            )
+        }
+    }
+
+    @Test
+    fun `GET settings notes when release group clamping is off`() = testSettingsApplication(
+        environmentContent = "NZBCAST_PASSWORD=hunter2\nNZBCAST_CLAMP_RELEASE_GROUPS=false\n",
+    ) { _ ->
+        val page = client.get("/settings") {
+            basicAuth(
+                username = "me",
+                password = "hunter2",
+            )
+        }.bodyAsText()
+
+        assertTrue("Not in use while 'Keep series on the same release group' is off." in page)
+    }
+
+    @Test
+    fun `GET settings checks all enabled indexers in parallel and shows block usage and directories`() {
+        val checkedHosts = ConcurrentLinkedQueue<String>()
+        val mockHttp = HttpClient(
+            MockEngine { request ->
+                checkedHosts += request.url.host
+                val title = when (request.url.host) {
+                    "one.example" -> "Indexer One"
+                    "two.example" -> "Indexer Two"
+                    else -> "Unexpected"
+                }
+                respond(
+                    content = "<caps><server title=\"$title\"/></caps>",
+                    status = HttpStatusCode.OK,
+                    headers = headersOf(
+                        name = HttpHeaders.ContentType,
+                        value = ContentType.Application.Xml.toString(),
+                    ),
+                )
+            },
+        )
+
+        testSettingsApplication(
+            environmentContent = """
+                NZBCAST_PASSWORD=hunter2
+                NEWZNAB_URL=https://one.example/api
+                NEWZNAB_API_KEY=key-1
+                NEWZNAB_2_URL=https://two.example/api
+                NEWZNAB_2_API_KEY=key-2
+                NEWZNAB_3_URL=https://disabled.example/api
+                NEWZNAB_3_API_KEY=key-3
+                NEWZNAB_3_ENABLED=false
+                USENET_HOST=news.example.com
+                USENET_BLOCK_1_HOST=block1.example.com
+                USENET_BLOCK_1_ENABLED=false
+                USENET_BLOCK_2_HOST=block2.example.com
+            """.trimIndent() + "\n",
+            httpClient = mockHttp,
+            wireUsenetClient = true,
+        ) { environmentFile ->
+            val page = client.get("/settings") {
+                basicAuth(
+                    username = "me",
+                    password = "hunter2",
+                )
+            }.bodyAsText()
+
+            assertTrue("Connected to Indexer One. The key works." in page)
+            assertTrue("Connected to Indexer Two. The key works." in page)
+            assertFalse("disabled.example" in checkedHosts)
+            val block1Index = page.indexOf("block1.example.com")
+            val block2Index = page.indexOf("block2.example.com")
+            val usageIndex = page.indexOf("Fallback articles since restart: 0")
+            assertTrue(block1Index in 0 until block2Index)
+            assertTrue(usageIndex > block2Index)
+            assertEquals(
+                expected = -1,
+                actual = page.indexOf(
+                    string = "Fallback articles since restart:",
+                    startIndex = usageIndex + 1,
+                ),
+            )
+            assertTrue("Config directory: ${environmentFile.toAbsolutePath().normalize().parent}" in page)
+            assertTrue("Data directory:" in page)
+
+            val callsAfterFirstLoad = checkedHosts.size
+            val cachedPage = client.get("/settings") {
+                basicAuth(
+                    username = "me",
+                    password = "hunter2",
+                )
+            }.bodyAsText()
+            assertTrue("Connected to Indexer One. The key works." in cachedPage)
+            assertEquals(callsAfterFirstLoad, checkedHosts.size)
+
+            val savedPage = client.get("/settings?saved=1") {
+                basicAuth(
+                    username = "me",
+                    password = "hunter2",
+                )
+            }.bodyAsText()
+            assertFalse("Fallback articles since restart:" in savedPage)
+        }
+    }
+
+    @Test
+    fun `invalid POST removing block 1 does not attach block 1 usage to a newly added block`() =
+        testSettingsApplication(
+            environmentContent = """
+                NZBCAST_PASSWORD=hunter2
+                TMDB_READ_TOKEN=tmdb-secret
+                NEWZNAB_URL=https://indexer.example/api
+                NEWZNAB_API_KEY=idx-secret
+                USENET_HOST=news.example.com
+                USENET_BLOCK_1_HOST=block1.example.com
+            """.trimIndent() + "\n",
+            wireUsenetClient = true,
+        ) { _ ->
+            val response = client.submitForm(
+                url = "/settings",
+                formParameters = formParameters(
+                    listOf(
+                        "TMDB_READ_TOKEN" to "",
+                        "NEWZNAB_SOURCE_SLOT" to "1",
+                        "NEWZNAB_URL" to "https://indexer.example/api",
+                        "NEWZNAB_API_KEY" to "",
+                        "NEWZNAB_ENABLED" to "true",
+                        "USENET_HOST" to "news.example.com",
+                        "USENET_BLOCK_1_SOURCE_SLOT" to "",
+                        "USENET_BLOCK_1_HOST" to "brand-new-block.example.com",
+                        "USENET_BLOCK_1_ENABLED" to "true",
+                        "NZBCAST_PROBE_TIMEOUT_SECONDS" to "10",
+                    ),
+                ),
+            ) {
+                basicAuth(
+                    username = "me",
+                    password = "hunter2",
+                )
+                header(
+                    key = HttpHeaders.Host,
+                    value = "localhost",
+                )
+                header(
+                    key = HttpHeaders.Origin,
+                    value = "http://localhost",
+                )
+            }
+            val body = response.bodyAsText()
+            assertEquals(HttpStatusCode.BadRequest, response.status)
+            assertTrue("brand-new-block.example.com" in body)
+            assertFalse("Fallback articles since restart:" in body)
+        }
 
     @Test
     fun `POST settings with invalid advanced tuning returns 400 and expands the Advanced details section`() =
@@ -752,6 +1074,11 @@ class SettingsPageTest {
         httpClient: HttpClient = HttpClient(MockEngine { respondError(HttpStatusCode.NotFound) }),
         failedReleases: FailedReleaseStore? = null,
         unavailable: UnavailableStore? = null,
+        playability: PlayabilityStore? = null,
+        libraryChanges: LibraryChanges? = null,
+        releaseGroups: SeriesReleaseGroupStore? = null,
+        database: Database? = null,
+        wireUsenetClient: Boolean = false,
         restart: () -> Unit = {},
         block: suspend ApplicationTestBuilder.(environmentFile: Path) -> Unit,
     ) = testApplication {
@@ -765,22 +1092,42 @@ class SettingsPageTest {
                 "NZBCAST_PASSWORD" to "hunter2",
             ),
         )
-        application {
-            configureServer(
-                dependencies = org.koin.dsl.module {
-                    single { httpClient }
-                    if (failedReleases != null) single { failedReleases }
-                    if (unavailable != null) single { unavailable }
-                },
-                settings = settings,
-                access = Access(
-                    password = settings.password,
-                    secret = ByteArray(32),
-                ),
-                restart = restart,
+        val usenetClient = if (wireUsenetClient) {
+            UsenetClient(
+                server = settings.usenet,
+                fallbacks = settings.usenetBlocks.map { it.server },
             )
+        } else {
+            null
         }
-        block(environmentFile)
+        try {
+            application {
+                configureServer(
+                    dependencies = org.koin.dsl.module {
+                        single { httpClient }
+                        if (failedReleases != null) single { failedReleases }
+                        if (unavailable != null) single { unavailable }
+                        if (playability != null) single { playability }
+                        if (libraryChanges != null) single { libraryChanges }
+                        if (releaseGroups != null) single { releaseGroups }
+                        if (database != null) single { database }
+                        if (usenetClient != null) {
+                            single { usenetClient }
+                            single { StreamRegistry() }
+                        }
+                    },
+                    settings = settings,
+                    access = Access(
+                        password = settings.password,
+                        secret = ByteArray(32),
+                    ),
+                    restart = restart,
+                )
+            }
+            block(environmentFile)
+        } finally {
+            usenetClient?.close()
+        }
     }
 
     private fun formParameters(entries: List<Pair<String, String>>): Parameters = parameters {

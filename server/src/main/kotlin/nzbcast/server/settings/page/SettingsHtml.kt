@@ -62,6 +62,7 @@ internal object SettingsHtml {
         const val BUTTON_SECONDARY = "button-secondary"
         const val BUTTON_ACCENT = "button-accent"
         const val BUTTON_DANGER = "button-danger"
+        const val BUTTON_LINK = "button-link"
         const val STATUS_WORKING = "status working"
         const val STATUS_FAILED = "status failed"
         const val HEALTH_CHECK = "health-check"
@@ -161,6 +162,7 @@ internal object SettingsHtml {
         const val RELEASE_GROUP_EMPTY = "release-group-empty"
         const val CLEAR_ALL_RELEASE_GROUPS = "clear-all-release-groups"
         const val RELEASE_GROUP_STATUS = "release-group-status"
+        const val BACKUP_LIBRARY = "backup-library"
 
         fun panel(section: SettingsSection): String = "panel-${section.id}"
     }

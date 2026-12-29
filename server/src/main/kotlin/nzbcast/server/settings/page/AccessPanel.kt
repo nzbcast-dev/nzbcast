@@ -3,6 +3,7 @@ package nzbcast.server.settings.page
 import io.ktor.http.Parameters
 import kotlinx.html.ButtonType
 import kotlinx.html.FlowContent
+import kotlinx.html.a
 import kotlinx.html.button
 import kotlinx.html.div
 import kotlinx.html.h2
@@ -21,6 +22,7 @@ import nzbcast.server.settings.KEY_NZBCAST_PASSWORD
 import nzbcast.server.settings.KEY_NZBCAST_PASSWORD_CONFIRM
 import nzbcast.server.settings.KEY_NZBCAST_SERVER_NAME
 import nzbcast.server.settings.PARAM_TMDB_ID
+import nzbcast.server.settings.ROUTE_BACKUP
 import nzbcast.server.settings.ROUTE_CLEAR_RELEASE_GROUPS
 import nzbcast.server.settings.ROUTE_RESET_FAILED
 import nzbcast.server.settings.booleanOrNull
@@ -176,6 +178,9 @@ private fun FlowContent.maintenanceSection(maintenance: MaintenanceState) {
             releaseGroups = maintenance.releaseGroups,
             clampReleaseGroups = maintenance.clampReleaseGroups,
         )
+        if (maintenance.canDownloadBackup) {
+            libraryBackup()
+        }
     }
 }
 
@@ -233,6 +238,24 @@ private fun FlowContent.releaseGroupLocks(
                 id = SettingsHtml.Id.RELEASE_GROUP_STATUS
                 attributes[SettingsHtml.Attr.ROLE] = SettingsHtml.Role.STATUS
                 attributes[SettingsHtml.Attr.ARIA_LIVE] = SettingsHtml.Attr.ARIA_LIVE_POLITE
+            }
+        }
+    }
+}
+
+private fun FlowContent.libraryBackup() {
+    div(SettingsHtml.Css.MAINTENANCE_SUBSECTION) {
+        h3 { +"Library backup" }
+        p(SettingsHtml.Css.MUTED) {
+            +"Download a consistent snapshot of library.db (My List, watch progress, and locks)."
+        }
+        div(SettingsHtml.Css.TEST_ACTION) {
+            a(
+                href = ROUTE_BACKUP,
+                classes = "${SettingsHtml.Css.BUTTON_SECONDARY} ${SettingsHtml.Css.BUTTON_LINK}",
+            ) {
+                id = SettingsHtml.Id.BACKUP_LIBRARY
+                +"Download library backup"
             }
         }
     }
