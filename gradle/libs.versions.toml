@@ -9,6 +9,7 @@ serialization = "1.13.0"
 usenet = "0.3.0"
 caffeine = "3.3.1"
 aedile = "3.0.4"
+commons-validator = "1.11.0"
 # An alpha, since the last stable detekt is built for a much older Kotlin. Each release supports one Kotlin version.
 detekt = "2.0.0-alpha.8"
 
@@ -34,6 +35,7 @@ serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-jso
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
 caffeine = { module = "com.github.ben-manes.caffeine:caffeine", version.ref = "caffeine" }
 aedile-core = { module = "com.sksamuel.aedile:aedile-core", version.ref = "aedile" }
+commons-validator = { module = "commons-validator:commons-validator", version.ref = "commons-validator" }
 detekt-api = { module = "dev.detekt:detekt-api", version.ref = "detekt" }
 
 [plugins]

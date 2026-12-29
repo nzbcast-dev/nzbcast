@@ -6,6 +6,8 @@ import io.ktor.server.application.Application
 import io.ktor.server.application.createApplicationPlugin
 import io.ktor.server.application.install
 import io.ktor.server.response.respondText
+import nzbcast.server.settings.form.isIpv6Address
+import org.apache.commons.validator.routines.InetAddressValidator
 import java.net.InetAddress
 import kotlin.io.path.Path
 import kotlin.io.path.readText
@@ -39,10 +41,14 @@ internal fun isKnownHost(
     names: Set<String>,
 ): Boolean {
     val name = host?.trim()?.lowercase() ?: return true
-    if (IPV6_HOST.matches(name)) return true
+    if (isBracketedIpv6Host(name)) return true
     val bare = name.substringBefore(':').trimEnd('.')
-    return IPV4.matches(bare) || bare in names
+    return InetAddressValidator.getInstance().isValidInet4Address(bare) || bare in names
 }
+
+/** True when [host] is a bracketed IPv6 literal with an optional port, as sent in a Host header. */
+private fun isBracketedIpv6Host(host: String): Boolean =
+    BRACKETED_HOST.matchEntire(host)?.groupValues?.get(1)?.isIpv6Address() == true
 
 /** The machine's name, as Avahi publishes it with .local; none when it cannot be read. */
 private fun machineNames(): Set<String> {
@@ -58,7 +64,5 @@ private fun machineNames(): Set<String> {
     return setOf(name, short, "$short.local")
 }
 
-private val IPV4 = Regex("""\d{1,3}(\.\d{1,3}){3}""")
-
-/** An IPv6 address in brackets, as a Host header has it, with an optional zone and port. */
-private val IPV6_HOST = Regex("""\[[0-9a-f:.]+(%[0-9a-z._-]+)?](:\d+)?""")
+/** A bracketed address, as a Host header has it, with an optional port. */
+private val BRACKETED_HOST = Regex("""\[([^]]+)](?::\d+)?""")

@@ -47,4 +47,50 @@ class KnownHostsTest {
         assertFalse(isKnownHost(host = "nzbcast.local.attacker.example", names = names))
         assertFalse(isKnownHost(host = "1.2.3.4.attacker.example", names = names))
     }
+
+    @Test
+    fun `bracketed IPv6 host headers are accepted`() {
+        val names = setOf("nzbcast")
+        listOf(
+            "[::1]",
+            "[::1]:8700",
+            "[FE80::1]",
+            "[::ffff:192.0.2.1]",
+            "[fe80::1%25eth0]:8700",
+        ).forEach { host ->
+            assertTrue(
+                actual = isKnownHost(
+                    host = host,
+                    names = names,
+                ),
+                message = "Expected $host to be accepted",
+            )
+        }
+    }
+
+    @Test
+    fun `malformed IPv4 and IPv6 host headers are rejected`() {
+        val names = setOf("nzbcast")
+        listOf(
+            "999.999.999.999",
+            "999.999.999.999:8700",
+            "192.168.001.050",
+            "[::::]",
+            "[1.2.3.4]",
+            "[::+1]",
+            "[fe80::1/64]",
+            "[::1]:badport",
+            "[::1]:",
+            "[::1]:+8700",
+            "[::1]extra",
+        ).forEach { badHost ->
+            assertFalse(
+                actual = isKnownHost(
+                    host = badHost,
+                    names = names,
+                ),
+                message = "Expected $badHost to be rejected",
+            )
+        }
+    }
 }

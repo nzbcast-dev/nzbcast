@@ -29,6 +29,13 @@ dependencies {
     implementation(libs.sqlite.jdbc)
     implementation(libs.caffeine)
     implementation(libs.aedile.core)
+    // InetAddressValidator uses none of these; other validators in the library might.
+    implementation(libs.commons.validator) {
+        exclude(group = "commons-beanutils", module = "commons-beanutils")
+        exclude(group = "commons-digester", module = "commons-digester")
+        exclude(group = "commons-collections", module = "commons-collections")
+        exclude(group = "commons-logging", module = "commons-logging")
+    }
     testImplementation(kotlin("test"))
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.ktor.server.test.host)

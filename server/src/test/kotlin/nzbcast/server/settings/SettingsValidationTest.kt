@@ -62,6 +62,7 @@ class SettingsValidationTest {
                 "USENET_BLOCK_1_TLS" to CHECKED_CHECKBOX_VALUES,
                 "USENET_BLOCK_1_CONNECTIONS" to listOf("10"),
                 "USENET_BLOCK_1_ENABLED" to CHECKED_CHECKBOX_VALUES,
+                "NZBCAST_HOSTNAMES" to listOf("localhost, nzbcast.local, fe80::1%eth0, 192.168.1.50"),
             ),
         )
         val result = validateSettingsForm(
@@ -221,6 +222,10 @@ class SettingsValidationTest {
             "bad host",
             ":1",
             "1::2::3",
+            "::+1",
+            "fe80::1%eth0:563",
+            "2001:db8::1/64",
+            "192.168.001.050",
             "999.0.0.1",
         )
         for (badHost in invalidHosts) {
