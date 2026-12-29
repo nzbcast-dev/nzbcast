@@ -17,18 +17,32 @@ import kotlin.test.assertEquals
 
 class AniSkipClientTest {
     @Test
-    fun `maps TMDB show to MAL id by season and parses op and ed skip times`() = runTest {
-        var armCalls = 0
+    fun `maps TMDB show to MyAnimeList id by season and parses op and ed skip times`() = runTest {
+        var listCalls = 0
         var skipCalls = 0
         val client = AniSkipClient(
             HttpClient(
                 MockEngine { request ->
                     when (request.url.host) {
-                        "arm.haglund.dev" -> {
-                            armCalls++
-                            assertEquals("500", request.url.parameters["id"])
+                        "raw.githubusercontent.com" -> {
+                            listCalls++
                             respond(
-                                content = """[{"myanimelist": 1001}, {"myanimelist": 2002}]""",
+                                content = """
+                                    [
+                                      {
+                                        "mal_id": 1001,
+                                        "type": "TV",
+                                        "themoviedb_id": {"tv": 500},
+                                        "season": {"tmdb": 1, "tvdb": 1}
+                                      },
+                                      {
+                                        "mal_id": 2002,
+                                        "type": "TV",
+                                        "themoviedb_id": {"tv": 500},
+                                        "season": {"tmdb": 2, "tvdb": 2}
+                                      }
+                                    ]
+                                """.trimIndent(),
                                 status = HttpStatusCode.OK,
                                 headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
                             )
@@ -78,17 +92,21 @@ class AniSkipClientTest {
             actual = first,
         )
         assertEquals(first, second)
-        assertEquals(1, armCalls)
+        assertEquals(1, listCalls)
         assertEquals(1, skipCalls)
     }
 
     @Test
-    fun `returns empty when season exceeds mapped MAL entries`() = runTest {
+    fun `returns empty when season exceeds mapped MyAnimeList entries`() = runTest {
         val client = AniSkipClient(
             HttpClient(
                 MockEngine {
                     respond(
-                        content = """[{"myanimelist": 1001}]""",
+                        content = """
+                            [
+                              {"mal_id": 1001, "type": "TV", "themoviedb_id": {"tv": 500}, "season": {"tmdb": 1}}
+                            ]
+                        """.trimIndent(),
                         status = HttpStatusCode.OK,
                         headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
                     )

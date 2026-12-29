@@ -27,8 +27,10 @@ class SegmentLookupServiceTest {
                         status = HttpStatusCode.OK,
                         headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
                     )
-                    "arm.haglund.dev" -> respond(
-                        content = """[{"myanimelist": 4004}]""",
+                    "raw.githubusercontent.com" -> respond(
+                        content = """
+                            [{"mal_id": 4004, "type": "TV", "themoviedb_id": {"tv": 77}, "season": {"tmdb": 1}}]
+                        """.trimIndent(),
                         status = HttpStatusCode.OK,
                         headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
                     )

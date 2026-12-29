@@ -2,22 +2,39 @@ package nzbcast.server.playback.segments
 
 import io.ktor.client.HttpClient
 import io.ktor.client.request.parameter
+import kotlinx.coroutines.CoroutineScope
 import nzbcast.api.MediaSegment
 import nzbcast.server.fetchJsonOrNull
 import nzbcast.shared.playback.PlayTarget
+import java.nio.file.Path
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * Fetches anime opening, ending, and recap timestamps from AniSkip, resolving TMDB show ids to MyAnimeList ids via
- * Anime Relations Mapping (`arm.haglund.dev`). Never fails playback: network errors or timeouts return an empty list.
+ * Fetches anime opening, ending, and recap timestamps from AniSkip, resolving TMDB episodes to MyAnimeList ids and
+ * episode numbers via [AnimeIdIndex]. Never fails playback: network errors or timeouts return an empty list.
  */
 internal class AniSkipClient(
     private val http: HttpClient,
+    private val animeIdIndex: AnimeIdIndex,
     private val timeout: Duration = DEFAULT_TIMEOUT,
 ) {
-    private val malIdsByTmdb = ConcurrentHashMap<Int, List<Int>>()
+    constructor(
+        http: HttpClient,
+        cacheFile: Path? = null,
+        refreshScope: CoroutineScope? = null,
+        timeout: Duration = DEFAULT_TIMEOUT,
+    ) : this(
+        http = http,
+        animeIdIndex = AnimeIdIndex(
+            http = http,
+            cacheFile = cacheFile,
+            refreshScope = refreshScope,
+        ),
+        timeout = timeout,
+    )
+
     private val segmentsByEpisode = ConcurrentHashMap<PlayTarget.Episode, List<MediaSegment>>()
 
     suspend fun segments(
@@ -26,14 +43,11 @@ internal class AniSkipClient(
     ): List<MediaSegment> {
         segmentsByEpisode[episode]?.let { return it }
 
-        val malId = malIdForSeason(
-            tmdbId = episode.tmdbId,
-            season = episode.season,
-        ) ?: return emptyList()
+        val resolved = animeIdIndex.resolve(episode) ?: return emptyList()
 
         val fetched = fetchSkipTimes(
-            malId = malId,
-            episodeNumber = episode.episode,
+            myAnimeListId = resolved.myAnimeListId,
+            episodeNumber = resolved.episodeNumber,
             durationSeconds = durationSeconds,
         ) ?: return emptyList()
 
@@ -41,35 +55,12 @@ internal class AniSkipClient(
         return fetched
     }
 
-    private suspend fun malIdForSeason(
-        tmdbId: Int,
-        season: Int,
-    ): Int? {
-        if (season < 1) return null
-
-        val malIds = malIdsByTmdb[tmdbId] ?: fetchMalIds(tmdbId)?.also { malIdsByTmdb[tmdbId] = it } ?: return null
-        return malIds.getOrNull(season - 1)
-    }
-
-    private suspend fun fetchMalIds(tmdbId: Int): List<Int>? = http.fetchJsonOrNull<List<AnimeIdMapping>, List<Int>>(
-        url = ANIME_ID_MAPPING_URL,
-        timeout = timeout,
-        onNotFound = emptyList(),
-        request = {
-            parameter(
-                key = QUERY_ID,
-                value = tmdbId,
-            )
-        },
-        transform = { mappings -> mappings.mapNotNull { it.myAnimeListId }.distinct() },
-    )
-
     private suspend fun fetchSkipTimes(
-        malId: Int,
+        myAnimeListId: Int,
         episodeNumber: Int,
         durationSeconds: Double,
     ): List<MediaSegment>? = http.fetchJsonOrNull<AniSkipResponse, List<MediaSegment>>(
-        url = "$ANISKIP_URL/$malId/$episodeNumber",
+        url = "$ANISKIP_URL/$myAnimeListId/$episodeNumber",
         timeout = timeout,
         onNotFound = emptyList(),
         request = {
@@ -88,9 +79,7 @@ internal class AniSkipClient(
     )
 
     companion object {
-        private const val ANIME_ID_MAPPING_URL = "https://arm.haglund.dev/api/v2/themoviedb"
         private const val ANISKIP_URL = "https://api.aniskip.com/v2/skip-times"
-        private const val QUERY_ID = "id"
         private const val QUERY_TYPES = "types"
         private const val QUERY_EPISODE_LENGTH = "episodeLength"
         private val SKIP_TYPES = listOf("op", "ed", "mixed-op", "mixed-ed", "recap")

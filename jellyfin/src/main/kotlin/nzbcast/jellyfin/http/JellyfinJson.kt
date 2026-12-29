@@ -1,15 +1,12 @@
 package nzbcast.jellyfin.http
 
-import io.ktor.http.ContentType
-import io.ktor.server.application.ApplicationCall
-import io.ktor.server.plugins.BadRequestException
-import io.ktor.server.plugins.PayloadTooLargeException
-import io.ktor.server.request.receiveChannel
-import io.ktor.server.response.respondText
-import io.ktor.utils.io.ByteReadChannel
-import io.ktor.utils.io.readBuffer
+import io.ktor.http.*
+import io.ktor.server.application.*
+import io.ktor.server.plugins.*
+import io.ktor.server.request.*
+import io.ktor.server.response.*
+import io.ktor.utils.io.*
 import kotlinx.io.readByteArray
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNamingStrategy
@@ -18,9 +15,10 @@ import kotlinx.serialization.json.JsonNamingStrategy
 internal const val TYPE_DISCRIMINATOR = "Type"
 
 /** Jellyfin's JSON: PascalCase names, unknown fields ignored, nulls left out. */
-@OptIn(ExperimentalSerializationApi::class)
 internal val JellyfinJson = Json {
-    namingStrategy = JsonNamingStrategy { _, _, name -> name.replaceFirstChar(Char::uppercaseChar) }
+    namingStrategy = JsonNamingStrategy { _, _, name ->
+        name.replaceFirstChar(Char::uppercaseChar)
+    }
     ignoreUnknownKeys = true
     explicitNulls = false
     encodeDefaults = true

@@ -2,9 +2,14 @@ package nzbcast.server.playback
 
 import io.github.carterhudson.usenet.UsenetClient
 import io.github.carterhudson.usenet.ktor.StreamRegistry
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import nzbcast.server.PlaybackPreferencesStore
 import nzbcast.server.Settings
 import nzbcast.server.library.LibraryChanges
+import nzbcast.server.playback.segments.AnimeIdIndex
 import nzbcast.server.playback.segments.SegmentLookupService
 import org.koin.core.module.Module
 import org.koin.dsl.module
@@ -42,9 +47,13 @@ internal fun playbackModule(
         ).also(onCreateCloseable)
     }
     single {
+        val refreshScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        onCreateCloseable(Closeable { refreshScope.cancel() })
         SegmentLookupService(
             tmdb = get(),
             http = get(),
+            animeListCacheFile = settings.libraryFile.resolveSibling(AnimeIdIndex.ANIME_LIST_CACHE_FILE_NAME),
+            refreshScope = refreshScope,
         )
     }
     single {

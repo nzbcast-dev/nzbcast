@@ -2,10 +2,12 @@ package nzbcast.server.playback.segments
 
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import nzbcast.api.MediaSegment
 import nzbcast.api.MediaSegmentKind
 import nzbcast.server.catalog.tmdb.TmdbClient
 import nzbcast.shared.playback.PlayTarget
+import java.nio.file.Path
 
 /**
  * Looks up external intro, recap, and outro timestamps for a title from IntroDB (by IMDb id) and, for anime episodes,
@@ -24,6 +26,8 @@ class SegmentLookupService internal constructor(
     constructor(
         tmdb: TmdbClient,
         http: HttpClient,
+        animeListCacheFile: Path? = null,
+        refreshScope: CoroutineScope? = null,
     ) : this(
         titleInfo = { target ->
             try {
@@ -42,7 +46,11 @@ class SegmentLookupService internal constructor(
             }
         },
         introDb = IntroDbClient(http),
-        aniSkip = AniSkipClient(http),
+        aniSkip = AniSkipClient(
+            http = http,
+            cacheFile = animeListCacheFile,
+            refreshScope = refreshScope,
+        ),
     )
 
     suspend fun segments(
