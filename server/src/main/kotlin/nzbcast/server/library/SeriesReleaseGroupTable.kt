@@ -6,6 +6,7 @@ import org.jetbrains.exposed.v1.core.Table
 object SeriesReleaseGroupTable : Table("series_release_group") {
     val tmdbId = integer("tmdb_id")
     val releaseGroup = varchar("release_group", 128)
+    val seriesName = varchar("series_name", 512).nullable()
     val updatedAt = long("updated_at")
 
     override val primaryKey = PrimaryKey(tmdbId)

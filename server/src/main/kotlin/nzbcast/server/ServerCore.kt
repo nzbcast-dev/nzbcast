@@ -133,6 +133,7 @@ class ServerCore(
         seriesReleaseGroups.remember(
             tmdbId = episode.tmdbId,
             releaseGroup = group,
+            seriesName = report.title.name,
         )
     }
 

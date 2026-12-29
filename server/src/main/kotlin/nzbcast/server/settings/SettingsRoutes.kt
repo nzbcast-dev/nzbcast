@@ -21,6 +21,8 @@ import nzbcast.server.access.refuseCrossSite
 import nzbcast.server.library.FailedReleaseStore
 import nzbcast.server.library.LibraryChanges
 import nzbcast.server.library.PlayabilityStore
+import nzbcast.server.library.SeriesReleaseGroup
+import nzbcast.server.library.SeriesReleaseGroupStore
 import nzbcast.server.library.UnavailableStore
 import nzbcast.server.parseTimeoutSeconds
 import nzbcast.server.settings.form.BlockFormRow
@@ -38,8 +40,10 @@ private val INDEXER_CHECK_TIMEOUT = 10.seconds
 internal const val ROUTE_SETTINGS = "/settings"
 internal const val ROUTE_SETTINGS_SAVED = "/settings?saved=1"
 internal const val ROUTE_RESET_FAILED = "/settings/reset-failed"
+internal const val ROUTE_CLEAR_RELEASE_GROUPS = "/settings/release-groups/clear"
 internal const val ROUTE_LOGS = "/logs"
 internal const val ROUTE_HEALTH = "/health"
+internal const val PARAM_TMDB_ID = "tmdbId"
 private const val QUERY_SAVED = "saved"
 
 /**
@@ -53,6 +57,7 @@ class SettingsRoutes(
     private val unavailable: UnavailableStore? = null,
     private val playability: PlayabilityStore? = null,
     private val libraryChanges: LibraryChanges? = null,
+    private val releaseGroups: SeriesReleaseGroupStore? = null,
     private val blockArticles: () -> Map<Int, Long> = { emptyMap() },
     clock: () -> Long = System::currentTimeMillis,
     private val restart: () -> Unit = ::restartSoon,
@@ -119,6 +124,24 @@ class SettingsRoutes(
             )
         }
 
+        post(ROUTE_CLEAR_RELEASE_GROUPS) {
+            if (call.refuseCrossSite()) return@post
+
+            val rawTmdbId = call.request.queryParameters[PARAM_TMDB_ID]
+            if (rawTmdbId != null) {
+                val tmdbId = rawTmdbId.toIntOrNull()
+                    ?: return@post call.respond(
+                        status = HttpStatusCode.BadRequest,
+                        message = "Invalid TMDB id",
+                    )
+                releaseGroups?.clear(tmdbId)
+            } else {
+                releaseGroups?.clearAll()
+            }
+
+            call.respond(HttpStatusCode.NoContent)
+        }
+
         post(ROUTE_SETTINGS) {
             if (call.refuseCrossSite()) return@post
             val savedValues = readEnvironment(settings.environmentFile)
@@ -170,6 +193,8 @@ class SettingsRoutes(
         failedReleaseCount = failedReleaseCount(),
         unavailableTitleCount = unavailableTitleCount(),
         hiddenPlayabilityCount = hiddenPlayabilityCount(),
+        releaseGroups = releaseGroupLocks(),
+        clampReleaseGroups = settings.clampReleaseGroups,
         failureTtlDays = settings.tuning.failureTtlDays,
     )
 
@@ -178,6 +203,8 @@ class SettingsRoutes(
     private suspend fun unavailableTitleCount(): Long = unavailable?.count() ?: 0L
 
     private suspend fun hiddenPlayabilityCount(): Long = playability?.countHidden() ?: 0L
+
+    private suspend fun releaseGroupLocks(): List<SeriesReleaseGroup> = releaseGroups?.listAll().orEmpty()
 
     /** Checks every enabled indexer with a saved URL and API key in parallel, reusing recent results. */
     private suspend fun indexerStatuses(

@@ -19,6 +19,7 @@ import nzbcast.server.settings.MAX_PORT
 import nzbcast.server.settings.MIN_INDEXER_TIMEOUT_SECONDS
 import nzbcast.server.settings.MIN_PORT
 import nzbcast.server.settings.PLAIN_NNTP_PORT
+import nzbcast.server.settings.ROUTE_CLEAR_RELEASE_GROUPS
 import nzbcast.server.settings.ROUTE_HEALTH
 import nzbcast.server.settings.ROUTE_RESET_FAILED
 import nzbcast.server.settings.SUFFIX_API_KEY
@@ -107,6 +108,7 @@ internal val SETTINGS_CLIENT_CONFIG_JSON: String by lazy {
                 testUsenet = PATH_TEST_USENET,
                 health = ROUTE_HEALTH,
                 resetFailed = ROUTE_RESET_FAILED,
+                clearReleaseGroups = ROUTE_CLEAR_RELEASE_GROUPS,
             ),
             testKinds = SettingsClientConfig.TestKinds(
                 tmdb = SettingsHtml.Doc.TEST_KIND_TMDB,

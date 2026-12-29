@@ -32,6 +32,7 @@ internal fun settingsRoutesModule(
             unavailable = getOrNull(),
             playability = getOrNull(),
             libraryChanges = getOrNull(),
+            releaseGroups = getOrNull(),
             blockArticles = {
                 val counts = getOrNull<UsenetClient>()?.articlesFromFallbacks().orEmpty()
                 settings.usenetBlocks

@@ -6,6 +6,7 @@ import kotlinx.html.FlowContent
 import kotlinx.html.button
 import kotlinx.html.div
 import kotlinx.html.h2
+import kotlinx.html.h3
 import kotlinx.html.id
 import kotlinx.html.label
 import kotlinx.html.p
@@ -13,11 +14,14 @@ import kotlinx.html.passwordInput
 import kotlinx.html.section
 import kotlinx.html.span
 import nzbcast.api.FrontendSettings
+import nzbcast.server.library.SeriesReleaseGroup
 import nzbcast.server.settings.KEY_NZBCAST_HOSTNAMES
 import nzbcast.server.settings.KEY_NZBCAST_LOG_REQUESTS
 import nzbcast.server.settings.KEY_NZBCAST_PASSWORD
 import nzbcast.server.settings.KEY_NZBCAST_PASSWORD_CONFIRM
 import nzbcast.server.settings.KEY_NZBCAST_SERVER_NAME
+import nzbcast.server.settings.PARAM_TMDB_ID
+import nzbcast.server.settings.ROUTE_CLEAR_RELEASE_GROUPS
 import nzbcast.server.settings.ROUTE_RESET_FAILED
 import nzbcast.server.settings.booleanOrNull
 import nzbcast.server.settings.form.SettingsValidationResult
@@ -163,6 +167,70 @@ private fun FlowContent.maintenanceSection(maintenance: MaintenanceState) {
             }
             span(SettingsHtml.Css.TEST_RESULT) {
                 id = SettingsHtml.Id.RESET_FAILED_STATUS
+                attributes[SettingsHtml.Attr.ROLE] = SettingsHtml.Role.STATUS
+                attributes[SettingsHtml.Attr.ARIA_LIVE] = SettingsHtml.Attr.ARIA_LIVE_POLITE
+            }
+        }
+
+        releaseGroupLocks(
+            releaseGroups = maintenance.releaseGroups,
+            clampReleaseGroups = maintenance.clampReleaseGroups,
+        )
+    }
+}
+
+private fun FlowContent.releaseGroupLocks(
+    releaseGroups: List<SeriesReleaseGroup>,
+    clampReleaseGroups: Boolean,
+) {
+    div(SettingsHtml.Css.MAINTENANCE_SUBSECTION) {
+        h3 { +"Release group locks" }
+        p(SettingsHtml.Css.MUTED) {
+            if (clampReleaseGroups) {
+                +"Series pinned to the release group of their last finished episode. Clear one or all to "
+                +"re-rank fresh."
+            } else {
+                +"Not in use while 'Keep series on the same release group' is off."
+            }
+        }
+        p(SettingsHtml.Css.MUTED) {
+            id = SettingsHtml.Id.RELEASE_GROUP_EMPTY
+            if (releaseGroups.isNotEmpty()) attributes[SettingsHtml.Attr.HIDDEN] = ""
+            +"No series release groups locked."
+        }
+        div(SettingsHtml.Css.LOCK_LIST) {
+            id = SettingsHtml.Id.RELEASE_GROUP_LIST
+            if (releaseGroups.isEmpty()) attributes[SettingsHtml.Attr.HIDDEN] = ""
+            for (group in releaseGroups) {
+                val seriesLabel = group.seriesName ?: "Unknown series"
+                div(SettingsHtml.Css.LOCK_ROW) {
+                    span(SettingsHtml.Css.LOCK_META) {
+                        +"$seriesLabel: ${group.releaseGroup}"
+                    }
+                    button(
+                        classes = SettingsHtml.Css.BUTTON_SECONDARY,
+                        type = ButtonType.button,
+                    ) {
+                        attributes[SettingsHtml.Attr.DATA_CLEAR_RELEASE_GROUPS] =
+                            "$ROUTE_CLEAR_RELEASE_GROUPS?$PARAM_TMDB_ID=${group.tmdbId}"
+                        attributes[SettingsHtml.Attr.ARIA_LABEL] = "Clear release group lock for $seriesLabel"
+                        +"Clear"
+                    }
+                }
+            }
+        }
+        div(SettingsHtml.Css.TEST_ACTION) {
+            button(
+                classes = SettingsHtml.Css.BUTTON_SECONDARY,
+                type = ButtonType.button,
+            ) {
+                id = SettingsHtml.Id.CLEAR_ALL_RELEASE_GROUPS
+                attributes[SettingsHtml.Attr.DATA_CLEAR_RELEASE_GROUPS] = ROUTE_CLEAR_RELEASE_GROUPS
+                if (releaseGroups.isEmpty()) disabled = true
+                +"Clear all locks"
+            }
+            span(SettingsHtml.Css.TEST_RESULT) {
+                id = SettingsHtml.Id.RELEASE_GROUP_STATUS
                 attributes[SettingsHtml.Attr.ROLE] = SettingsHtml.Role.STATUS
                 attributes[SettingsHtml.Attr.ARIA_LIVE] = SettingsHtml.Attr.ARIA_LIVE_POLITE
             }

@@ -68,6 +68,10 @@ internal object SettingsHtml {
         const val HEALTH_LABEL = "health-label"
         const val HEALTH_ICON = "health-icon"
         const val BLOCK_USAGE = "block-usage"
+        const val MAINTENANCE_SUBSECTION = "maintenance-subsection"
+        const val LOCK_LIST = "lock-list"
+        const val LOCK_ROW = "lock-row"
+        const val LOCK_META = "lock-meta"
 
         fun span(columns: Int): String = "span$columns"
     }
@@ -129,6 +133,7 @@ internal object SettingsHtml {
         const val DATA_HEALTH_CHECK = "data-health-check"
         const val DATA_HEALTH_ICON = "data-health-icon"
         const val DATA_RESET_FAILED = "data-reset-failed"
+        const val DATA_CLEAR_RELEASE_GROUPS = "data-clear-release-groups"
     }
 
     object Id {
@@ -152,6 +157,10 @@ internal object SettingsHtml {
         const val FAILED_COUNTS = "failed-counts"
         const val RESET_FAILED = "reset-failed"
         const val RESET_FAILED_STATUS = "reset-failed-status"
+        const val RELEASE_GROUP_LIST = "release-group-list"
+        const val RELEASE_GROUP_EMPTY = "release-group-empty"
+        const val CLEAR_ALL_RELEASE_GROUPS = "clear-all-release-groups"
+        const val RELEASE_GROUP_STATUS = "release-group-status"
 
         fun panel(section: SettingsSection): String = "panel-${section.id}"
     }

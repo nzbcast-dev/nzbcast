@@ -663,8 +663,60 @@
     });
   }
 
+  function bindReleaseGroupClearButtons() {
+    var list = document.getElementById('release-group-list');
+    var empty = document.getElementById('release-group-empty');
+    var clearAll = document.getElementById('clear-all-release-groups');
+    var status = document.getElementById('release-group-status');
+    var buttons = Array.prototype.slice.call(document.querySelectorAll('[data-clear-release-groups]'));
+
+    function syncEmptyState(remainingCount) {
+      var isEmpty = remainingCount === 0;
+      if (list) list.hidden = isEmpty;
+      if (empty) empty.hidden = !isEmpty;
+      if (clearAll) clearAll.disabled = isEmpty;
+    }
+
+    buttons.forEach(function (button) {
+      button.addEventListener('click', function () {
+        var endpoint = button.dataset.clearReleaseGroups || endpoints.clearReleaseGroups;
+        var row = button.closest('.lock-row');
+        button.disabled = true;
+        if (status) {
+          status.className = 'test-result';
+          status.textContent = 'Clearing...';
+        }
+        fetch(endpoint, { method: 'POST', cache: 'no-store' })
+          .then(function (response) {
+            if (!response.ok) throw new Error('HTTP ' + response.status);
+          })
+          .then(function () {
+            if (row && row.parentNode) {
+              row.parentNode.removeChild(row);
+            } else if (list) {
+              list.innerHTML = '';
+            }
+            var remaining = list ? list.querySelectorAll('.lock-row').length : 0;
+            syncEmptyState(remaining);
+            if (status) {
+              status.className = 'test-result ok';
+              status.textContent = 'Cleared.';
+            }
+          })
+          .catch(function () {
+            button.disabled = false;
+            if (status) {
+              status.className = 'test-result fail';
+              status.textContent = 'Could not clear release group lock.';
+            }
+          });
+      });
+    });
+  }
+
   bindHealthButtons();
   bindResetFailedButton();
+  bindReleaseGroupClearButtons();
 
   form.addEventListener('submit', function () {
     renumberIndexers();

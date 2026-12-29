@@ -386,4 +386,56 @@ class LibraryStoresTest {
         assertEquals(emptySet(), store.hidden(MediaType.SHOW))
         assertEquals(setOf(3), store.recentlyChecked(MediaType.MOVIE))
     }
+
+    @Test
+    fun `series release group store lists all with names and clears one or all`() = runTest {
+        var now = 1_000L
+        val file = createTempDirectory().resolve("library.db")
+        val db = LibraryDatabase.open(file)
+        val store = SeriesReleaseGroupStore(
+            database = db,
+            clock = { now },
+        )
+        val progress = ProgressStore(db)
+
+        progress.record(
+            ProgressReport(
+                title = TitleSummary(
+                    type = MediaType.SHOW,
+                    tmdbId = 10,
+                    name = "Fallback Show",
+                    year = null,
+                    posterUrl = null,
+                ),
+                target = PlayTarget.Episode(
+                    tmdbId = 10,
+                    season = 1,
+                    episode = 1,
+                ),
+                positionSeconds = 100.0,
+                durationSeconds = 1000.0,
+            ),
+        )
+        store.remember(
+            tmdbId = 10,
+            releaseGroup = "GroupA",
+        )
+        now += 100L
+        store.remember(
+            tmdbId = 20,
+            releaseGroup = "GroupB",
+            seriesName = "Sample Show",
+        )
+
+        val listed = store.listAll()
+        assertEquals(listOf(20, 10), listed.map { it.tmdbId })
+        assertEquals(listOf("GroupB", "GroupA"), listed.map { it.releaseGroup })
+        assertEquals(listOf("Sample Show", "Fallback Show"), listed.map { it.seriesName })
+
+        store.clear(tmdbId = 20)
+        assertEquals(listOf(10), store.listAll().map { it.tmdbId })
+
+        store.clearAll()
+        assertEquals(emptyList(), store.listAll())
+    }
 }

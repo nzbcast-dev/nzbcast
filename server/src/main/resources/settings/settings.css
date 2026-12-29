@@ -367,6 +367,28 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 }
 .info-links { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
 .block-usage { margin-top: .65rem; font-size: .85rem; }
+.maintenance-subsection {
+  margin-top: 1.35rem;
+  padding-top: 1.15rem;
+  border-top: 1px solid var(--line);
+}
+.lock-list {
+  display: grid;
+  gap: .5rem;
+  margin-top: .85rem;
+}
+.lock-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem;
+  padding: .55rem .8rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--field);
+}
+.lock-meta { font-size: .88rem; overflow-wrap: anywhere; }
 button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 footer {
   position: sticky;
