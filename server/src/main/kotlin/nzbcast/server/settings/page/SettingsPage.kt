@@ -43,9 +43,9 @@ internal fun HTML.settingsPage(
     blockArticleCounts: Map<Int, Long>,
     missing: List<String>,
     hasPassword: Boolean,
-    failedReleaseCount: Long = 0L,
-    unavailableTitleCount: Long = 0L,
-    failureTtlDays: Int,
+    configDir: String,
+    dataDir: String,
+    maintenance: MaintenanceState,
 ) {
     fun scalar(key: String): String =
         submittedForm?.get(key) ?: savedValues[key].orEmpty()
@@ -164,10 +164,10 @@ internal fun HTML.settingsPage(
                     validation = validation,
                     missing = missing,
                     hasPassword = hasPassword,
-                    failedReleaseCount = failedReleaseCount,
-                    unavailableTitleCount = unavailableTitleCount,
+                    configDir = configDir,
+                    dataDir = dataDir,
+                    maintenance = maintenance,
                     active = activeSection == SettingsSection.ACCESS,
-                    failureTtlDays = failureTtlDays,
                 )
             }
             footer { submitInput { value = "Save and restart" } }

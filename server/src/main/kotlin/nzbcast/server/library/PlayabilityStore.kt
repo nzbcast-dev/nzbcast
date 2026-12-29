@@ -5,6 +5,7 @@ import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.greater
 import org.jetbrains.exposed.v1.jdbc.Database
+import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.upsert
 import kotlin.time.Duration.Companion.days
@@ -42,6 +43,23 @@ class PlayabilityStore(
         plays = false,
         after = forgetBefore,
     )
+
+    /** Count of currently hidden titles across all media types. */
+    suspend fun countHidden(): Long = database.query {
+        PlayabilityTable
+            .selectAll()
+            .where {
+                (PlayabilityTable.plays eq false) and
+                    (PlayabilityTable.checkedAt greater forgetBefore)
+            }
+            .count()
+    }
+
+    /** Clears failed playability checks so hidden titles return immediately, keeping recent passing checks. */
+    suspend fun clearHidden() = database.query {
+        PlayabilityTable.deleteWhere { PlayabilityTable.plays eq false }
+        Unit
+    }
 
     /** Titles not due another test yet. */
     suspend fun recentlyChecked(type: MediaType): Set<Int> {

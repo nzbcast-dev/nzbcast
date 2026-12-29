@@ -643,7 +643,8 @@
           if (counts) {
             counts.textContent =
               formatCount(data.failedCount || 0, 'failed release') + ', ' +
-              formatCount(data.unavailableCount || 0, 'unavailable title');
+              formatCount(data.unavailableCount || 0, 'unavailable title') + ', ' +
+              formatCount(data.hiddenPlayabilityCount || 0, 'hidden title');
           }
           if (status) {
             status.className = 'test-result ok';

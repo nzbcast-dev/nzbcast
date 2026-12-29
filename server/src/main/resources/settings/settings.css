@@ -363,6 +363,7 @@ button:disabled { opacity: .45; cursor: not-allowed; }
   border-radius: 10px;
   background: var(--field);
   font-size: .9rem;
+  overflow-wrap: anywhere;
 }
 .info-links { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
 .block-usage { margin-top: .65rem; font-size: .85rem; }

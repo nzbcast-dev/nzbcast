@@ -6,4 +6,5 @@ import kotlinx.serialization.Serializable
 internal data class ResetFailedResult(
     val failedCount: Long,
     val unavailableCount: Long,
+    val hiddenPlayabilityCount: Long,
 )

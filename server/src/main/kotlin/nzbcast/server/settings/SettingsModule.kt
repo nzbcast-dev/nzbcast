@@ -30,6 +30,8 @@ internal fun settingsRoutesModule(
             http = lazy { get<HttpClient>() },
             failedReleases = getOrNull(),
             unavailable = getOrNull(),
+            playability = getOrNull(),
+            libraryChanges = getOrNull(),
             blockArticles = {
                 val counts = getOrNull<UsenetClient>()?.articlesFromFallbacks().orEmpty()
                 settings.usenetBlocks

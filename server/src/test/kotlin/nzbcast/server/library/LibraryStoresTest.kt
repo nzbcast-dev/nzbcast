@@ -344,4 +344,46 @@ class LibraryStoresTest {
         assertEquals(0L, failed.count())
         assertEquals(0L, unavailable.count())
     }
+
+    @Test
+    fun `playability store counts hidden titles after forgetBefore and clears only hidden ones`() = runTest {
+        val now = 1_000L
+        val file = createTempDirectory().resolve("library.db")
+        val db = LibraryDatabase.open(file)
+        val store = PlayabilityStore(
+            database = db,
+            forgetBefore = 500L,
+            clock = { now },
+        )
+
+        store.record(
+            type = MediaType.MOVIE,
+            tmdbId = 1,
+            plays = false,
+        )
+        store.record(
+            type = MediaType.SHOW,
+            tmdbId = 2,
+            plays = false,
+        )
+        store.record(
+            type = MediaType.MOVIE,
+            tmdbId = 3,
+            plays = true,
+        )
+        assertEquals(2L, store.countHidden())
+
+        val afterCutoff = PlayabilityStore(
+            database = db,
+            forgetBefore = 1_500L,
+            clock = { now },
+        )
+        assertEquals(0L, afterCutoff.countHidden())
+
+        store.clearHidden()
+        assertEquals(0L, store.countHidden())
+        assertEquals(emptySet(), store.hidden(MediaType.MOVIE))
+        assertEquals(emptySet(), store.hidden(MediaType.SHOW))
+        assertEquals(setOf(3), store.recentlyChecked(MediaType.MOVIE))
+    }
 }

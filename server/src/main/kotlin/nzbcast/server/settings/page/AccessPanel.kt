@@ -30,10 +30,10 @@ internal fun FlowContent.accessPanel(
     validation: SettingsValidationResult?,
     missing: List<String>,
     hasPassword: Boolean,
-    failedReleaseCount: Long,
-    unavailableTitleCount: Long,
+    configDir: String,
+    dataDir: String,
+    maintenance: MaintenanceState,
     active: Boolean,
-    failureTtlDays: Int,
 ) {
     val passwordSet = hasPassword || !savedValues[KEY_NZBCAST_PASSWORD].isNullOrBlank()
     val logRequests = submittedForm?.booleanOrNull(KEY_NZBCAST_LOG_REQUESTS)
@@ -44,11 +44,6 @@ internal fun FlowContent.accessPanel(
     } else {
         "Unconfigured (missing: ${missing.joinToString(", ")})"
     }
-
-    val expiryPeriod = formatCount(
-        count = failureTtlDays.toLong(),
-        singular = "day",
-    )
 
     div(SettingsHtml.Css.TAB_PANEL) {
         id = SettingsHtml.Id.panel(SettingsSection.ACCESS)
@@ -114,36 +109,62 @@ internal fun FlowContent.accessPanel(
             }
             div(SettingsHtml.Css.INFO_BOX) {
                 span { +"Server status: $healthSummary" }
+                if (configDir.isNotBlank()) {
+                    span { +"Config directory: $configDir" }
+                }
+                if (dataDir.isNotBlank()) {
+                    span { +"Data directory: $dataDir" }
+                }
             }
         }
 
-        section {
-            h2 { +"Maintenance" }
-            p(SettingsHtml.Css.MUTED) {
-                +"Dead releases and unavailable titles expire automatically after $expiryPeriod or when settings "
-                +"are saved. Clear them now to retry newer posts immediately."
+        maintenanceSection(maintenance)
+    }
+}
+
+private fun FlowContent.maintenanceSection(maintenance: MaintenanceState) {
+    val expiryPeriod = formatCount(
+        count = maintenance.failureTtlDays.toLong(),
+        singular = "day",
+    )
+    val failedText = formatCount(
+        count = maintenance.failedReleaseCount,
+        singular = "failed release",
+    )
+    val unavailableText = formatCount(
+        count = maintenance.unavailableTitleCount,
+        singular = "unavailable title",
+    )
+    val hiddenText = formatCount(
+        count = maintenance.hiddenPlayabilityCount,
+        singular = "hidden title",
+    )
+
+    section {
+        h2 { +"Maintenance" }
+        p(SettingsHtml.Css.MUTED) {
+            +"Dead releases and unavailable titles expire automatically after $expiryPeriod or when settings "
+            +"are saved. Clear them now to retry newer posts and show hidden trending titles again."
+        }
+        div(SettingsHtml.Css.INFO_BOX) {
+            span {
+                id = SettingsHtml.Id.FAILED_COUNTS
+                +"$failedText, $unavailableText, $hiddenText"
             }
-            div(SettingsHtml.Css.INFO_BOX) {
-                span {
-                    id = SettingsHtml.Id.FAILED_COUNTS
-                    +"${formatCount(failedReleaseCount, "failed release")}, "
-                    +formatCount(unavailableTitleCount, "unavailable title")
-                }
+        }
+        div(SettingsHtml.Css.TEST_ACTION) {
+            button(
+                classes = SettingsHtml.Css.BUTTON_SECONDARY,
+                type = ButtonType.button,
+            ) {
+                id = SettingsHtml.Id.RESET_FAILED
+                attributes[SettingsHtml.Attr.DATA_RESET_FAILED] = ROUTE_RESET_FAILED
+                +"Clear failed, unavailable & hidden"
             }
-            div(SettingsHtml.Css.TEST_ACTION) {
-                button(
-                    classes = SettingsHtml.Css.BUTTON_SECONDARY,
-                    type = ButtonType.button,
-                ) {
-                    id = SettingsHtml.Id.RESET_FAILED
-                    attributes[SettingsHtml.Attr.DATA_RESET_FAILED] = ROUTE_RESET_FAILED
-                    +"Clear failed & unavailable"
-                }
-                span(SettingsHtml.Css.TEST_RESULT) {
-                    id = SettingsHtml.Id.RESET_FAILED_STATUS
-                    attributes[SettingsHtml.Attr.ROLE] = SettingsHtml.Role.STATUS
-                    attributes[SettingsHtml.Attr.ARIA_LIVE] = SettingsHtml.Attr.ARIA_LIVE_POLITE
-                }
+            span(SettingsHtml.Css.TEST_RESULT) {
+                id = SettingsHtml.Id.RESET_FAILED_STATUS
+                attributes[SettingsHtml.Attr.ROLE] = SettingsHtml.Role.STATUS
+                attributes[SettingsHtml.Attr.ARIA_LIVE] = SettingsHtml.Attr.ARIA_LIVE_POLITE
             }
         }
     }

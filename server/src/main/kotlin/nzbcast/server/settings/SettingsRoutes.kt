@@ -19,14 +19,18 @@ import kotlinx.coroutines.launch
 import nzbcast.server.Settings
 import nzbcast.server.access.refuseCrossSite
 import nzbcast.server.library.FailedReleaseStore
+import nzbcast.server.library.LibraryChanges
+import nzbcast.server.library.PlayabilityStore
 import nzbcast.server.library.UnavailableStore
 import nzbcast.server.parseTimeoutSeconds
 import nzbcast.server.settings.form.BlockFormRow
 import nzbcast.server.settings.form.IndexerFormRow
 import nzbcast.server.settings.form.SettingsValidator
 import nzbcast.server.settings.page.FLAG_TRUE
+import nzbcast.server.settings.page.MaintenanceState
 import nzbcast.server.settings.page.settingsPage
 import nzbcast.server.sources.IndexerStatus
+import java.nio.file.Path
 import kotlin.system.exitProcess
 import kotlin.time.Duration.Companion.seconds
 
@@ -47,6 +51,8 @@ class SettingsRoutes(
     private val http: Lazy<HttpClient>,
     private val failedReleases: FailedReleaseStore? = null,
     private val unavailable: UnavailableStore? = null,
+    private val playability: PlayabilityStore? = null,
+    private val libraryChanges: LibraryChanges? = null,
     private val blockArticles: () -> Map<Int, Long> = { emptyMap() },
     clock: () -> Long = System::currentTimeMillis,
     private val restart: () -> Unit = ::restartSoon,
@@ -78,8 +84,7 @@ class SettingsRoutes(
                     articles = blockArticles(),
                 )
             }
-            val failedCount = failedReleaseCount()
-            val unavailableCount = unavailableTitleCount()
+            val maintenance = maintenanceState()
             call.respondHtml {
                 settingsPage(
                     savedValues = savedValues,
@@ -92,9 +97,9 @@ class SettingsRoutes(
                     blockArticleCounts = blockArticleCounts,
                     missing = settings.missing,
                     hasPassword = !settings.password.isNullOrBlank(),
-                    failedReleaseCount = failedCount,
-                    unavailableTitleCount = unavailableCount,
-                    failureTtlDays = settings.tuning.failureTtlDays,
+                    configDir = resolvedParent(settings.environmentFile),
+                    dataDir = resolvedParent(settings.libraryFile),
+                    maintenance = maintenance,
                 )
             }
         }
@@ -103,10 +108,13 @@ class SettingsRoutes(
             if (call.refuseCrossSite()) return@post
             failedReleases?.clearAll()
             unavailable?.clearAll()
+            playability?.clearHidden()
+            libraryChanges?.emit()
             call.respond(
                 ResetFailedResult(
                     failedCount = failedReleaseCount(),
                     unavailableCount = unavailableTitleCount(),
+                    hiddenPlayabilityCount = hiddenPlayabilityCount(),
                 ),
             )
         }
@@ -120,8 +128,7 @@ class SettingsRoutes(
                 saved = savedValues,
             )
             if (!validation.isValid) {
-                val failedCount = failedReleaseCount()
-                val unavailableCount = unavailableTitleCount()
+                val maintenance = maintenanceState()
                 val blockArticleCounts = blockArticleCountsForRows(
                     blocks = validation.blocks,
                     articles = blockArticles(),
@@ -138,9 +145,9 @@ class SettingsRoutes(
                         blockArticleCounts = blockArticleCounts,
                         missing = settings.missing,
                         hasPassword = !settings.password.isNullOrBlank(),
-                        failedReleaseCount = failedCount,
-                        unavailableTitleCount = unavailableCount,
-                        failureTtlDays = settings.tuning.failureTtlDays,
+                        configDir = resolvedParent(settings.environmentFile),
+                        dataDir = resolvedParent(settings.libraryFile),
+                        maintenance = maintenance,
                     )
                 }
             }
@@ -159,9 +166,18 @@ class SettingsRoutes(
         }
     }
 
+    private suspend fun maintenanceState(): MaintenanceState = MaintenanceState(
+        failedReleaseCount = failedReleaseCount(),
+        unavailableTitleCount = unavailableTitleCount(),
+        hiddenPlayabilityCount = hiddenPlayabilityCount(),
+        failureTtlDays = settings.tuning.failureTtlDays,
+    )
+
     private suspend fun failedReleaseCount(): Long = failedReleases?.count() ?: 0L
 
     private suspend fun unavailableTitleCount(): Long = unavailable?.count() ?: 0L
+
+    private suspend fun hiddenPlayabilityCount(): Long = playability?.countHidden() ?: 0L
 
     /** Checks every enabled indexer with a saved URL and API key in parallel, reusing recent results. */
     private suspend fun indexerStatuses(
@@ -209,6 +225,9 @@ private fun blockArticleCountsForRows(
         row.slot to count
     }.toMap()
 }
+
+private fun resolvedParent(file: Path): String =
+    file.toAbsolutePath().normalize().parent?.toString().orEmpty()
 
 /** Exits a moment after the response leaves; fallback when no in-process reload callback is wired. */
 internal fun restartSoon() {
