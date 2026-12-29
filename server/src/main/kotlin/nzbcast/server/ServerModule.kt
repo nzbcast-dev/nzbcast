@@ -18,7 +18,7 @@ import nzbcast.server.library.libraryModule
 import nzbcast.server.playback.NextEpisodePrewarmer
 import nzbcast.server.playback.playbackModule
 import nzbcast.server.settings.testing.NntpProbe
-import nzbcast.server.settings.testing.SocketNntpProbe
+import nzbcast.server.settings.testing.UsenetNntpProbe
 import nzbcast.server.settings.writePlaybackPreferences
 import nzbcast.server.sources.sourcesModule
 import org.koin.core.module.Module
@@ -74,7 +74,7 @@ fun serverModule(
             }
         }.also(onCreateCloseable)
     }
-    single<NntpProbe> { SocketNntpProbe() }
+    single<NntpProbe> { UsenetNntpProbe() }
     single<NzbCore> {
         val prewarmer = if (settings.prewarmNextEpisode) {
             val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

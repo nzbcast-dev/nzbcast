@@ -1,5 +1,7 @@
 package nzbcast.server.settings
 
+import io.github.carterhudson.usenet.NntpProbeFailure
+import io.github.carterhudson.usenet.NntpProbeResult
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
@@ -29,30 +31,31 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
-import nzbcast.server.access.Access
 import nzbcast.server.Settings
+import nzbcast.server.access.Access
 import nzbcast.server.configureServer
 import nzbcast.server.settings.testing.IndexerTestRequest
 import nzbcast.server.settings.testing.MAX_TEST_DETAIL_LENGTH
 import nzbcast.server.settings.testing.NntpProbe
 import nzbcast.server.settings.testing.OmdbTestRequest
-import nzbcast.server.settings.testing.SocketNntpProbe
 import nzbcast.server.settings.testing.TestResult
 import nzbcast.server.settings.testing.TmdbTestRequest
+import nzbcast.server.settings.testing.UsenetNntpProbe
 import nzbcast.server.settings.testing.UsenetTestRequest
 import nzbcast.server.settings.testing.handleIndexerTest
 import nzbcast.server.settings.testing.handleOmdbTest
 import nzbcast.server.settings.testing.handleTmdbTest
 import nzbcast.server.settings.testing.handleUsenetTest
-import nzbcast.server.sources.NewznabClient
+import nzbcast.server.settings.testing.toTestResult
 import nzbcast.server.sources.IndexerStatus
+import nzbcast.server.sources.NewznabClient
 import java.io.BufferedReader
 import java.io.IOException
 import java.io.InputStreamReader
 import java.io.OutputStreamWriter
 import java.net.ServerSocket
+import javax.net.ssl.SSLException
 import kotlin.concurrent.thread
 import kotlin.io.path.createDirectories
 import kotlin.io.path.createTempDirectory
@@ -361,140 +364,65 @@ class ConnectionTesterTest {
     }
 
     @Test
-    fun `socket nntp probe supports 200 auth success, 481 redaction, 381 missing password, and 281 no-pass`() =
-        runBlocking {
-            val probe = SocketNntpProbe(
-                ioDispatcher = Dispatchers.IO,
-                timeout = 2.seconds,
+    fun `usenet nntp probe maps auth success, 481 redaction, and input validation`() = runBlocking {
+        val probe = UsenetNntpProbe(
+            ioDispatcher = Dispatchers.IO,
+            timeout = 2.seconds,
+        )
+
+        withNntpServer { reader, writer ->
+            writer.send("200 News ready")
+            assertEquals(
+                expected = "AUTHINFO USER alice",
+                actual = reader.readLine(),
             )
-
-            withNntpServer { reader, writer ->
-                writer.send("200 News ready")
-                assertEquals(
-                    expected = "AUTHINFO USER alice",
-                    actual = reader.readLine(),
-                )
-                writer.send("381 Password required")
-                assertEquals(
-                    expected = "AUTHINFO PASS secret-password",
-                    actual = reader.readLine(),
-                )
-                writer.send("281 Authentication accepted")
-                assertEquals(
-                    expected = "QUIT",
-                    actual = reader.readLine(),
-                )
-                writer.send("205 Closing")
-            }.use { server ->
-                val result = probe.test(
-                    host = "127.0.0.1",
-                    port = server.localPort,
-                    tls = false,
-                    username = "alice",
-                    password = "secret-password",
-                )
-                assertTrue(result.ok)
-                assertTrue("authenticated" in result.message.lowercase())
-            }
-
-            withNntpServer { reader, writer ->
-                writer.send("200 News ready")
-                assertEquals(
-                    expected = "AUTHINFO USER alice",
-                    actual = reader.readLine(),
-                )
-                writer.send("381 Password required")
-                assertEquals(
-                    expected = "AUTHINFO PASS wrong-password",
-                    actual = reader.readLine(),
-                )
-                writer.send("481 Bad password wrong-password")
-                reader.readLine()
-            }.use { server ->
-                val result = probe.test(
-                    host = "127.0.0.1",
-                    port = server.localPort,
-                    tls = false,
-                    username = "alice",
-                    password = "wrong-password",
-                )
-                assertFalse(result.ok)
-                assertFalse("wrong-password" in result.message)
-                assertTrue(REDACTED_SECRET_MASK in result.message)
-            }
-
-            withNntpServer { reader, writer ->
-                writer.send("201 No posting")
-                assertEquals(
-                    expected = "AUTHINFO USER alice",
-                    actual = reader.readLine(),
-                )
-                writer.send("381 Password required")
-                reader.readLine()
-            }.use { server ->
-                val result = probe.test(
-                    host = "127.0.0.1",
-                    port = server.localPort,
-                    tls = false,
-                    username = "alice",
-                    password = null,
-                )
-                assertFalse(result.ok)
-                assertTrue("password" in result.message.lowercase())
-            }
-
-            withNntpServer { reader, writer ->
-                writer.send("200 News ready")
-                assertEquals(
-                    expected = "AUTHINFO USER tokenuser",
-                    actual = reader.readLine(),
-                )
-                writer.send("281 Ok")
-                assertEquals(
-                    expected = "QUIT",
-                    actual = reader.readLine(),
-                )
-            }.use { server ->
-                val result = probe.test(
-                    host = "127.0.0.1",
-                    port = server.localPort,
-                    tls = false,
-                    username = "tokenuser",
-                    password = null,
-                )
-                assertTrue(result.ok)
-            }
+            writer.send("381 Password required")
+            assertEquals(
+                expected = "AUTHINFO PASS secret-password",
+                actual = reader.readLine(),
+            )
+            writer.send("281 Authentication accepted")
+            assertEquals(
+                expected = "QUIT",
+                actual = reader.readLine(),
+            )
+            writer.send("205 Closing")
+        }.use { server ->
+            val result = probe.test(
+                host = "127.0.0.1",
+                port = server.localPort,
+                tls = false,
+                username = "alice",
+                password = "secret-password",
+            )
+            assertTrue(result.ok)
+            assertTrue("authenticated" in result.message.lowercase())
         }
 
-    @Test
-    fun `socket nntp probe times out on silent server and rejects crlf injection`() = runBlocking {
-        val probe = SocketNntpProbe(
-            ioDispatcher = Dispatchers.IO,
-            timeout = 150.milliseconds,
-        )
-        val release = CompletableDeferred<Unit>()
-        withContext(Dispatchers.IO) {
-            ServerSocket(0).use { server ->
-                val acceptThread = thread(isDaemon = true) {
-                    try {
-                        server.accept().use {
-                            runBlocking { release.await() }
-                        }
-                    } catch (_: Exception) {
-                    }
-                }
-                val timedOut = probe.test(
-                    host = "127.0.0.1",
-                    port = server.localPort,
-                    tls = false,
-                    username = "alice",
-                    password = "password",
-                )
-                release.complete(Unit)
-                acceptThread.join(1_000)
-                assertFalse(timedOut.ok)
-                assertTrue("timed out" in timedOut.message.lowercase())
-            }
+        withNntpServer { reader, writer ->
+            writer.send("200 News ready")
+            assertEquals(
+                expected = "AUTHINFO USER alice",
+                actual = reader.readLine(),
+            )
+            writer.send("381 Password required")
+            assertEquals(
+                expected = "AUTHINFO PASS wrong-password",
+                actual = reader.readLine(),
+            )
+            writer.send("481 Bad password wrong-password")
+            reader.readLine()
+        }.use { server ->
+            val result = probe.test(
+                host = "127.0.0.1",
+                port = server.localPort,
+                tls = false,
+                username = "alice",
+                password = "wrong-password",
+            )
+            assertFalse(result.ok)
+            assertFalse("wrong-password" in result.message)
+            assertTrue(REDACTED_SECRET_MASK in result.message)
         }
 
         val injected = probe.test(
@@ -506,6 +434,83 @@ class ConnectionTesterTest {
         )
         assertFalse(injected.ok)
         assertTrue("line break" in injected.message.lowercase())
+    }
+
+    @Test
+    fun `usenet probe result mapping formats all outcomes and redacts secrets`() {
+        val secret = "super-secret-pass"
+        val host = "news.example.com"
+        val port = 563
+        val latency = 42.milliseconds
+
+        val connectedTls = NntpProbeResult.Connected(
+            tls = true,
+            authenticated = true,
+            greeting = "200 Ready",
+            latency = latency,
+        ).toTestResult(
+            host = host,
+            port = port,
+            password = secret,
+        )
+        assertTrue(connectedTls.ok)
+        assertEquals(
+            expected = "Connected (TLS) and authenticated.",
+            actual = connectedTls.message,
+        )
+        assertEquals(
+            expected = 42L,
+            actual = connectedTls.latencyMilliseconds,
+        )
+
+        val connectedPlain = NntpProbeResult.Connected(
+            tls = false,
+            authenticated = false,
+            greeting = "200 Ready",
+            latency = latency,
+        ).toTestResult(
+            host = host,
+            port = 119,
+            password = null,
+        )
+        assertTrue(connectedPlain.ok)
+        assertEquals(
+            expected = "Connected (plain).",
+            actual = connectedPlain.message,
+        )
+
+        val cases = listOf(
+            NntpProbeFailure.InvalidInput("Bad input.") to "Bad input.",
+            NntpProbeFailure.TimedOut to "Timed out connecting to $host:$port.",
+            NntpProbeFailure.TlsFailed(SSLException("cert error for $secret")) to "TLS handshake failed:",
+            NntpProbeFailure.ConnectionFailed(IOException("refused $secret")) to "Connection failed:",
+            NntpProbeFailure.ConnectionClosed(NntpProbeFailure.Stage.GREETING) to "before sending a greeting",
+            NntpProbeFailure.ConnectionClosed(NntpProbeFailure.Stage.AUTHENTICATION) to "during authentication",
+            NntpProbeFailure.ConnectionClosed(NntpProbeFailure.Stage.PASSWORD) to "during password check",
+            NntpProbeFailure.UnexpectedGreeting("502 $secret") to "Unexpected NNTP greeting:",
+            NntpProbeFailure.PasswordRequired to "Server requested a password, but none was provided.",
+            NntpProbeFailure.AuthenticationFailed("481 bad $secret") to "NNTP authentication failed:",
+        )
+
+        for ([failure, expectedFragment] in cases) {
+            val mapped = NntpProbeResult.Failed(
+                reason = failure,
+                latency = latency,
+            ).toTestResult(
+                host = host,
+                port = port,
+                password = secret,
+            )
+            assertFalse(mapped.ok)
+            assertTrue(
+                expectedFragment in mapped.message,
+                "Expected '$expectedFragment' in '${mapped.message}'",
+            )
+            assertFalse(
+                secret in mapped.message,
+                "Secret leaked in '${mapped.message}'",
+            )
+        }
     }
 
     @Test

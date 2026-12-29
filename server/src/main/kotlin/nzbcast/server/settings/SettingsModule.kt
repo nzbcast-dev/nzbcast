@@ -9,7 +9,7 @@ import nzbcast.server.logs.RequestTraceToggle
 import nzbcast.server.settings.page.SignInRoutes
 import nzbcast.server.settings.testing.NntpProbe
 import nzbcast.server.settings.testing.SettingsTestRoutes
-import nzbcast.server.settings.testing.SocketNntpProbe
+import nzbcast.server.settings.testing.UsenetNntpProbe
 import org.koin.core.module.Module
 import org.koin.dsl.module
 
@@ -48,7 +48,7 @@ internal fun settingsRoutesModule(
         SettingsTestRoutes(
             settings = settings,
             http = lazy { get<HttpClient>() },
-            nntpProbe = lazy { getOrNull<NntpProbe>() ?: SocketNntpProbe() },
+            nntpProbe = lazy { getOrNull<NntpProbe>() ?: UsenetNntpProbe() },
         )
     }
     single { RequestTraceToggle(initial = settings.logRequests) }
