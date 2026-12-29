@@ -1,27 +1,33 @@
 package nzbcast.server.sources
 
+import com.github.benmanes.caffeine.cache.Caffeine
+import com.sksamuel.aedile.core.asCache
+import com.sksamuel.aedile.core.expireAfterAccess
+import com.sksamuel.aedile.core.expireAfterWrite
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import nzbcast.api.Outcome
 import nzbcast.server.UpstreamService
 import nzbcast.server.catalog.tmdb.TmdbClient
 import nzbcast.server.catalog.tmdb.TmdbDetail
+import nzbcast.server.instantTicker
 import nzbcast.server.library.FailedReleaseStore
 import nzbcast.server.library.SeriesReleaseGroupStore
 import nzbcast.server.logs.redactedMessage
 import nzbcast.shared.playback.PlayTarget
 import nzbcast.shared.playback.Source
-import java.time.Duration
 import java.time.Instant
 import java.time.ZonedDateTime
-import java.util.concurrent.ConcurrentHashMap
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 
-private val SEARCH_CACHE_TTL: Duration = Duration.ofMinutes(10)
-private const val SEARCH_LOCK_STRIPES = 32
+private val SEARCH_CACHE_TTL = 10.minutes
+private const val MAX_SEARCH_CACHE_ENTRIES = 512L
+private val ITEMS_BY_ID_TTL = 24.hours
+private const val MAX_ITEMS_BY_ID = 50_000L
+private const val MAX_ORIGINAL_LANGUAGES = 4_000L
 
 class SourceService(
     private val tmdb: TmdbClient,
@@ -33,28 +39,43 @@ class SourceService(
     private val seriesReleaseGroups: SeriesReleaseGroupStore,
     private val clampReleaseGroups: Boolean = true,
     private val maxQuality: MaxQuality = MaxQuality.DEFAULT,
-    private val clock: () -> Instant = Instant::now,
+    clock: () -> Instant = Instant::now,
 ) {
     // Filled by each listing, which every play and the source picker start with, so it need not survive a restart.
-    private val itemsById = ConcurrentHashMap<String, NewznabItem>()
+    private val itemsById = Caffeine.newBuilder()
+        .maximumSize(MAX_ITEMS_BY_ID)
+        .expireAfterAccess(ITEMS_BY_ID_TTL)
+        .build<String, NewznabItem>()
 
-    // ponytail: never pruned; one entry per title or episode looked at, small for a household.
-    private val searchCache = ConcurrentHashMap<PlayTarget, Search>()
-    private val searchLocks = List(SEARCH_LOCK_STRIPES) { Mutex() }
+    private val searchCache = Caffeine.newBuilder()
+        .maximumSize(MAX_SEARCH_CACHE_ENTRIES)
+        .expireAfterWrite(SEARCH_CACHE_TTL)
+        .ticker(instantTicker(clock))
+        .asCache<PlayTarget, Search>()
+
+    // Kept longer than SEARCH_CACHE_TTL so track selection on an active stream still knows the original language.
+    private val originalLanguages = Caffeine.newBuilder()
+        .maximumSize(MAX_ORIGINAL_LANGUAGES)
+        .expireAfterAccess(ITEMS_BY_ID_TTL)
+        .build<PlayTarget, String>()
 
     /** An indexer search for a title or episode, with TMDB's code for the language it was made in. */
     private class Search(
-        val searchedAt: Instant,
         val items: List<NewznabItem>,
         val originalLanguage: String?,
     )
+
+    /** Carries [unavailable] out of the cache loader without a stack trace, since Caffeine logs failed async loads. */
+    private class SearchUnavailableException(
+        val unavailable: Outcome.Unavailable,
+    ) : Exception(null, null, false, false)
 
     suspend fun sources(target: PlayTarget): Outcome<List<Source>> {
         val search = when (val outcome = cachedSearch(target)) {
             is Outcome.Ok -> outcome.value
             is Outcome.Unavailable -> return outcome
         }
-        search.items.forEach { itemsById[it.guid] = it }
+        search.items.forEach { itemsById.put(it.guid, it) }
         val original = search.originalLanguage
         val preferredLanguage = language()
         val preferredGroup = if (clampReleaseGroups) {
@@ -143,53 +164,56 @@ class SourceService(
      * The indexer's results for [target], reused for [SEARCH_CACHE_TTL] so pre-warming and retries skip duplicate
      * indexer calls. Ranking is redone each time, as failures and release group preferences change it.
      */
-    private suspend fun cachedSearch(target: PlayTarget): Outcome<Search> {
-        freshSearch(target)?.let { return Outcome.Ok(it) }
-        return withSearchLock(target) {
-            freshSearch(target)?.let { return@withSearchLock Outcome.Ok(it) }
-            val detail = try {
-                when (target) {
-                    is PlayTarget.Movie -> tmdb.movie(target.tmdbId)
-                    is PlayTarget.Episode -> tmdb.show(target.tmdbId)
+    private suspend fun cachedSearch(target: PlayTarget): Outcome<Search> = try {
+        Outcome.Ok(
+            searchCache.get(target) {
+                when (val outcome = fetchSearch(target)) {
+                    is Outcome.Ok -> outcome.value
+                    is Outcome.Unavailable -> throw SearchUnavailableException(outcome)
                 }
-            } catch (exception: CancellationException) {
-                throw exception
-            } catch (exception: Exception) {
-                return@withSearchLock unavailable(
-                    service = UpstreamService.TMDB,
-                    exception = exception,
-                )
-            }
-            val items = try {
-                search(
-                    target = target,
-                    detail = detail,
-                )
-            } catch (exception: CancellationException) {
-                throw exception
-            } catch (exception: Exception) {
-                return@withSearchLock unavailable(
-                    service = UpstreamService.INDEXER,
-                    exception = exception,
-                )
-            }
-            val search = Search(
-                searchedAt = clock(),
-                items = items,
-                originalLanguage = detail.originalLanguage,
-            )
-            searchCache[target] = search
-            Outcome.Ok(search)
-        }
+            },
+        )
+    } catch (exception: SearchUnavailableException) {
+        exception.unavailable
     }
 
-    private fun freshSearch(target: PlayTarget): Search? = searchCache[target]
-        ?.takeIf { Duration.between(it.searchedAt, clock()) < SEARCH_CACHE_TTL }
+    private suspend fun fetchSearch(target: PlayTarget): Outcome<Search> {
+        val detail = try {
+            when (target) {
+                is PlayTarget.Movie -> tmdb.movie(target.tmdbId)
+                is PlayTarget.Episode -> tmdb.show(target.tmdbId)
+            }
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (exception: Exception) {
+            return unavailable(
+                service = UpstreamService.TMDB,
+                exception = exception,
+            )
+        }
 
-    private suspend inline fun <T> withSearchLock(
-        target: PlayTarget,
-        block: () -> T,
-    ): T = searchLocks[(target.hashCode() and Int.MAX_VALUE) % searchLocks.size].withLock { block() }
+        val items = try {
+            search(
+                target = target,
+                detail = detail,
+            )
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (exception: Exception) {
+            return unavailable(
+                service = UpstreamService.INDEXER,
+                exception = exception,
+            )
+        }
+
+        detail.originalLanguage?.let { originalLanguages.put(target, it) }
+        return Outcome.Ok(
+            Search(
+                items = items,
+                originalLanguage = detail.originalLanguage,
+            ),
+        )
+    }
 
     private fun unavailable(
         service: String,
@@ -241,9 +265,9 @@ class SourceService(
      * TMDB's ISO 639-1 code for the language [target] was made in, such as "ja", from its last search: every play
      * starts with one. Null when it was never searched.
      */
-    fun originalLanguage(target: PlayTarget): String? = searchCache[target]?.originalLanguage
+    fun originalLanguage(target: PlayTarget): String? = originalLanguages.getIfPresent(target)
 
-    fun item(sourceId: String): NewznabItem? = itemsById[sourceId]
+    fun item(sourceId: String): NewznabItem? = itemsById.getIfPresent(sourceId)
 
     /** The link carries its own indexer's key, so any client can fetch it. */
     suspend fun nzb(item: NewznabItem): ByteArray = indexers.first().nzb(item.link)

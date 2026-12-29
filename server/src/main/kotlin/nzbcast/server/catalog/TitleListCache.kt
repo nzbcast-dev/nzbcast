@@ -1,5 +1,7 @@
 package nzbcast.server.catalog
 
+import com.github.benmanes.caffeine.cache.Caffeine
+import com.sksamuel.aedile.core.expireAfterWrite
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -7,24 +9,25 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import nzbcast.api.DEFAULT_TITLE_COUNT
 import nzbcast.server.catalog.tmdb.TmdbPage
+import nzbcast.server.instantTicker
 import nzbcast.shared.catalog.TitleList
 import nzbcast.shared.catalog.TitleSummary
-import java.time.Duration
 import java.time.Instant
+import kotlin.time.Duration.Companion.hours
 
 /** TMDB answers for no page past this one. */
 internal const val TMDB_MAX_PAGES = 500
 
-private const val MAX_LISTS = 100
+private const val MAX_LISTS = 500L
 private const val MAX_PARALLEL_PAGES = 10
-private val LIST_TTL: Duration = Duration.ofHours(1)
+private val LIST_TTL = 1.hours
 
 /**
  * TMDB lists read page by page, only as far as asked for, and kept for [LIST_TTL], so a client that scrolls sees one
  * list that does not shift under it.
  */
-class TitleListCache(private val clock: () -> Instant = Instant::now) {
-    private class ReadList(val freshUntil: Instant) {
+class TitleListCache(clock: () -> Instant = Instant::now) {
+    private class ReadList {
         val lock = Mutex()
         val titles = LinkedHashMap<Any, TitleSummary>()
         var pagesRead = 0
@@ -32,10 +35,12 @@ class TitleListCache(private val clock: () -> Instant = Instant::now) {
         var totalResults = 0
     }
 
-    /** The most recently used lists, by what was asked for. */
-    private val lists = object : LinkedHashMap<Any, ReadList>(MAX_LISTS, 0.75f, true) {
-        override fun removeEldestEntry(eldest: Map.Entry<Any, ReadList>): Boolean = size > MAX_LISTS
-    }
+    /** Bounded lists kept for [LIST_TTL], keyed by what was asked for. */
+    private val lists = Caffeine.newBuilder()
+        .maximumSize(MAX_LISTS)
+        .expireAfterWrite(LIST_TTL)
+        .ticker(instantTicker(clock))
+        .build<Any, ReadList>()
 
     /**
      * At least the first [count] titles of the list [key] names, or all it has within [maxPages]. [readPage] gets one
@@ -48,7 +53,7 @@ class TitleListCache(private val clock: () -> Instant = Instant::now) {
         readPage: suspend (Int) -> TmdbPage,
         titlesOf: (TmdbPage) -> List<TitleSummary>,
     ): TitleList {
-        val list = listFor(key)
+        val list = lists.get(key) { ReadList() }
 
         // Held while loading, so requests that arrive together share one load.
         return list.lock.withLock {
@@ -76,10 +81,5 @@ class TitleListCache(private val clock: () -> Instant = Instant::now) {
                 },
             )
         }
-    }
-
-    private fun listFor(key: Any): ReadList = synchronized(lists) {
-        lists[key]?.takeIf { clock() < it.freshUntil }
-            ?: ReadList(freshUntil = clock() + LIST_TTL).also { lists[key] = it }
     }
 }

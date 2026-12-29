@@ -11,6 +11,7 @@ import nzbcast.server.catalog.tmdb.TmdbClient
 import nzbcast.server.library.FailedReleaseStore
 import nzbcast.server.library.LibraryDatabase
 import nzbcast.server.library.SeriesReleaseGroupStore
+import java.time.Instant
 import org.jetbrains.exposed.v1.jdbc.Database
 import kotlin.io.path.createTempDirectory
 
@@ -37,6 +38,7 @@ fun fakeSourceService(
     failedReleases: FailedReleaseStore = FailedReleaseStore(testDatabase()),
     seriesReleaseGroups: SeriesReleaseGroupStore = SeriesReleaseGroupStore(testDatabase()),
     maxQuality: MaxQuality = MaxQuality.DEFAULT,
+    clock: () -> Instant = Instant::now,
     answer: (Url) -> String?,
 ) = SourceService(
     tmdb = TmdbClient(
@@ -56,6 +58,7 @@ fun fakeSourceService(
     failedReleases = failedReleases,
     seriesReleaseGroups = seriesReleaseGroups,
     maxQuality = maxQuality,
+    clock = clock,
 )
 
 /** An indexer's search answer listing releases named [titles], each with its title as guid. */

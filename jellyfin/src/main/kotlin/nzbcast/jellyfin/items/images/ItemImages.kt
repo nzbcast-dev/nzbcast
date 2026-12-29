@@ -1,14 +1,20 @@
 package nzbcast.jellyfin.items.images
 
-import java.util.concurrent.ConcurrentHashMap
+import com.github.benmanes.caffeine.cache.Caffeine
+import java.time.Duration
+
+private const val MAX_IMAGE_URLS = 50_000L
+private val IMAGE_URL_TTL: Duration = Duration.ofHours(24)
 
 /**
  * TMDB picture addresses for items already sent to a client. Clients ask for an item's pictures by id and kind
  * (Primary, Backdrop, Logo) after listing it, so remembering them here saves a TMDB call per picture.
  */
-// ponytail: grows with every item listed and never forgets; bound it if the server runs for weeks between restarts.
 internal class ItemImages {
-    private val urls = ConcurrentHashMap<Pair<String, ImageType>, String>()
+    private val urls = Caffeine.newBuilder()
+        .maximumSize(MAX_IMAGE_URLS)
+        .expireAfterAccess(IMAGE_URL_TTL)
+        .build<Pair<String, ImageType>, String>()
 
     /** Remembers [url] as [itemId]'s [kind] picture and returns the tag clients send back for it. */
     fun put(
@@ -17,12 +23,12 @@ internal class ItemImages {
         url: String?,
     ): String? {
         url ?: return null
-        urls[itemId to kind] = url
+        urls.put(itemId to kind, url)
         return url.hashCode().toUInt().toString(16)
     }
 
     fun get(
         itemId: String,
         kind: ImageType,
-    ): String? = urls[itemId.replace("-", "").lowercase() to kind]
+    ): String? = urls.getIfPresent(itemId.replace("-", "").lowercase() to kind)
 }

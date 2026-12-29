@@ -1,5 +1,6 @@
 package nzbcast.jellyfin.playback
 
+import com.github.benmanes.caffeine.cache.Caffeine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import nzbcast.api.MediaChapter
@@ -7,10 +8,15 @@ import nzbcast.api.NzbCore
 import nzbcast.shared.playback.PlayTarget
 import nzbcast.shared.playback.Source
 import java.security.SecureRandom
+import java.time.Duration
 import java.util.concurrent.ConcurrentHashMap
 
 private const val LOCK_STRIPES = 32
 private const val MEDIA_SOURCE_ID_BYTES = 16
+private const val MAX_ACTIVE_STREAMS = 64L
+private val ACTIVE_STREAM_TTL: Duration = Duration.ofHours(12)
+private const val MAX_SOURCE_TARGETS = 500L
+private val SOURCE_TARGETS_TTL: Duration = Duration.ofHours(24)
 
 /**
  * Tracks the active stream and opaque media source ids per title. Each release gets an unguessable 32-hex
@@ -22,9 +28,14 @@ internal class PlaybackSessions(
     private val nextId: () -> String = ::randomMediaSourceId,
 ) {
     private val locks = List(LOCK_STRIPES) { Mutex() }
-    private val activeStreams = ConcurrentHashMap<PlayTarget, ActiveStream>()
-    private val mediaSourceBySource = ConcurrentHashMap<PlayTarget, ConcurrentHashMap<String, String>>()
-    private val sourceByMediaSource = ConcurrentHashMap<PlayTarget, ConcurrentHashMap<String, String>>()
+    private val activeStreams = Caffeine.newBuilder()
+        .maximumSize(MAX_ACTIVE_STREAMS)
+        .expireAfterAccess(ACTIVE_STREAM_TTL)
+        .build<PlayTarget, ActiveStream>()
+    private val sourcesByTarget = Caffeine.newBuilder()
+        .maximumSize(MAX_SOURCE_TARGETS)
+        .expireAfterAccess(SOURCE_TARGETS_TTL)
+        .build<PlayTarget, TargetSources>()
 
     /** Assigns or reuses a stable opaque media source id for each release of [target]. */
     fun registerSources(
@@ -41,26 +52,22 @@ internal class PlaybackSessions(
     fun mediaSourceIdFor(
         target: PlayTarget,
         sourceId: String,
-    ): String {
-        val bySource = mediaSourceBySource.computeIfAbsent(target) { ConcurrentHashMap() }
-        val byMediaSource = sourceByMediaSource.computeIfAbsent(target) { ConcurrentHashMap() }
-
-        return bySource.computeIfAbsent(sourceId) {
-            val id = nextId()
-            byMediaSource[id] = sourceId
-            id
-        }
-    }
+    ): String = sourcesByTarget
+        .get(target) { TargetSources() }
+        .mediaSourceIdFor(
+            sourceId = sourceId,
+            nextId = nextId,
+        )
 
     /** The upstream source id mapped to [mediaSourceId] for [target], or null when unknown. */
     fun sourceIdFor(
         target: PlayTarget,
         mediaSourceId: String,
-    ): String? = sourceByMediaSource[target]?.get(mediaSourceId)
+    ): String? = sourcesByTarget.getIfPresent(target)?.sourceIdFor(mediaSourceId)
 
     /** The active stream for [target] while still registered in the server, or null. */
     fun active(target: PlayTarget): ActiveStream? =
-        activeStreams[target]?.takeIf { core.isStreaming(it.streamId) }
+        activeStreams.getIfPresent(target)?.takeIf { core.isStreaming(it.streamId) }
 
     /** True when [mediaSourceId] names the active, still-streaming release for [target]. */
     fun hasActiveStream(
@@ -73,7 +80,7 @@ internal class PlaybackSessions(
         target: PlayTarget,
         stream: ActiveStream,
     ) {
-        activeStreams[target] = stream
+        activeStreams.put(target, stream)
     }
 
     /** Attaches probed [chapters] to the active stream for [target] when its [streamId] still matches. */
@@ -82,7 +89,7 @@ internal class PlaybackSessions(
         streamId: String,
         chapters: List<MediaChapter>,
     ) {
-        activeStreams.computeIfPresent(target) { _, current ->
+        activeStreams.asMap().computeIfPresent(target) { _, current ->
             if (current.streamId == streamId) current.copy(chapters = chapters) else current
         }
     }
@@ -91,11 +98,11 @@ internal class PlaybackSessions(
     fun chapters(target: PlayTarget): List<MediaChapter> = active(target)?.chapters.orEmpty()
 
     /** Clears and returns the active stream for [target], if any. */
-    fun clear(target: PlayTarget): ActiveStream? = activeStreams.remove(target)
+    fun clear(target: PlayTarget): ActiveStream? = activeStreams.asMap().remove(target)
 
     /** Lets go of the active release for [target] once playback stops. */
     suspend fun forget(target: PlayTarget) {
-        withTargetLock(target) { activeStreams.remove(target) }
+        withTargetLock(target) { activeStreams.invalidate(target) }
     }
 
     /** Serializes playback transitions for [target] across striped mutexes. */
@@ -103,6 +110,22 @@ internal class PlaybackSessions(
         target: PlayTarget,
         block: () -> T,
     ): T = locks[(target.hashCode() and Int.MAX_VALUE) % locks.size].withLock { block() }
+
+    private class TargetSources {
+        private val mediaSourceBySource = ConcurrentHashMap<String, String>()
+        private val sourceByMediaSource = ConcurrentHashMap<String, String>()
+
+        fun mediaSourceIdFor(
+            sourceId: String,
+            nextId: () -> String,
+        ): String = mediaSourceBySource.computeIfAbsent(sourceId) {
+            val id = nextId()
+            sourceByMediaSource[id] = sourceId
+            id
+        }
+
+        fun sourceIdFor(mediaSourceId: String): String? = sourceByMediaSource[mediaSourceId]
+    }
 }
 
 private val RANDOM = SecureRandom()

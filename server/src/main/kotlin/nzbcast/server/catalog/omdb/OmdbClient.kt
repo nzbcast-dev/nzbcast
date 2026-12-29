@@ -1,5 +1,8 @@
 package nzbcast.server.catalog.omdb
 
+import com.github.benmanes.caffeine.cache.Caffeine
+import com.sksamuel.aedile.core.asCache
+import com.sksamuel.aedile.core.expireAfterWrite
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.request.parameter
@@ -14,9 +17,9 @@ import nzbcast.server.fetchJsonOrNull
 import nzbcast.server.getStatusAndBody
 import nzbcast.server.library.OmdbRatingsStore
 import nzbcast.server.logs.redactedMessage
+import nzbcast.server.millisTicker
 import nzbcast.server.requestTimeout
 import nzbcast.shared.catalog.Ratings
-import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.seconds
@@ -29,28 +32,21 @@ class OmdbClient(
     private val apiKey: String,
     private val http: HttpClient,
     private val store: OmdbRatingsStore,
-    private val clock: () -> Long = System::currentTimeMillis,
+    clock: () -> Long = System::currentTimeMillis,
 ) {
-    private val cache = ConcurrentHashMap<String, CachedRatings>()
+    private val cache = Caffeine.newBuilder()
+        .maximumSize(MAX_MEMORY_ENTRIES)
+        .expireAfterWrite(MEMORY_CACHE_TTL)
+        .ticker(millisTicker(clock))
+        .asCache<String, Ratings?>()
 
     /** Never fails the caller: missing or unreachable scores come back as nulls. Only valid answers are cached. */
-    suspend fun ratings(imdbId: String): Ratings {
-        val now = clock()
-        cache[imdbId]?.takeIf { it.isFreshAt(now) }?.let { return it.ratings }
+    suspend fun ratings(imdbId: String): Ratings = cache.get(imdbId) {
+        storeOrNull { store.find(imdbId) } ?: fetchAndSave(imdbId)
+    } ?: NO_RATINGS
 
-        storeOrNull { store.find(imdbId) }?.let { cached ->
-            cache[imdbId] = CachedRatings(
-                ratings = cached,
-                cachedAt = now,
-            )
-            return cached
-        }
-
-        val fetched = fetchRatings(imdbId) ?: return NO_RATINGS
-        cache[imdbId] = CachedRatings(
-            ratings = fetched,
-            cachedAt = clock(),
-        )
+    private suspend fun fetchAndSave(imdbId: String): Ratings? {
+        val fetched = fetchRatings(imdbId) ?: return null
         storeOrNull {
             store.save(
                 imdbId = imdbId,
@@ -95,16 +91,6 @@ class OmdbClient(
         null
     }
 
-    private data class CachedRatings(
-        val ratings: Ratings,
-        val cachedAt: Long,
-    ) {
-        fun isFreshAt(now: Long): Boolean {
-            val ageMillis = now - cachedAt
-            return ageMillis >= 0 && ageMillis < MEMORY_CACHE_TTL.inWholeMilliseconds
-        }
-    }
-
     companion object {
         private const val OMDB_URL = "https://www.omdbapi.com/"
         private const val SAMPLE_IMDB_ID = "tt0111161"
@@ -112,6 +98,7 @@ class OmdbClient(
         private const val QUERY_API_KEY = "apikey"
         private const val RESPONSE_TRUE = "True"
         private const val RESPONSE_FALSE = "False"
+        private const val MAX_MEMORY_ENTRIES = 2_000L
         private val MEMORY_CACHE_TTL: Duration = 1.days
         private val FETCH_TIMEOUT: Duration = 10.seconds
         val VERIFY_TIMEOUT: Duration = 10.seconds

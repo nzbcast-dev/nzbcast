@@ -5,6 +5,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.test.runTest
+import java.time.Duration
+import java.time.Instant
 import java.util.concurrent.atomic.AtomicInteger
 import nzbcast.api.Outcome
 import nzbcast.server.library.SeriesReleaseGroupStore
@@ -220,6 +222,33 @@ class SourceServiceTest {
         assertEquals(
             expected = listOf("Sample.Show.S01E02.1080p.WEB-TeamAlpha"),
             actual = assertIs<Outcome.Ok<List<Source>>>(service.sources(episode)).value.map { it.releaseName },
+        )
+    }
+
+    @Test
+    fun `original language survives past the search cache TTL while searches refresh`() = runTest {
+        var now = Instant.EPOCH
+        var indexerCalls = 0
+        val service = fakeSourceService(clock = { now }) { url ->
+            if (url.isIndexer()) {
+                indexerCalls++
+                newznabResults("Movie.2020.1080p")
+            } else {
+                movieDetail
+            }
+        }
+
+        service.sources(movie)
+        now += Duration.ofMinutes(15)
+
+        assertEquals(
+            expected = "ja",
+            actual = service.originalLanguage(movie),
+        )
+        service.sources(movie)
+        assertEquals(
+            expected = 2,
+            actual = indexerCalls,
         )
     }
 

@@ -1,10 +1,12 @@
 package nzbcast.server.playback
 
+import com.github.benmanes.caffeine.cache.Caffeine
+import com.sksamuel.aedile.core.asCache
+import com.sksamuel.aedile.core.expireAfterAccess
 import io.github.carterhudson.usenet.ktor.StreamRegistry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
@@ -17,95 +19,102 @@ import nzbcast.api.ProbedMedia
 import nzbcast.server.PlaybackTuning
 import java.io.Closeable
 import java.io.IOException
-import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
+
+private const val MAX_PROBED_STREAMS = 256L
+private val PROBE_CACHE_TTL = 2.hours
 
 /** Reads what a registered stream holds with ffprobe, once per stream. */
-class MediaProbe(
-    private val streams: StreamRegistry,
+class MediaProbe internal constructor(
+    private val streamSize: (String) -> Long?,
     private val streamBaseUrl: String,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val probeTimeout: Duration = PlaybackTuning().probeTimeout,
+    private val runProbe: suspend (url: String, fallbackSizeBytes: Long) -> ProbedMedia? = { url, fallbackSizeBytes ->
+        ffprobe(
+            url = url,
+            fallbackSizeBytes = fallbackSizeBytes,
+            ioDispatcher = ioDispatcher,
+            probeTimeout = probeTimeout,
+        )
+    },
 ) : Closeable {
+    constructor(
+        streams: StreamRegistry,
+        streamBaseUrl: String,
+        ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+        probeTimeout: Duration = PlaybackTuning().probeTimeout,
+    ) : this(
+        streamSize = { id -> streams.get(id)?.size },
+        streamBaseUrl = streamBaseUrl,
+        ioDispatcher = ioDispatcher,
+        probeTimeout = probeTimeout,
+    )
+
     private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
 
     /** One probe per stream, shared by every request for it: a seek must not wait for ffprobe again. */
-    private val probes = ConcurrentHashMap<String, Deferred<ProbedMedia?>>()
+    private val probes = Caffeine.newBuilder()
+        .maximumSize(MAX_PROBED_STREAMS)
+        .expireAfterAccess(PROBE_CACHE_TTL)
+        .asCache<String, ProbedMedia?>()
 
     /** Null for an id the server never handed out, a release ffprobe finds no video in, or ffprobe failing. */
     suspend fun media(id: String): ProbedMedia? {
-        val file = streams.get(id) ?: return null
+        val fallbackSizeBytes = streamSize(id) ?: return null
         val url = "$streamBaseUrl/stream/$id"
-        return probes.sharedResult(key = id) {
+        return probes.get(id) {
             scope.async {
-                probe(
-                    url = url,
-                    fallbackSizeBytes = file.size,
-                )
-            }
+                try {
+                    runProbe(url, fallbackSizeBytes)
+                } catch (exception: CancellationException) {
+                    throw exception
+                } catch (exception: IOException) {
+                    println("ffprobe failed: ${exception.message}")
+                    null
+                }
+            }.await()
         }
     }
 
     override fun close() {
         scope.cancel()
     }
-
-    private suspend fun probe(
-        url: String,
-        fallbackSizeBytes: Long,
-    ): ProbedMedia? = withContext(ioDispatcher) {
-        val process = ProcessBuilder(
-            "ffprobe",
-            "-v",
-            "error",
-            "-show_format",
-            "-show_streams",
-            "-show_chapters",
-            "-of",
-            "json",
-            url,
-        )
-            .redirectError(ProcessBuilder.Redirect.DISCARD)
-            .start()
-        // Killing ffprobe is what ends the blocking read below; interrupting the thread would not.
-        val deadline = launch {
-            delay(probeTimeout)
-            process.destroyForcibly()
-        }
-        try {
-            val output = runInterruptible(ioDispatcher) { process.inputStream.bufferedReader().readText() }
-            parseProbedMedia(
-                json = output,
-                fallbackSizeBytes = fallbackSizeBytes,
-            )
-        } finally {
-            deadline.cancel()
-            process.destroyForcibly()
-        }
-    }
 }
 
-/**
- * What [start] gives for [key], shared by every caller while it runs and kept once it is not null. A null or failed
- * result is forgotten, so a later call tries again. An [IOException] (ffprobe missing or killed) gives null.
- */
-internal suspend fun <T : Any> ConcurrentHashMap<String, Deferred<T?>>.sharedResult(
-    key: String,
-    start: () -> Deferred<T?>,
-): T? {
-    val running = computeIfAbsent(key) { start() }
-    val result = try {
-        running.await()
-    } catch (exception: CancellationException) {
-        throw exception
-    } catch (exception: Exception) {
-        val _ = remove(key, running)
-        if (exception !is IOException) throw exception
-        println("ffprobe failed: ${exception.message}")
-        null
+private suspend fun ffprobe(
+    url: String,
+    fallbackSizeBytes: Long,
+    ioDispatcher: CoroutineDispatcher,
+    probeTimeout: Duration,
+): ProbedMedia? = withContext(ioDispatcher) {
+    val process = ProcessBuilder(
+        "ffprobe",
+        "-v",
+        "error",
+        "-show_format",
+        "-show_streams",
+        "-show_chapters",
+        "-of",
+        "json",
+        url,
+    )
+        .redirectError(ProcessBuilder.Redirect.DISCARD)
+        .start()
+    // Killing ffprobe is what ends the blocking read below; interrupting the thread would not.
+    val deadline = launch {
+        delay(probeTimeout)
+        process.destroyForcibly()
     }
-    if (result == null) {
-        val _ = remove(key, running)
+    try {
+        val output = runInterruptible(ioDispatcher) { process.inputStream.bufferedReader().readText() }
+        parseProbedMedia(
+            json = output,
+            fallbackSizeBytes = fallbackSizeBytes,
+        )
+    } finally {
+        deadline.cancel()
+        process.destroyForcibly()
     }
-    return result
 }
