@@ -4,7 +4,6 @@ import io.ktor.http.Cookie
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.html.respondHtml
 import io.ktor.server.request.receiveParameters
-import io.ktor.server.response.respond
 import io.ktor.server.response.respondRedirect
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
@@ -34,7 +33,7 @@ import kotlinx.html.title
 import kotlinx.html.unsafe
 import nzbcast.server.access.Access
 import nzbcast.server.access.SESSION_COOKIE
-import nzbcast.server.access.isSameOrigin
+import nzbcast.server.access.refuseCrossSite
 import nzbcast.server.settings.ROUTE_SETTINGS
 
 internal const val ROUTE_SIGNIN = "/signin"
@@ -57,7 +56,7 @@ class SignInRoutes(private val access: Access) {
             }
         }
         post(ROUTE_SIGNIN) {
-            if (!call.isSameOrigin()) return@post call.respond(HttpStatusCode.Forbidden, "Cross-site request refused")
+            if (call.refuseCrossSite()) return@post
             val form = call.receiveParameters()
             val then = localPath(form[THEN])
             val token = access.signIn(form[PASSWORD].orEmpty())

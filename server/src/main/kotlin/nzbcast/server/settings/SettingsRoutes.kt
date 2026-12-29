@@ -15,7 +15,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import nzbcast.server.Settings
-import nzbcast.server.access.isSameOrigin
+import nzbcast.server.access.refuseCrossSite
 import nzbcast.server.library.FailedReleaseStore
 import nzbcast.server.library.UnavailableStore
 import nzbcast.server.parseEnabled
@@ -72,12 +72,7 @@ class SettingsRoutes(
         }
 
         post(ROUTE_RESET_FAILED) {
-            if (!call.isSameOrigin()) {
-                return@post call.respond(
-                    status = HttpStatusCode.Forbidden,
-                    message = "Cross-site request refused",
-                )
-            }
+            if (call.refuseCrossSite()) return@post
             failedReleases?.clearAll()
             unavailable?.clearAll()
             call.respond(
@@ -89,12 +84,7 @@ class SettingsRoutes(
         }
 
         post(ROUTE_SETTINGS) {
-            if (!call.isSameOrigin()) {
-                return@post call.respond(
-                    status = HttpStatusCode.Forbidden,
-                    message = "Cross-site request refused",
-                )
-            }
+            if (call.refuseCrossSite()) return@post
             val savedValues = readEnvironment(settings.environmentFile)
             val form = call.receiveParameters()
             val validation = SettingsValidator.validate(

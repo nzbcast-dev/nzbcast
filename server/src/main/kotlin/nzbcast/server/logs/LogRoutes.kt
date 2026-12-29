@@ -13,7 +13,7 @@ import io.ktor.server.response.respondText
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
-import nzbcast.server.access.isSameOrigin
+import nzbcast.server.access.refuseCrossSite
 import nzbcast.server.settings.ROUTE_LOGS
 
 internal const val ROUTE_LOGS_DOWNLOAD = "/logs.txt"
@@ -34,7 +34,7 @@ class LogRoutes(private val logs: LogBuffer) {
             call.respond(logs.after(call.request.queryParameters[QUERY_AFTER]?.toLongOrNull() ?: -1))
         }
         delete(ROUTE_LOGS) {
-            if (!call.isSameOrigin()) return@delete call.respond(HttpStatusCode.Forbidden, "Cross-site request refused")
+            if (call.refuseCrossSite()) return@delete
             logs.clear()
             call.respond(HttpStatusCode.NoContent)
         }
