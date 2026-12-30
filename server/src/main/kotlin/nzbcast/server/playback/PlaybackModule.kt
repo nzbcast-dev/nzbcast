@@ -6,6 +6,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
 import nzbcast.server.PlaybackPreferencesStore
 import nzbcast.server.Settings
 import nzbcast.server.library.LibraryChanges
@@ -21,10 +22,27 @@ internal fun playbackModule(
     onCreateCloseable: (Closeable) -> Unit,
 ): Module = module {
     single {
+        BlockUsageTracker(
+            blocks = settings.usenetBlocks,
+            store = get(),
+        ).also { tracker ->
+            onCreateCloseable(Closeable { runBlocking { tracker.flush() } })
+        }
+    }
+
+    single {
+        val tracker = get<BlockUsageTracker>()
         UsenetClient(
             server = settings.usenet,
             fallbacks = settings.usenetBlocks.map { it.server },
-        ).also(onCreateCloseable)
+            fallbackAllowed = tracker::isFallbackAllowed,
+        ).also { client ->
+            tracker.attachLiveSource(
+                liveArticles = client::articlesFromFallbacks,
+                liveBytes = client::bytesFromFallbacks,
+            )
+            onCreateCloseable(client)
+        }
     }
     single { StreamRegistry() }
     single {

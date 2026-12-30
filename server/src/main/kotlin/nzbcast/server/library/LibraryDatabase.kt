@@ -31,6 +31,7 @@ object LibraryDatabase {
                 SeriesReleaseGroupTable,
                 DisplayPreferencesTable,
                 OmdbRatingsTable,
+                BlockUsageTable,
             )
             SchemaUtils.create(*tables)
             SchemaUtils.addMissingColumnsStatements(*tables).forEach { exec(it) }

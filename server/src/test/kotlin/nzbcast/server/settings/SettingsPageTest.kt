@@ -25,9 +25,12 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import nzbcast.server.access.Access
 import nzbcast.server.Settings
+import nzbcast.server.access.Access
+import nzbcast.server.configureServer
+import nzbcast.server.library.BlockUsageStore
 import nzbcast.server.library.FailedReleaseStore
 import nzbcast.server.library.LibraryChanges
 import nzbcast.server.library.LibraryDatabase
@@ -36,8 +39,9 @@ import nzbcast.server.library.SeriesReleaseGroupStore
 import nzbcast.server.library.UnavailableStore
 import nzbcast.server.logs.LogBuffer
 import nzbcast.server.logs.LogLevel
-import nzbcast.server.configureServer
+import nzbcast.server.playback.BlockUsageTracker
 import nzbcast.server.settings.form.SettingsValidator
+import nzbcast.server.sources.testDatabase
 import nzbcast.shared.catalog.MediaType
 import nzbcast.shared.playback.PlayTarget
 import org.jetbrains.exposed.v1.jdbc.Database
@@ -969,16 +973,14 @@ class SettingsPageTest {
             assertFalse("disabled.example" in checkedHosts)
             val block1Index = page.indexOf("block1.example.com")
             val block2Index = page.indexOf("block2.example.com")
-            val usageIndex = page.indexOf("Fallback articles since restart: 0")
-            assertTrue(block1Index in 0 until block2Index)
-            assertTrue(usageIndex > block2Index)
-            assertEquals(
-                expected = -1,
-                actual = page.indexOf(
-                    string = "Fallback articles since restart:",
-                    startIndex = usageIndex + 1,
-                ),
+            val firstUsageIndex = page.indexOf("Used: 0 B (0 articles)")
+            val secondUsageIndex = page.indexOf(
+                string = "Used: 0 B (0 articles)",
+                startIndex = firstUsageIndex + 1,
             )
+            assertTrue(block1Index in 0 until block2Index)
+            assertTrue(firstUsageIndex > block1Index)
+            assertTrue(secondUsageIndex > block2Index)
             assertTrue("Config directory: ${environmentFile.toAbsolutePath().normalize().parent}" in page)
             assertTrue("Data directory:" in page)
 
@@ -998,8 +1000,112 @@ class SettingsPageTest {
                     password = "hunter2",
                 )
             }.bodyAsText()
-            assertFalse("Fallback articles since restart:" in savedPage)
+            assertFalse("Used: 0 B (0 articles)" in savedPage)
         }
+    }
+
+    @Test
+    fun `block usage displays quota cap status and reset endpoint clears persisted usage`() {
+        val blockUsageStore = BlockUsageStore(testDatabase())
+        runBlocking {
+            blockUsageStore.add(
+                accountKey = "block1.example.com:563:",
+                host = "block1.example.com",
+                articlesDelta = 2_000L,
+                bytesDelta = 1_500_000_000L,
+            )
+        }
+
+        testSettingsApplication(
+            environmentContent = BLOCK_QUOTA_ENV,
+            blockUsageStore = blockUsageStore,
+            wireUsenetClient = true,
+        ) { _ ->
+            val before = client.get("/settings") {
+                basicAuth(
+                    username = "me",
+                    password = "hunter2",
+                )
+            }.bodyAsText()
+            assertTrue("Used: 1.50 GB / 1 GB (2000 articles)" in before)
+            assertTrue("Quota reached" in before)
+            assertTrue("1 block at quota" in before)
+
+            val resetResponse = postBlockUsageReset(slot = "1")
+            assertEquals(
+                expected = HttpStatusCode.OK,
+                actual = resetResponse.status,
+            )
+            val resetBody = resetResponse.bodyAsText()
+            assertTrue("Used: 0 B / 1 GB (0 articles)" in resetBody)
+            assertTrue("\"anyQuotaReached\":false" in resetBody)
+
+            val after = client.get("/settings") {
+                basicAuth(
+                    username = "me",
+                    password = "hunter2",
+                )
+            }.bodyAsText()
+            assertTrue("Used: 0 B / 1 GB (0 articles)" in after)
+            assertFalse("Quota reached" in after)
+        }
+    }
+
+    @Test
+    fun `block usage reset refuses cross-site requests`() = testSettingsApplication(
+        environmentContent = BLOCK_QUOTA_ENV,
+        wireUsenetClient = true,
+    ) { _ ->
+        val response = postBlockUsageReset(
+            slot = "1",
+            origin = "http://evil.example",
+        )
+        assertEquals(
+            expected = HttpStatusCode.Forbidden,
+            actual = response.status,
+        )
+    }
+
+    @Test
+    fun `block usage reset returns 400 for an invalid slot`() = testSettingsApplication(
+        environmentContent = BLOCK_QUOTA_ENV,
+        wireUsenetClient = true,
+    ) { _ ->
+        val response = postBlockUsageReset(slot = "abc")
+        assertEquals(
+            expected = HttpStatusCode.BadRequest,
+            actual = response.status,
+        )
+    }
+
+    @Test
+    fun `block usage reset returns 404 for an unknown slot`() = testSettingsApplication(
+        environmentContent = BLOCK_QUOTA_ENV,
+        wireUsenetClient = true,
+    ) { _ ->
+        val response = postBlockUsageReset(slot = "99")
+        assertEquals(
+            expected = HttpStatusCode.NotFound,
+            actual = response.status,
+        )
+    }
+
+    private suspend fun ApplicationTestBuilder.postBlockUsageReset(
+        slot: String,
+        origin: String = "http://localhost",
+    ) = client.post("/settings/block-usage/reset?slot=$slot") {
+        basicAuth(
+            username = "me",
+            password = "hunter2",
+        )
+        header(
+            key = HttpHeaders.Host,
+            value = "localhost",
+        )
+        header(
+            key = HttpHeaders.Origin,
+            value = origin,
+        )
     }
 
     @Test
@@ -1048,7 +1154,7 @@ class SettingsPageTest {
             val body = response.bodyAsText()
             assertEquals(HttpStatusCode.BadRequest, response.status)
             assertTrue("brand-new-block.example.com" in body)
-            assertFalse("Fallback articles since restart:" in body)
+            assertFalse("""class="block-usage"""" in body)
         }
 
     @Test
@@ -1162,6 +1268,7 @@ class SettingsPageTest {
         releaseGroups: SeriesReleaseGroupStore? = null,
         database: Database? = null,
         logs: LogBuffer? = null,
+        blockUsageStore: BlockUsageStore? = null,
         wireUsenetClient: Boolean = false,
         restart: () -> Unit = {},
         block: suspend ApplicationTestBuilder.(environmentFile: Path) -> Unit,
@@ -1176,10 +1283,25 @@ class SettingsPageTest {
                 "NZBCAST_PASSWORD" to "hunter2",
             ),
         )
+        val resolvedBlockUsageStore = blockUsageStore ?: if (wireUsenetClient) {
+            BlockUsageStore(LibraryDatabase.open(config.resolve("library.db")))
+        } else {
+            null
+        }
         val usenetClient = if (wireUsenetClient) {
             UsenetClient(
                 server = settings.usenet,
                 fallbacks = settings.usenetBlocks.map { it.server },
+            )
+        } else {
+            null
+        }
+        val blockUsageTracker = if (resolvedBlockUsageStore != null && usenetClient != null) {
+            BlockUsageTracker(
+                blocks = settings.usenetBlocks,
+                store = resolvedBlockUsageStore,
+                liveArticles = usenetClient::articlesFromFallbacks,
+                liveBytes = usenetClient::bytesFromFallbacks,
             )
         } else {
             null
@@ -1196,6 +1318,8 @@ class SettingsPageTest {
                         if (releaseGroups != null) single { releaseGroups }
                         if (database != null) single { database }
                         if (logs != null) single { logs }
+                        if (resolvedBlockUsageStore != null) single { resolvedBlockUsageStore }
+                        if (blockUsageTracker != null) single { blockUsageTracker }
                         if (usenetClient != null) {
                             single { usenetClient }
                             single { StreamRegistry() }
@@ -1224,3 +1348,12 @@ class SettingsPageTest {
         }
     }
 }
+
+private const val BLOCK_QUOTA_ENV =
+    "NZBCAST_PASSWORD=hunter2\n" +
+        "TMDB_READ_TOKEN=tmdb-secret\n" +
+        "NEWZNAB_URL=https://indexer.example/api\n" +
+        "NEWZNAB_API_KEY=idx-secret\n" +
+        "USENET_HOST=news.example.com\n" +
+        "USENET_BLOCK_1_HOST=block1.example.com\n" +
+        "USENET_BLOCK_1_QUOTA_GB=1\n"

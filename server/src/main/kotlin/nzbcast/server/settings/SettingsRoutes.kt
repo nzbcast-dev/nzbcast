@@ -25,6 +25,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import nzbcast.server.Settings
 import nzbcast.server.access.refuseCrossSite
+import nzbcast.server.blockAccountKey
+import nzbcast.server.library.BlockUsageStore
 import nzbcast.server.library.FailedReleaseStore
 import nzbcast.server.library.LibraryChanges
 import nzbcast.server.library.LibraryDatabase
@@ -34,13 +36,20 @@ import nzbcast.server.library.SeriesReleaseGroupStore
 import nzbcast.server.library.UnavailableStore
 import nzbcast.server.logs.LogBuffer
 import nzbcast.server.logs.RequestTraceToggle
+import nzbcast.server.parseOptionalIntInRange
 import nzbcast.server.parseTimeoutSeconds
+import nzbcast.server.playback.BlockUsageSnapshot
+import nzbcast.server.playback.BlockUsageTracker
+import nzbcast.server.playback.toSnapshot
 import nzbcast.server.settings.form.BlockFormRow
 import nzbcast.server.settings.form.IndexerFormRow
 import nzbcast.server.settings.form.SettingsValidator
 import nzbcast.server.settings.page.FLAG_TRUE
 import nzbcast.server.settings.page.LogsPanelState
 import nzbcast.server.settings.page.MaintenanceState
+import nzbcast.server.settings.page.anyBlockQuotaReached
+import nzbcast.server.settings.page.formatBlockTelemetrySub
+import nzbcast.server.settings.page.formatBlockUsageText
 import nzbcast.server.settings.page.settingsPage
 import nzbcast.server.sources.IndexerStatus
 import org.jetbrains.exposed.v1.jdbc.Database
@@ -56,10 +65,12 @@ internal const val ROUTE_SETTINGS = "/settings"
 internal const val ROUTE_SETTINGS_SAVED = "/settings?saved=1"
 internal const val ROUTE_RESET_FAILED = "/settings/reset-failed"
 internal const val ROUTE_CLEAR_RELEASE_GROUPS = "/settings/release-groups/clear"
+internal const val ROUTE_RESET_BLOCK_USAGE = "/settings/block-usage/reset"
 internal const val ROUTE_BACKUP = "/settings/backup"
 internal const val ROUTE_LOGS = "/logs"
 internal const val ROUTE_HEALTH = "/health"
 internal const val PARAM_TMDB_ID = "tmdbId"
+internal const val PARAM_SLOT = "slot"
 private const val QUERY_SAVED = "saved"
 private const val BACKUP_FILE_NAME = "nzbcast-library.db"
 private const val BACKUP_TEMP_DIR_PREFIX = "nzbcast-backup-"
@@ -79,7 +90,8 @@ class SettingsRoutes(
     private val database: Database? = null,
     private val logs: LogBuffer? = null,
     private val requestTrace: RequestTraceToggle? = null,
-    private val blockArticles: () -> Map<Int, Long> = { emptyMap() },
+    private val blockUsageTracker: BlockUsageTracker? = null,
+    private val blockUsageStore: BlockUsageStore? = null,
     clock: () -> Long = System::currentTimeMillis,
     private val restart: () -> Unit = ::restartSoon,
 ) {
@@ -102,12 +114,12 @@ class SettingsRoutes(
                     savedValues = savedValues,
                 )
             }
-            val blockArticleCounts = if (savedBanner) {
+            val blockUsageBySlot = if (savedBanner) {
                 emptyMap()
             } else {
-                blockArticleCountsForRows(
+                blockUsageForRows(
                     blocks = blocks,
-                    articles = blockArticles(),
+                    savedValues = savedValues,
                 )
             }
             val maintenance = maintenanceState()
@@ -121,7 +133,7 @@ class SettingsRoutes(
                     validation = null,
                     savedBanner = savedBanner,
                     indexerStatuses = statuses,
-                    blockArticleCounts = blockArticleCounts,
+                    blockUsage = blockUsageBySlot,
                     missing = settings.missing,
                     hasPassword = !settings.password.isNullOrBlank(),
                     configDir = resolvedParent(settings.environmentFile),
@@ -165,6 +177,40 @@ class SettingsRoutes(
             }
 
             call.respond(HttpStatusCode.NoContent)
+        }
+
+        post(ROUTE_RESET_BLOCK_USAGE) {
+            if (call.refuseCrossSite()) return@post
+
+            val slot = call.request.queryParameters[PARAM_SLOT]
+                ?.toIntOrNull()
+                ?.takeIf { it >= 1 }
+                ?: return@post call.respond(
+                    status = HttpStatusCode.BadRequest,
+                    message = "Invalid block slot",
+                )
+
+            val savedValues = readEnvironment(settings.environmentFile)
+            val accountKey = savedBlockAccountKey(
+                slot = slot,
+                savedValues = savedValues,
+            ) ?: return@post call.respond(
+                status = HttpStatusCode.NotFound,
+                message = "Block account not found",
+            )
+
+            if (blockUsageTracker != null) {
+                blockUsageTracker.reset(accountKey)
+            } else {
+                blockUsageStore?.reset(accountKey)
+            }
+
+            call.respond(
+                resetBlockUsageResult(
+                    slot = slot,
+                    savedValues = savedValues,
+                ),
+            )
         }
 
         get(ROUTE_BACKUP) {
@@ -212,9 +258,9 @@ class SettingsRoutes(
             )
             if (!validation.isValid) {
                 val maintenance = maintenanceState()
-                val blockArticleCounts = blockArticleCountsForRows(
+                val blockUsageBySlot = blockUsageForRows(
                     blocks = validation.blocks,
-                    articles = blockArticles(),
+                    savedValues = savedValues,
                 )
                 return@post call.respondHtml(HttpStatusCode.BadRequest) {
                     settingsPage(
@@ -225,7 +271,7 @@ class SettingsRoutes(
                         validation = validation,
                         savedBanner = false,
                         indexerStatuses = emptyMap(),
-                        blockArticleCounts = blockArticleCounts,
+                        blockUsage = blockUsageBySlot,
                         missing = settings.missing,
                         hasPassword = !settings.password.isNullOrBlank(),
                         configDir = resolvedParent(settings.environmentFile),
@@ -309,18 +355,128 @@ class SettingsRoutes(
             }
         }.awaitAll().toMap()
     }
+
+    private suspend fun resetBlockUsageResult(
+        slot: Int,
+        savedValues: Map<String, String>,
+    ): ResetBlockUsageResult {
+        val blocks = SettingsValidator.blockRowsFromEnvironment(savedValues)
+        val updatedUsage = blockUsageForRows(
+            blocks = blocks,
+            savedValues = savedValues,
+        )
+        val quotaGb = savedBlockQuotaGb(
+            slot = slot,
+            savedValues = savedValues,
+        )
+        val resetSnapshot = updatedUsage[slot] ?: BlockUsageSnapshot(
+            articles = 0L,
+            bytes = 0L,
+            quotaGb = quotaGb,
+        )
+        val hasBlockAtQuota = anyBlockQuotaReached(
+            blocks = blocks,
+            blockUsage = updatedUsage,
+        )
+
+        return ResetBlockUsageResult(
+            usageText = formatBlockUsageText(resetSnapshot),
+            telemetrySub = formatBlockTelemetrySub(
+                blocks = blocks,
+                blockUsage = updatedUsage,
+            ),
+            anyQuotaReached = hasBlockAtQuota,
+        )
+    }
+
+    private suspend fun usageByAccountKey(): Map<String, BlockUsageSnapshot>? = when {
+        blockUsageTracker != null -> blockUsageTracker.usageByAccountKey()
+        blockUsageStore != null -> blockUsageStore.all().mapValues { [_, totals] -> totals.toSnapshot() }
+        else -> null
+    }
+
+    private suspend fun blockUsageForRows(
+        blocks: List<BlockFormRow>,
+        savedValues: Map<String, String>,
+    ): Map<Int, BlockUsageSnapshot> {
+        val usageByKey = usageByAccountKey() ?: return emptyMap()
+
+        return blocks.mapNotNull { (val slot, val sourceSlot) ->
+            if (sourceSlot == null) return@mapNotNull null
+
+            val accountKey = savedBlockAccountKey(
+                slot = sourceSlot,
+                savedValues = savedValues,
+            ) ?: return@mapNotNull null
+
+            val quotaGb = savedBlockQuotaGb(
+                slot = sourceSlot,
+                savedValues = savedValues,
+            )
+            val usage = usageByKey[accountKey]
+
+            slot to BlockUsageSnapshot(
+                articles = usage?.articles ?: 0L,
+                bytes = usage?.bytes ?: 0L,
+                quotaGb = quotaGb,
+            )
+        }.toMap()
+    }
 }
 
-private fun blockArticleCountsForRows(
-    blocks: List<BlockFormRow>,
-    articles: Map<Int, Long>,
-): Map<Int, Long> {
-    if (articles.isEmpty()) return emptyMap()
-    return blocks.mapNotNull { row ->
-        val sourceSlot = row.sourceSlot ?: return@mapNotNull null
-        val count = articles[sourceSlot] ?: return@mapNotNull null
-        row.slot to count
-    }.toMap()
+private fun Map<String, String>.blockValue(
+    slot: Int,
+    suffix: String,
+): String? = this[
+    blockKey(
+        slot = slot,
+        suffix = suffix,
+    ),
+]
+
+private fun savedBlockQuotaGb(
+    slot: Int,
+    savedValues: Map<String, String>,
+): Int? = savedValues
+    .blockValue(
+        slot = slot,
+        suffix = SUFFIX_QUOTA_GB,
+    )
+    .parseOptionalIntInRange(MIN_BLOCK_QUOTA_GB..MAX_BLOCK_QUOTA_GB)
+
+private fun savedBlockAccountKey(
+    slot: Int,
+    savedValues: Map<String, String>,
+): String? {
+    val host = savedValues
+        .blockValue(
+            slot = slot,
+            suffix = SUFFIX_HOST,
+        )
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() }
+        ?: return null
+
+    val port = savedValues
+        .blockValue(
+            slot = slot,
+            suffix = SUFFIX_PORT,
+        )
+        ?.trim()
+        ?.toIntOrNull()
+        ?: DEFAULT_USENET_PORT
+    val username = savedValues
+        .blockValue(
+            slot = slot,
+            suffix = SUFFIX_USER,
+        )
+        ?.takeIf { it.isNotBlank() }
+
+    return blockAccountKey(
+        host = host,
+        port = port,
+        username = username,
+    )
 }
 
 private fun resolvedParent(file: Path): String =

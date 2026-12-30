@@ -24,8 +24,8 @@ import nzbcast.server.logs.LogRoutes
 import nzbcast.server.logs.RequestTraceToggle
 import nzbcast.server.logs.reportFailures
 import nzbcast.server.logs.traceRequests
+import nzbcast.server.playback.BlockUsageTracker
 import nzbcast.server.playback.PlayabilityCheck
-import nzbcast.server.playback.reportBlockUsage
 import nzbcast.server.settings.PasswordSetupRoutes
 import nzbcast.server.settings.ROUTE_HEALTH
 import nzbcast.server.settings.ROUTE_SETTINGS
@@ -88,12 +88,7 @@ fun Application.configureServer(
                     client = client,
                 )
                 if (settings.usenetBlocks.isNotEmpty()) {
-                    launch {
-                        reportBlockUsage(
-                            client = client,
-                            blocks = settings.usenetBlocks.map { it.server },
-                        )
-                    }
+                    koin.getOrNull<BlockUsageTracker>()?.let { tracker -> launch { tracker.runFlushLoop() } }
                 }
             }
         if (settings.missing.isEmpty()) {

@@ -4,6 +4,8 @@ import kotlinx.html.FlowContent
 import kotlinx.html.div
 import kotlinx.html.id
 import kotlinx.html.span
+import nzbcast.server.playback.BlockUsageSnapshot
+import nzbcast.server.playback.formatBlockBytes
 import nzbcast.server.settings.form.BlockFormRow
 import nzbcast.server.settings.form.IndexerFormRow
 import nzbcast.server.sources.IndexerStatus
@@ -14,7 +16,7 @@ internal fun FlowContent.telemetryStrip(
     indexers: List<IndexerFormRow>,
     indexerStatuses: Map<Int, IndexerStatus>,
     blocks: List<BlockFormRow>,
-    blockArticleCounts: Map<Int, Long>,
+    blockUsage: Map<Int, BlockUsageSnapshot>,
     maintenance: MaintenanceState,
 ) {
     val isReady = missing.isEmpty()
@@ -33,7 +35,7 @@ internal fun FlowContent.telemetryStrip(
     } else {
         SettingsHtml.Css.STATUS_DOT_ERROR
     }
-    val enabledIndexers = indexers.count { it.enabled && it.url.isNotBlank() }
+    val enabledIndexers = indexers.count { (val enabled, val url) -> enabled && url.isNotBlank() }
     val failedIndexers = indexerStatuses.values.count { it is IndexerStatus.Failed }
     val workingIndexers = indexerStatuses.values.count { it is IndexerStatus.Working }
     val indexerDotClass = when {
@@ -51,14 +53,17 @@ internal fun FlowContent.telemetryStrip(
         else -> "Not checked yet"
     }
 
-    val enabledBlocks = blocks.count { it.enabled && it.host.isNotBlank() }
-    val totalFallbackArticles = blockArticleCounts.values.sum()
+    val enabledBlocks = blocks.count { it.isActive }
+    val hasBlockAtQuota = anyBlockQuotaReached(
+        blocks = blocks,
+        blockUsage = blockUsage,
+    )
     val blockValue = if (enabledBlocks > 0) "$enabledBlocks active" else "None"
-    val blockSub = if (enabledBlocks > 0) {
-        "${formatCount(count = totalFallbackArticles, singular = "fallback article")} since restart"
-    } else {
-        "Optional backup servers"
-    }
+    val blockSub = formatBlockTelemetrySub(
+        blocks = blocks,
+        blockUsage = blockUsage,
+    )
+    val blockDotClass = if (hasBlockAtQuota) SettingsHtml.Css.STATUS_DOT_ERROR else null
 
     val totalMarked = maintenance.failedReleaseCount +
         maintenance.unavailableTitleCount +
@@ -87,6 +92,9 @@ internal fun FlowContent.telemetryStrip(
             label = "Block fallback",
             value = blockValue,
             sub = blockSub,
+            dotClass = blockDotClass,
+            dotId = SettingsHtml.Id.TELEMETRY_BLOCK_DOT,
+            subId = SettingsHtml.Id.TELEMETRY_BLOCK_SUB,
         )
         telemetryCard(
             label = "Failed / hidden",
@@ -103,13 +111,19 @@ private fun FlowContent.telemetryCard(
     value: String,
     sub: String,
     dotClass: String? = null,
+    dotId: String? = null,
     valueId: String? = null,
     subId: String? = null,
 ) {
     div(SettingsHtml.Css.TELEMETRY_CARD) {
         div(SettingsHtml.Css.TELEMETRY_LABEL) {
             span { +label }
-            dotClass?.let { span(it) {} }
+            if (dotClass != null || dotId != null) {
+                span(dotClass) {
+                    dotId?.let { id = it }
+                    if (dotClass == null) attributes[SettingsHtml.Attr.HIDDEN] = ""
+                }
+            }
         }
         div(SettingsHtml.Css.TELEMETRY_VALUE) {
             valueId?.let { id = it }
@@ -120,4 +134,37 @@ private fun FlowContent.telemetryCard(
             +sub
         }
     }
+}
+
+internal fun anyBlockQuotaReached(
+    blocks: List<BlockFormRow>,
+    blockUsage: Map<Int, BlockUsageSnapshot>,
+): Boolean = blocks.any { row ->
+    row.isActive && blockUsage[row.slot]?.quotaReached == true
+}
+
+internal fun formatBlockTelemetrySub(
+    blocks: List<BlockFormRow>,
+    blockUsage: Map<Int, BlockUsageSnapshot>,
+): String {
+    val enabledRows = blocks.filter { it.isActive }
+    if (enabledRows.isEmpty()) return "Optional backup servers"
+
+    val quotaReachedCount = enabledRows.count { blockUsage[it.slot]?.quotaReached == true }
+    if (quotaReachedCount > 0) {
+        val blocksText = formatCount(
+            count = quotaReachedCount.toLong(),
+            singular = "block",
+        )
+        return "$blocksText at quota"
+    }
+
+    val totalArticles = enabledRows.sumOf { blockUsage[it.slot]?.articles ?: 0L }
+    val totalBytes = enabledRows.sumOf { blockUsage[it.slot]?.bytes ?: 0L }
+    val articlesText = formatCount(
+        count = totalArticles,
+        singular = "article",
+    )
+
+    return "${formatBlockBytes(totalBytes)} ($articlesText) used"
 }

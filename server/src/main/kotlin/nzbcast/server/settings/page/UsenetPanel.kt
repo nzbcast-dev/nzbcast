@@ -16,6 +16,8 @@ import kotlinx.html.p
 import kotlinx.html.span
 import kotlinx.html.visit
 import nzbcast.server.parseTls
+import nzbcast.server.playback.BlockUsageSnapshot
+import nzbcast.server.playback.formatBlockBytes
 import nzbcast.server.settings.form.BlockFormRow
 import nzbcast.server.settings.DEFAULT_BLOCK_CONNECTIONS
 import nzbcast.server.settings.DEFAULT_USENET_CONNECTIONS
@@ -28,12 +30,15 @@ import nzbcast.server.settings.KEY_USENET_TLS
 import nzbcast.server.settings.KEY_USENET_USER
 import nzbcast.server.settings.MAX_CONNECTIONS
 import nzbcast.server.settings.MIN_CONNECTIONS
+import nzbcast.server.settings.PARAM_SLOT
 import nzbcast.server.settings.PLAIN_NNTP_PORT
+import nzbcast.server.settings.ROUTE_RESET_BLOCK_USAGE
 import nzbcast.server.settings.SUFFIX_CONNECTIONS
 import nzbcast.server.settings.SUFFIX_ENABLED
 import nzbcast.server.settings.SUFFIX_HOST
 import nzbcast.server.settings.SUFFIX_PASS
 import nzbcast.server.settings.SUFFIX_PORT
+import nzbcast.server.settings.SUFFIX_QUOTA_GB
 import nzbcast.server.settings.SUFFIX_SOURCE_SLOT
 import nzbcast.server.settings.SUFFIX_TLS
 import nzbcast.server.settings.SUFFIX_USER
@@ -49,7 +54,7 @@ internal fun FlowContent.usenetPanel(
     scalar: (String) -> String,
     isChecked: (String) -> Boolean,
     blocks: List<BlockFormRow>,
-    blockArticleCounts: Map<Int, Long>,
+    blockUsage: Map<Int, BlockUsageSnapshot>,
     validation: SettingsValidationResult?,
 ) {
     val savedPassword = !savedValues[KEY_USENET_PASS].isNullOrBlank()
@@ -124,7 +129,7 @@ internal fun FlowContent.usenetPanel(
                     span { +"Use TLS (recommended)" }
                 }
                 span(SettingsHtml.Css.HINT) {
-                    +"Port ${DEFAULT_USENET_PORT} uses TLS; port ${PLAIN_NNTP_PORT} uses plain NNTP."
+                    +"Port $DEFAULT_USENET_PORT uses TLS; port $PLAIN_NNTP_PORT uses plain NNTP."
                 }
             }
         }
@@ -154,7 +159,7 @@ internal fun FlowContent.usenetPanel(
                         row = row,
                         savedValues = savedValues,
                         validation = validation,
-                        fallbackArticles = blockArticleCounts[row.slot],
+                        usage = blockUsage[row.slot],
                     )
                 }
             }
@@ -194,7 +199,7 @@ private fun FlowContent.blockCard(
     row: BlockFormRow,
     savedValues: Map<String, String>,
     validation: SettingsValidationResult?,
-    fallbackArticles: Long? = null,
+    usage: BlockUsageSnapshot? = null,
     isTemplate: Boolean = false,
 ) {
     val slot = if (isTemplate) 0 else row.slot
@@ -289,6 +294,22 @@ private fun FlowContent.blockCard(
                     validation?.errorsForField("$prefix${SUFFIX_CONNECTIONS}").orEmpty()
                 },
             )
+            cardTextField(
+                prefix = prefix,
+                part = SUFFIX_QUOTA_GB,
+                label = "Quota (GB)",
+                value = row.quotaGb,
+                placeholder = "Unlimited",
+                columns = 2,
+                required = false,
+                numeric = true,
+                isTemplate = isTemplate,
+                errors = if (isTemplate) {
+                    emptyList()
+                } else {
+                    validation?.errorsForField("$prefix${SUFFIX_QUOTA_GB}").orEmpty()
+                },
+            )
             cardCheckboxField(
                 prefix = prefix,
                 part = SUFFIX_TLS,
@@ -308,10 +329,62 @@ private fun FlowContent.blockCard(
         }
 
         cardFooter(testAttributeName = SettingsHtml.Attr.DATA_TEST_BLOCK)
-        if (!isTemplate && fallbackArticles != null) {
-            p("${SettingsHtml.Css.MUTED} ${SettingsHtml.Css.BLOCK_USAGE}") {
-                +"Fallback articles since restart: $fallbackArticles"
+
+        usage?.let { snapshot ->
+            blockUsageRow(
+                usage = snapshot,
+                sourceSlot = row.sourceSlot,
+            )
+        }
+    }
+}
+
+private fun FlowContent.blockUsageRow(
+    usage: BlockUsageSnapshot,
+    sourceSlot: Int?,
+) {
+    div(SettingsHtml.Css.BLOCK_USAGE) {
+        attributes[SettingsHtml.Attr.DATA_BLOCK_USAGE] = ""
+
+        div(SettingsHtml.Css.BLOCK_USAGE_META) {
+            span {
+                attributes[SettingsHtml.Attr.DATA_BLOCK_USAGE_TEXT] = ""
+                +formatBlockUsageText(usage)
+            }
+            if (usage.quotaReached) {
+                span(SettingsHtml.Css.STATUS_FAILED) {
+                    attributes[SettingsHtml.Attr.DATA_BLOCK_QUOTA_BADGE] = ""
+                    +"Quota reached"
+                }
+            }
+            span(SettingsHtml.Css.TEST_RESULT) {
+                attributes[SettingsHtml.Attr.DATA_BLOCK_USAGE_STATUS] = ""
+                attributes[SettingsHtml.Attr.ROLE] = SettingsHtml.Role.STATUS
+                attributes[SettingsHtml.Attr.ARIA_LIVE] = SettingsHtml.Attr.ARIA_LIVE_POLITE
+                attributes[SettingsHtml.Attr.HIDDEN] = ""
+            }
+        }
+
+        sourceSlot?.let { slot ->
+            button(
+                classes = SettingsHtml.Css.BUTTON_SECONDARY,
+                type = ButtonType.button,
+            ) {
+                attributes[SettingsHtml.Attr.DATA_RESET_BLOCK_USAGE] = "$ROUTE_RESET_BLOCK_USAGE?$PARAM_SLOT=$slot"
+                disabled = usage.articles == 0L && usage.bytes == 0L
+                +"Reset usage"
             }
         }
     }
+}
+
+internal fun formatBlockUsageText(usage: BlockUsageSnapshot): String {
+    val bytesText = formatBlockBytes(usage.bytes)
+    val articlesText = formatCount(
+        count = usage.articles,
+        singular = "article",
+    )
+    val quotaText = usage.quotaGb?.let { " / $it GB" }.orEmpty()
+
+    return "Used: $bytesText$quotaText ($articlesText)"
 }

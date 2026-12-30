@@ -17,6 +17,7 @@ import nzbcast.server.settings.SUFFIX_HOST
 import nzbcast.server.settings.SUFFIX_NAME
 import nzbcast.server.settings.SUFFIX_PASS
 import nzbcast.server.settings.SUFFIX_PORT
+import nzbcast.server.settings.SUFFIX_QUOTA_GB
 import nzbcast.server.settings.SUFFIX_SOURCE_SLOT
 import nzbcast.server.settings.SUFFIX_TIMEOUT
 import nzbcast.server.settings.SUFFIX_TLS
@@ -50,6 +51,7 @@ internal fun blockRowsFromEnvironment(values: Map<String, String>): List<BlockFo
             tls = values["${prefix}${SUFFIX_TLS}"].parseTls(port = resolvedPort),
             username = values["${prefix}${SUFFIX_USER}"].orEmpty(),
             connections = values["${prefix}${SUFFIX_CONNECTIONS}"].orEmpty(),
+            quotaGb = values["${prefix}${SUFFIX_QUOTA_GB}"].orEmpty(),
             enabled = values["${prefix}${SUFFIX_ENABLED}"].parseEnabled(),
         )
     }
@@ -100,6 +102,7 @@ internal fun parseBlockRows(form: Parameters): List<BlockFormRow> {
             password = form["${prefix}${SUFFIX_PASS}"].orEmpty(),
             clearPassword = form.isChecked("${prefix}${SUFFIX_PASS}".clearKey()),
             connections = form["${prefix}${SUFFIX_CONNECTIONS}"].orEmpty(),
+            quotaGb = form["${prefix}${SUFFIX_QUOTA_GB}"].orEmpty(),
             enabled = form.booleanOrNull("${prefix}${SUFFIX_ENABLED}") ?: true,
         )
     }
@@ -210,6 +213,7 @@ private val BLOCK_FORM_SUFFIXES = listOf(
     SUFFIX_USER,
     SUFFIX_PASS,
     SUFFIX_CONNECTIONS,
+    SUFFIX_QUOTA_GB,
     SUFFIX_ENABLED,
     SUFFIX_SOURCE_SLOT,
 ).joinToString("|")

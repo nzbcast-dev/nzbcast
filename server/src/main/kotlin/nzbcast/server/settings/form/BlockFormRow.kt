@@ -11,5 +11,9 @@ internal data class BlockFormRow(
     val password: String = "",
     val clearPassword: Boolean = false,
     val connections: String = "",
+    val quotaGb: String = "",
     val enabled: Boolean = true,
-)
+) {
+    val isActive: Boolean
+        get() = enabled && host.isNotBlank()
+}

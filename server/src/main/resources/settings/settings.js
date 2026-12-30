@@ -812,9 +812,62 @@
     });
   }
 
+  function renderBlockUsageReset(textElement, badgeElement, data) {
+    if (textElement && data.usageText) textElement.textContent = data.usageText;
+    if (badgeElement) badgeElement.hidden = true;
+
+    var telemetrySub = document.getElementById('telemetry-block-sub');
+    if (telemetrySub && data.telemetrySub) telemetrySub.textContent = data.telemetrySub;
+
+    var telemetryDot = document.getElementById('telemetry-block-dot');
+    if (telemetryDot) {
+      telemetryDot.hidden = !data.anyQuotaReached;
+      telemetryDot.className = data.anyQuotaReached ? 'status-dot is-error' : '';
+    }
+  }
+
+  function bindResetBlockUsageButtons() {
+    var buttons = Array.prototype.slice.call(document.querySelectorAll('[data-reset-block-usage]'));
+    buttons.forEach(function (button) {
+      button.addEventListener('click', function () {
+        var endpoint = button.dataset.resetBlockUsage;
+        if (!endpoint) return;
+
+        var container = button.closest('[data-block-usage]');
+        var textElement = container ? container.querySelector('[data-block-usage-text]') : null;
+        var badgeElement = container ? container.querySelector('[data-block-quota-badge]') : null;
+        var statusElement = container ? container.querySelector('[data-block-usage-status]') : null;
+
+        button.disabled = true;
+        if (statusElement) {
+          statusElement.hidden = true;
+          statusElement.textContent = '';
+        }
+
+        fetch(endpoint, { method: 'POST', cache: 'no-store' })
+          .then(function (response) {
+            if (!response.ok) throw new Error('HTTP ' + response.status);
+            return response.json();
+          })
+          .then(function (data) {
+            renderBlockUsageReset(textElement, badgeElement, data);
+          })
+          .catch(function () {
+            button.disabled = false;
+            if (statusElement) {
+              statusElement.hidden = false;
+              statusElement.className = 'test-result fail';
+              statusElement.textContent = 'Could not reset block usage.';
+            }
+          });
+      });
+    });
+  }
+
   bindHealthButtons();
   bindResetFailedButton();
   bindReleaseGroupClearButtons();
+  bindResetBlockUsageButtons();
 
   form.addEventListener('submit', function () {
     renumberIndexers();

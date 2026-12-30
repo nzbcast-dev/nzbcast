@@ -22,6 +22,7 @@ import kotlinx.html.submitInput
 import kotlinx.html.title
 import kotlinx.html.unsafe
 import nzbcast.server.logs.LOGS_SCRIPT
+import nzbcast.server.playback.BlockUsageSnapshot
 import nzbcast.server.settings.ROUTE_SETTINGS
 import nzbcast.server.settings.form.BlockFormRow
 import nzbcast.server.settings.form.IndexerFormRow
@@ -37,7 +38,7 @@ internal fun HTML.settingsPage(
     validation: SettingsValidationResult?,
     savedBanner: Boolean,
     indexerStatuses: Map<Int, IndexerStatus>,
-    blockArticleCounts: Map<Int, Long>,
+    blockUsage: Map<Int, BlockUsageSnapshot>,
     missing: List<String>,
     hasPassword: Boolean,
     configDir: String,
@@ -97,7 +98,7 @@ internal fun HTML.settingsPage(
                 indexers = indexers,
                 indexerStatuses = indexerStatuses,
                 blocks = blocks,
-                blockArticleCounts = blockArticleCounts,
+                blockUsage = blockUsage,
                 maintenance = maintenance,
             )
             div(SettingsHtml.Css.SETTINGS_LAYOUT) {
@@ -139,7 +140,7 @@ internal fun HTML.settingsPage(
                                 scalar = ::scalar,
                                 isChecked = ::isChecked,
                                 blocks = blocks,
-                                blockArticleCounts = blockArticleCounts,
+                                blockUsage = blockUsage,
                                 validation = validation,
                             )
                             accessPanel(

@@ -42,7 +42,7 @@ class SettingsValidationTest {
         without.forEach { base.remove(it) }
         base.putAll(overrides)
         return Parameters.build {
-            base.forEach { (key, values) ->
+            base.forEach { [key, values] ->
                 appendAll(
                     name = key,
                     values = values,
@@ -193,6 +193,7 @@ class SettingsValidationTest {
                 "USENET_BLOCK_1_HOST" to listOf("block.example.com:563"),
                 "USENET_BLOCK_1_PORT" to listOf("0"),
                 "USENET_BLOCK_1_CONNECTIONS" to listOf("201"),
+                "USENET_BLOCK_1_QUOTA_GB" to listOf("0"),
             ),
         )
         val result = validateSettingsForm(
@@ -207,6 +208,7 @@ class SettingsValidationTest {
         assertTrue(result.errorsForField("USENET_BLOCK_1_HOST").isNotEmpty())
         assertTrue(result.errorsForField("USENET_BLOCK_1_PORT").isNotEmpty())
         assertTrue(result.errorsForField("USENET_BLOCK_1_CONNECTIONS").isNotEmpty())
+        assertTrue(result.errorsForField("USENET_BLOCK_1_QUOTA_GB").isNotEmpty())
     }
 
     @Test
@@ -419,6 +421,7 @@ class SettingsValidationTest {
                 "USENET_BLOCK_2_TLS" to listOf("false"),
                 "USENET_BLOCK_2_PASS" to listOf(""),
                 "CLEAR_USENET_BLOCK_2_PASS" to listOf("true"),
+                "USENET_BLOCK_2_QUOTA_GB" to listOf("250"),
                 "USENET_BLOCK_2_ENABLED" to CHECKED_CHECKBOX_VALUES,
             ),
         )
@@ -444,9 +447,14 @@ class SettingsValidationTest {
             expected = "false",
             actual = updated["USENET_BLOCK_1_TLS"],
         )
+        assertEquals(
+            expected = "250",
+            actual = updated["USENET_BLOCK_1_QUOTA_GB"],
+        )
         assertNull(updated["USENET_BLOCK_1_PASS"])
         assertNull(updated["USENET_BLOCK_2_HOST"])
         assertNull(updated["USENET_BLOCK_2_PASS"])
+        assertNull(updated["USENET_BLOCK_2_QUOTA_GB"])
 
         // Removing the last block server clears all USENET_BLOCK_* keys.
         val noBlocksForm = validFullForm()

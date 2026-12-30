@@ -29,6 +29,7 @@ import nzbcast.server.settings.SUFFIX_HOST
 import nzbcast.server.settings.SUFFIX_NAME
 import nzbcast.server.settings.SUFFIX_PASS
 import nzbcast.server.settings.SUFFIX_PORT
+import nzbcast.server.settings.SUFFIX_QUOTA_GB
 import nzbcast.server.settings.SUFFIX_SOURCE_SLOT
 import nzbcast.server.settings.SUFFIX_TIMEOUT
 import nzbcast.server.settings.SUFFIX_TLS
@@ -93,6 +94,7 @@ internal val SETTINGS_CLIENT_CONFIG_JSON: String by lazy {
                 SUFFIX_USER,
                 SUFFIX_PASS,
                 SUFFIX_CONNECTIONS,
+                SUFFIX_QUOTA_GB,
                 SUFFIX_ENABLED,
             ),
             limits = SettingsClientConfig.Limits(

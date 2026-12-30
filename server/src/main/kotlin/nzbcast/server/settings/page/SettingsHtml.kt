@@ -84,6 +84,7 @@ internal object SettingsHtml {
         const val HEALTH_LABEL = "health-label"
         const val HEALTH_ICON = "health-icon"
         const val BLOCK_USAGE = "block-usage"
+        const val BLOCK_USAGE_META = "block-usage-meta"
         const val SUBSECTION = "subsection"
         const val LOCK_LIST = "lock-list"
         const val LOCK_ROW = "lock-row"
@@ -151,6 +152,11 @@ internal object SettingsHtml {
         const val DATA_HEALTH_ICON = "data-health-icon"
         const val DATA_RESET_FAILED = "data-reset-failed"
         const val DATA_CLEAR_RELEASE_GROUPS = "data-clear-release-groups"
+        const val DATA_RESET_BLOCK_USAGE = "data-reset-block-usage"
+        const val DATA_BLOCK_USAGE = "data-block-usage"
+        const val DATA_BLOCK_USAGE_TEXT = "data-block-usage-text"
+        const val DATA_BLOCK_USAGE_STATUS = "data-block-usage-status"
+        const val DATA_BLOCK_QUOTA_BADGE = "data-block-quota-badge"
     }
 
     object Id {
@@ -173,6 +179,8 @@ internal object SettingsHtml {
         const val TEST_RESULT_USENET_PRIMARY = "test-result-usenet-primary"
         const val TELEMETRY_FAILED_VALUE = "telemetry-failed-value"
         const val TELEMETRY_FAILED_SUB = "telemetry-failed-sub"
+        const val TELEMETRY_BLOCK_SUB = "telemetry-block-sub"
+        const val TELEMETRY_BLOCK_DOT = "telemetry-block-dot"
         const val FAILED_COUNTS = "failed-counts"
         const val RESET_FAILED = "reset-failed"
         const val RESET_FAILED_STATUS = "reset-failed-status"

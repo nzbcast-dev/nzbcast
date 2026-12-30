@@ -47,6 +47,7 @@ import nzbcast.server.settings.SUFFIX_HOST
 import nzbcast.server.settings.SUFFIX_NAME
 import nzbcast.server.settings.SUFFIX_PASS
 import nzbcast.server.settings.SUFFIX_PORT
+import nzbcast.server.settings.SUFFIX_QUOTA_GB
 import nzbcast.server.settings.SUFFIX_TIMEOUT
 import nzbcast.server.settings.SUFFIX_TLS
 import nzbcast.server.settings.SUFFIX_URL
@@ -226,6 +227,7 @@ private fun writeBlockRow(
     values["${prefix}${SUFFIX_TLS}"] = row.tls.toString()
     row.username.clean().takeIf { it.isNotEmpty() }?.let { values["${prefix}${SUFFIX_USER}"] = it }
     row.connections.clean().takeIf { it.isNotEmpty() }?.let { values["${prefix}${SUFFIX_CONNECTIONS}"] = it }
+    row.quotaGb.clean().takeIf { it.isNotEmpty() }?.let { values["${prefix}${SUFFIX_QUOTA_GB}"] = it }
     values["${prefix}${SUFFIX_ENABLED}"] = row.enabled.toString()
 
     val password = resolveTargetBoundSecret(
@@ -331,6 +333,7 @@ private val BLOCK_PERSISTED_SUFFIXES = listOf(
     SUFFIX_USER,
     SUFFIX_PASS,
     SUFFIX_CONNECTIONS,
+    SUFFIX_QUOTA_GB,
     SUFFIX_ENABLED,
 ).joinToString("|")
 

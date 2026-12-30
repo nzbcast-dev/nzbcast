@@ -29,11 +29,13 @@ import nzbcast.server.settings.KEY_USENET_PASS
 import nzbcast.server.settings.KEY_USENET_PORT
 import nzbcast.server.settings.KEY_USENET_USER
 import nzbcast.server.settings.MAX_AGE_CAP_DAYS
+import nzbcast.server.settings.MAX_BLOCK_QUOTA_GB
 import nzbcast.server.settings.MAX_CONNECTIONS
 import nzbcast.server.settings.MAX_INDEXER_TIMEOUT_SECONDS
 import nzbcast.server.settings.MAX_PORT
 import nzbcast.server.settings.MAX_SIZE_CAP_GB
 import nzbcast.server.settings.MIN_AGE_CAP_DAYS
+import nzbcast.server.settings.MIN_BLOCK_QUOTA_GB
 import nzbcast.server.settings.MIN_CONNECTIONS
 import nzbcast.server.settings.MIN_INDEXER_TIMEOUT_SECONDS
 import nzbcast.server.settings.MIN_PORT
@@ -45,6 +47,7 @@ import nzbcast.server.settings.SUFFIX_HOST
 import nzbcast.server.settings.SUFFIX_NAME
 import nzbcast.server.settings.SUFFIX_PASS
 import nzbcast.server.settings.SUFFIX_PORT
+import nzbcast.server.settings.SUFFIX_QUOTA_GB
 import nzbcast.server.settings.SUFFIX_TIMEOUT
 import nzbcast.server.settings.SUFFIX_URL
 import nzbcast.server.settings.SUFFIX_USER
@@ -594,6 +597,14 @@ internal object SettingsValidator {
             section = SettingsSection.USENET,
             label = "Connections",
             range = MIN_CONNECTIONS..MAX_CONNECTIONS,
+            errors = errors,
+        )
+        validateIntRange(
+            rawValue = row.quotaGb,
+            field = "${prefix}${SUFFIX_QUOTA_GB}",
+            section = SettingsSection.USENET,
+            label = "Quota (GB)",
+            range = MIN_BLOCK_QUOTA_GB..MAX_BLOCK_QUOTA_GB,
             errors = errors,
         )
     }

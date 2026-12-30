@@ -143,7 +143,8 @@ USENET_USER=...
 USENET_PASS=...
 USENET_CONNECTIONS=20         # optional, default 20
 USENET_BLOCK_1_HOST=...       # optional block account for missing articles (also _PORT, _TLS, _USER, _PASS,
-                              # _CONNECTIONS [default 10], _ENABLED [default true]; add _2, _3, ... for more)
+                              # _CONNECTIONS [default 10], _QUOTA_GB [optional cap], _ENABLED [default true];
+                              # add _2, _3, ... for more)
 OMDB_API_KEY=...              # optional, Rotten Tomatoes scores
 NZBCAST_PASSWORD=...          # set on first run via /settings
 NZBCAST_LANGUAGE=en           # optional, audio language (omit for each title's original language)
@@ -180,8 +181,8 @@ NZBCAST_LOG_REQUESTS=true     # optional, log every HTTP request with auth token
 NZBCAST_HOSTNAMES=...         # optional, extra allowed Host headers (comma- or space-separated)
 ```
 
-`library.db` stores watch progress, Favorites, client preferences, cached ratings, and failed releases. `secret.key`
-signs client auth tokens; delete it to sign every app out.
+`library.db` stores watch progress, Favorites, client preferences, cached ratings, block usage, and failed releases.
+`secret.key` signs client auth tokens; delete it to sign every app out.
 
 ## Building from source
 

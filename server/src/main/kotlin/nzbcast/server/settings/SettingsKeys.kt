@@ -19,6 +19,7 @@ internal const val SUFFIX_TLS = "TLS"
 internal const val SUFFIX_USER = "USER"
 internal const val SUFFIX_PASS = "PASS"
 internal const val SUFFIX_CONNECTIONS = "CONNECTIONS"
+internal const val SUFFIX_QUOTA_GB = "QUOTA_GB"
 
 internal const val DEFAULT_USENET_PORT = 563
 internal const val PLAIN_NNTP_PORT = 119
@@ -35,6 +36,8 @@ internal const val MIN_SIZE_CAP_GB = 1
 internal const val MAX_SIZE_CAP_GB = 500
 internal const val MIN_AGE_CAP_DAYS = 1
 internal const val MAX_AGE_CAP_DAYS = 5000
+internal const val MIN_BLOCK_QUOTA_GB = 1
+internal const val MAX_BLOCK_QUOTA_GB = 100_000
 
 internal const val KEY_TMDB_READ_TOKEN = "TMDB_READ_TOKEN"
 internal const val KEY_OMDB_API_KEY = "OMDB_API_KEY"

@@ -12,6 +12,7 @@ import kotlin.io.path.writeText
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SettingsTest {
@@ -226,6 +227,7 @@ class SettingsTest {
                 "USENET_BLOCK_1_HOST" to "block1.example.com",
                 "USENET_BLOCK_1_PORT" to "119",
                 "USENET_BLOCK_1_TLS" to "true",
+                "USENET_BLOCK_1_QUOTA_GB" to "500",
                 "USENET_BLOCK_2_HOST" to "block2.example.com",
                 "USENET_BLOCK_2_ENABLED" to "false",
                 "USENET_BLOCK_3_HOST" to "block3.example.com",
@@ -248,6 +250,14 @@ class SettingsTest {
         )
         assertTrue(settings.usenetBlocks[0].server.tls)
         assertEquals(
+            expected = 500,
+            actual = settings.usenetBlocks[0].quotaGb,
+        )
+        assertEquals(
+            expected = 500_000_000_000L,
+            actual = settings.usenetBlocks[0].quotaBytes,
+        )
+        assertEquals(
             expected = 3,
             actual = settings.usenetBlocks[1].slot,
         )
@@ -256,6 +266,7 @@ class SettingsTest {
             actual = settings.usenetBlocks[1].server.host,
         )
         assertFalse(settings.usenetBlocks[1].server.tls)
+        assertNull(settings.usenetBlocks[1].quotaGb)
     }
 
     @Test
