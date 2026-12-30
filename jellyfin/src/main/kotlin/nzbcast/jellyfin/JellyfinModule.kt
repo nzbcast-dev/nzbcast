@@ -1,6 +1,7 @@
 package nzbcast.jellyfin
 
 import nzbcast.jellyfin.browse.browseModule
+import nzbcast.jellyfin.client.ClientCapabilitiesStore
 import nzbcast.jellyfin.client.ClientRoutes
 import nzbcast.jellyfin.items.images.ItemImages
 import nzbcast.jellyfin.playback.PlaybackCoordinator
@@ -19,6 +20,7 @@ val jellyfinModule: Module = module {
     includes(browseModule)
 
     singleOf(::ItemImages)
+    singleOf(::ClientCapabilitiesStore)
     single { PlaybackSessions(core = get()) }
     singleOf(::PlaybackCoordinator)
     singleOf(::UserMarks)

@@ -19,9 +19,11 @@ import nzbcast.jellyfin.title
 import nzbcast.jellyfin.titleKey
 import nzbcast.shared.catalog.TitleSummary
 import nzbcast.shared.library.ProgressReport
+import nzbcast.shared.playback.ClientCapabilities
 import nzbcast.shared.playback.PlayRequest
 import nzbcast.shared.playback.PlayResult
 import nzbcast.shared.playback.PlayTarget
+import nzbcast.shared.playback.Source
 
 private val logger = KotlinLogging.logger {}
 private const val MAX_REJECTED_RELEASES = 5
@@ -44,8 +46,12 @@ internal class PlaybackCoordinator(
         itemId: String,
         target: PlayTarget,
         runTimeTicks: Long?,
+        client: ClientCapabilities = ClientCapabilities.NONE,
     ): List<MediaSourceInfo>? {
-        val ranked = (core.sources(target) as? Outcome.Ok)?.value
+        val ranked = rankedSources(
+            target = target,
+            client = client,
+        )
             ?.filterNot { it.previouslyFailed }
             ?.take(MAX_DETAIL_SOURCES)
             ?: return null
@@ -74,6 +80,7 @@ internal class PlaybackCoordinator(
         itemId: String,
         target: PlayTarget,
         requestedMediaSourceId: String? = null,
+        client: ClientCapabilities = ClientCapabilities.NONE,
     ): PlaybackInfoResponse? {
         val requestedSourceId = requestedMediaSourceId?.let {
             sessions.sourceIdFor(
@@ -88,7 +95,10 @@ internal class PlaybackCoordinator(
                 sourceId = requestedSourceId,
             )
         } else {
-            playable(target)
+            playable(
+                target = target,
+                client = client,
+            )
         } ?: return null
 
         sessions.recordChapters(
@@ -113,6 +123,7 @@ internal class PlaybackCoordinator(
             target = target,
             activeSourceId = release.sourceId,
             runTimeTicks = activeSource.runTimeTicks,
+            client = client,
         )
 
         return PlaybackInfoResponse(
@@ -128,6 +139,7 @@ internal class PlaybackCoordinator(
     suspend fun resolveStreamPath(
         target: PlayTarget,
         requestedMediaSourceId: String? = null,
+        client: ClientCapabilities = ClientCapabilities.NONE,
     ): String? {
         val active = sessions.active(target)
         if (requestedMediaSourceId != null && active?.mediaSourceId == requestedMediaSourceId) {
@@ -146,7 +158,10 @@ internal class PlaybackCoordinator(
                 sourceId = requestedSourceId,
             )
         } else {
-            ensureStream(target)
+            ensureStream(
+                target = target,
+                client = client,
+            )
         } ?: return null
 
         return core.streamPath(stream.streamId)
@@ -210,8 +225,14 @@ internal class PlaybackCoordinator(
      * A release of [target] that plays with the audio and subtitles the settings ask for; null when none does. One that
      * ffprobe cannot read, or that lacks those tracks, is marked failed and the next one tried, a few times at most.
      */
-    internal suspend fun playable(target: PlayTarget): PlayableRelease? {
-        var active = ensureStream(target) ?: return null
+    internal suspend fun playable(
+        target: PlayTarget,
+        client: ClientCapabilities = ClientCapabilities.NONE,
+    ): PlayableRelease? {
+        var active = ensureStream(
+            target = target,
+            client = client,
+        ) ?: return null
 
         for (rejected in 0..MAX_REJECTED_RELEASES) {
             val media = core.probe(active.streamId)
@@ -243,6 +264,7 @@ internal class PlaybackCoordinator(
             active = replace(
                 target = target,
                 failedStreamId = active.streamId,
+                client = client,
             ) ?: return null
         }
 
@@ -316,13 +338,21 @@ internal class PlaybackCoordinator(
     private suspend fun isAnimeEpisode(target: PlayTarget): Boolean =
         target is PlayTarget.Episode && core.title(target.titleKey())?.anime == true
 
-    internal suspend fun ensureStream(target: PlayTarget): ActiveStream? = sessions.withTargetLock(target) {
+    /**
+     * Returns the already-active stream for [target] when one is open (shared across clients playing the same title),
+     * or starts a new stream ranked for [client].
+     */
+    internal suspend fun ensureStream(
+        target: PlayTarget,
+        client: ClientCapabilities = ClientCapabilities.NONE,
+    ): ActiveStream? = sessions.withTargetLock(target) {
         sessions.active(target)?.let { return@withTargetLock it }
         val detail = core.title(target.titleKey())
         start(
             request = PlayRequest(
                 target = target,
                 preferredSourceId = detail?.resume?.takeIf { it.target == target }?.sourceId,
+                client = client,
             ),
             title = detail?.summary,
         )
@@ -331,6 +361,7 @@ internal class PlaybackCoordinator(
     internal suspend fun replace(
         target: PlayTarget,
         failedStreamId: String? = null,
+        client: ClientCapabilities = ClientCapabilities.NONE,
     ): ActiveStream? = sessions.withTargetLock(target) {
         val current = sessions.active(target)
         if (failedStreamId != null && current != null && current.streamId != failedStreamId) {
@@ -344,6 +375,7 @@ internal class PlaybackCoordinator(
             request = PlayRequest(
                 target = target,
                 failedSourceId = previous?.sourceId,
+                client = client,
             ),
             title = title,
         )
@@ -393,8 +425,12 @@ internal class PlaybackCoordinator(
         target: PlayTarget,
         activeSourceId: String,
         runTimeTicks: Long?,
+        client: ClientCapabilities,
     ): List<MediaSourceInfo> {
-        val ranked = (core.sources(target) as? Outcome.Ok)?.value
+        val ranked = rankedSources(
+            target = target,
+            client = client,
+        )
             ?.filterNot { it.previouslyFailed || it.id == activeSourceId }
             ?.take(MAX_EXPOSED_SOURCES - 1)
             .orEmpty()
@@ -413,4 +449,14 @@ internal class PlaybackCoordinator(
             )
         }
     }
+
+    private suspend fun rankedSources(
+        target: PlayTarget,
+        client: ClientCapabilities,
+    ): List<Source>? = (
+        core.sources(
+            target = target,
+            client = client,
+        ) as? Outcome.Ok
+    )?.value
 }

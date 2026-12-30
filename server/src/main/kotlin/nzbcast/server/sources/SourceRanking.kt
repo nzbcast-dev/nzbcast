@@ -1,8 +1,12 @@
 package nzbcast.server.sources
 
+import nzbcast.shared.playback.ClientCapabilities
 import nzbcast.shared.playback.Source
 import java.time.Duration
 import java.time.ZonedDateTime
+
+private const val BITS_PER_BYTE = 8L
+private const val SECONDS_PER_MINUTE = 60L
 
 private val RESOLUTION = Regex("""(?i)\b(2160|1080|720|576|480)[pi]\b""")
 
@@ -53,9 +57,10 @@ internal fun tagSection(title: String): String = TITLE_END.find(title)
  * Drops releases dubbed into a language other than [language] (null: one release names never mark, so any dub) and
  * releases from groups in [ranking].blockedGroups, then orders the rest best first: not previously failed, matching
  * [preferredReleaseGroup] when set, in [language] only, untagged too when [untaggedFits], then multi-language, then
- * other untagged; resolution by [ranking].maxQuality; size and age caps (soft-demoted); HDR, REMUX, and codec
- * preferences; global [ranking].preferredGroups; then newest, since older posts are likelier to have expired or
- * missing articles.
+ * other untagged; supported video codecs then bitrate ceiling from [client] (soft-demoted, preferring the lightest
+ * stream when every release exceeds the cap, when [runtimeMinutes] is known); resolution by [ranking].maxQuality; size
+ * and age caps (soft-demoted); HDR, REMUX, and codec preferences; global [ranking].preferredGroups; then newest, since
+ * older posts are likelier to have expired or missing articles.
  */
 internal fun rankSources(
     items: List<NewznabItem>,
@@ -65,6 +70,8 @@ internal fun rankSources(
     untaggedFits: Boolean,
     preferredReleaseGroup: String? = null,
     ranking: RankingPreferences = RankingPreferences.DEFAULT,
+    client: ClientCapabilities = ClientCapabilities.NONE,
+    runtimeMinutes: Int? = null,
 ): List<Source> {
     val preferred = preferredReleaseGroup?.trim()?.lowercase()?.ifEmpty { null }
     return items
@@ -87,6 +94,10 @@ internal fun rankSources(
                 source = source,
                 tags = languageTags,
                 attributes = parseReleaseAttributes(rawTags),
+                estimatedBitrateBps = estimatedBitrateBps(
+                    sizeBytes = source.sizeBytes,
+                    runtimeMinutes = runtimeMinutes,
+                ),
             )
         }
         .filterNot { NOT_ONE_VIDEO.containsMatchIn(it.tags) }
@@ -107,6 +118,16 @@ internal fun rankSources(
                         untaggedFits = untaggedFits,
                     )
                 }
+                .thenBy { client.isUnsupportedCodec(it.attributes.codec) }
+                .thenBy { client.exceedsMaxBitrate(it.estimatedBitrateBps) }
+                .thenBy {
+                    // When every release exceeds the cap, prefer the lightest stream instead of the heaviest.
+                    if (client.exceedsMaxBitrate(it.estimatedBitrateBps)) {
+                        it.estimatedBitrateBps ?: Long.MAX_VALUE
+                    } else {
+                        0L
+                    }
+                }
                 .thenBy { ranking.maxQuality.rank(it.source.resolution) }
                 .thenBy { ranking.exceedsMaxSize(it.source.sizeBytes) }
                 .thenBy { ranking.exceedsMaxAge(it.source.ageDays) }
@@ -124,10 +145,21 @@ internal fun rankSources(
         .map { it.source }
 }
 
+/** Average release bitrate in bits/sec from [sizeBytes] and [runtimeMinutes], or null when either is unknown. */
+internal fun estimatedBitrateBps(
+    sizeBytes: Long,
+    runtimeMinutes: Int?,
+): Long? {
+    val minutes = runtimeMinutes?.takeIf { it > 0 } ?: return null
+    if (sizeBytes <= 0L) return null
+    return (sizeBytes * BITS_PER_BYTE) / (minutes * SECONDS_PER_MINUTE)
+}
+
 private class RankedCandidate(
     val source: Source,
     val tags: String,
     val attributes: ReleaseAttributes,
+    val estimatedBitrateBps: Long?,
 )
 
 /**

@@ -6,6 +6,8 @@ import io.ktor.server.routing.Route
 import nzbcast.api.NzbCore
 import nzbcast.jellyfin.ItemRef
 import nzbcast.jellyfin.browse.query.itemsQuery
+import nzbcast.jellyfin.client.ClientCapabilitiesStore
+import nzbcast.jellyfin.client.resolveCapabilities
 import nzbcast.jellyfin.http.JellyfinPath
 import nzbcast.jellyfin.http.JellyfinQuery
 import nzbcast.jellyfin.http.jellyfinGet
@@ -26,6 +28,7 @@ import nzbcast.jellyfin.playTarget
 import nzbcast.jellyfin.playback.PlaybackCoordinator
 import nzbcast.shared.catalog.MediaType
 import nzbcast.shared.catalog.TrendingList
+import nzbcast.shared.playback.ClientCapabilities
 
 /**
  * Listing and opening items: libraries, filters, latest, one item and its ancestors. Paths come in two forms, with and
@@ -37,6 +40,7 @@ internal class LibraryRoutes(
     private val catalog: BrowseCatalog,
     private val titles: TitleLists,
     private val playback: PlaybackCoordinator,
+    private val capabilities: ClientCapabilitiesStore,
 ) {
     fun mount(route: Route) = with(route) {
         for (prefix in listOf("", JellyfinPath.USERS_PREFIX)) {
@@ -66,8 +70,9 @@ internal class LibraryRoutes(
             jellyfinGet("$prefix${BrowsePath.ITEM}") {
                 val ref = itemRef(call.parameters[JellyfinPath.PARAM_ITEM_ID].orEmpty())
                     ?: return@jellyfinGet call.respond(HttpStatusCode.NotFound)
+                val client = call.resolveCapabilities(capabilities)
 
-                when (val lookup = itemDetail(ref)) {
+                when (val lookup = itemDetail(ref = ref, client = client)) {
                     is ItemLookup.Found -> call.respondJellyfin<JellyfinItem>(lookup.item)
                     ItemLookup.Missing -> call.respond(HttpStatusCode.NotFound)
                     ItemLookup.Unavailable -> call.respondUnavailable()
@@ -139,13 +144,21 @@ internal class LibraryRoutes(
         }
     }
 
-    internal suspend fun itemDetail(ref: ItemRef): ItemLookup = when (val lookup = catalog.item(ref)) {
+    internal suspend fun itemDetail(
+        ref: ItemRef,
+        client: ClientCapabilities = ClientCapabilities.NONE,
+    ): ItemLookup = when (val lookup = catalog.item(ref)) {
         is ItemLookup.Found -> {
             // A season with no episodes is not listed, so it does not open either.
             if ((lookup.item as? SeasonItem)?.childCount == 0) {
                 ItemLookup.Missing
             } else {
-                ItemLookup.Found(lookup.item.withPlaybackData(ref))
+                ItemLookup.Found(
+                    lookup.item.withPlaybackData(
+                        ref = ref,
+                        client = client,
+                    ),
+                )
             }
         }
         ItemLookup.Missing -> ItemLookup.Missing
@@ -188,7 +201,10 @@ internal class LibraryRoutes(
         return kept
     }
 
-    private suspend fun JellyfinItem.withPlaybackData(ref: ItemRef): JellyfinItem {
+    private suspend fun JellyfinItem.withPlaybackData(
+        ref: ItemRef,
+        client: ClientCapabilities,
+    ): JellyfinItem {
         val target = ref.playTarget() ?: return this
         val chapters = playback.probedChapters(target).toChapterInfos().ifEmpty { null }
         return when (this) {
@@ -197,6 +213,7 @@ internal class LibraryRoutes(
                     itemId = id,
                     target = target,
                     runTimeTicks = runTimeTicks,
+                    client = client,
                 ) ?: mediaSources,
                 chapters = chapters,
             )
@@ -205,6 +222,7 @@ internal class LibraryRoutes(
                     itemId = id,
                     target = target,
                     runTimeTicks = runTimeTicks,
+                    client = client,
                 ) ?: mediaSources,
                 chapters = chapters,
             )

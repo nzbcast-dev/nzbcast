@@ -14,7 +14,10 @@ import kotlin.test.assertTrue
 class ClientRoutesTest {
     @Test
     fun `display preferences return defaults when nothing is saved`() = runTest {
-        val routes = ClientRoutes(FakeCore())
+        val routes = ClientRoutes(
+            core = FakeCore(),
+            capabilities = ClientCapabilitiesStore(),
+        )
 
         val prefs = routes.displayPreferences(
             id = "usersettings",
@@ -35,7 +38,10 @@ class ClientRoutesTest {
     @Test
     fun `display preferences persist per id and client without clobbering other clients`() = runTest {
         val core = FakeCore()
-        val routes = ClientRoutes(core)
+        val routes = ClientRoutes(
+            core = core,
+            capabilities = ClientCapabilitiesStore(),
+        )
 
         routes.saveDisplayPreferences(
             id = "usersettings",
@@ -94,7 +100,10 @@ class ClientRoutesTest {
         val core = FakeCore().apply {
             displayPreferencesByKey["usersettings" to "emby"] = "{not valid json"
         }
-        val routes = ClientRoutes(core)
+        val routes = ClientRoutes(
+            core = core,
+            capabilities = ClientCapabilitiesStore(),
+        )
 
         val prefs = routes.displayPreferences(
             id = "usersettings",
@@ -111,7 +120,10 @@ class ClientRoutesTest {
     fun `display preferences decode Jellyfin payloads with null SortBy, null CustomPrefs values, and ViewType`() =
         runTest {
             val core = FakeCore()
-            val routes = ClientRoutes(core)
+            val routes = ClientRoutes(
+                core = core,
+                capabilities = ClientCapabilitiesStore(),
+            )
             val incoming = JellyfinJson.decodeFromString<DisplayPreferences>(
                 """
                 {

@@ -17,6 +17,7 @@ import nzbcast.server.instantTicker
 import nzbcast.server.library.FailedReleaseStore
 import nzbcast.server.library.SeriesReleaseGroupStore
 import nzbcast.server.logs.redactedMessage
+import nzbcast.shared.playback.ClientCapabilities
 import nzbcast.shared.playback.PlayTarget
 import nzbcast.shared.playback.Source
 import java.time.Instant
@@ -61,10 +62,11 @@ class SourceService(
         .expireAfterAccess(ITEMS_BY_ID_TTL)
         .build<PlayTarget, String>()
 
-    /** An indexer search for a title or episode, with TMDB's code for the language it was made in. */
+    /** An indexer search for a title or episode, with TMDB's code for the language it was made in and runtime. */
     private class Search(
         val items: List<NewznabItem>,
         val originalLanguage: String?,
+        val runtimeMinutes: Int?,
     )
 
     /** Carries [unavailable] out of the cache loader without a stack trace, since Caffeine logs failed async loads. */
@@ -72,7 +74,10 @@ class SourceService(
         val unavailable: Outcome.Unavailable,
     ) : Exception(null, null, false, false)
 
-    suspend fun sources(target: PlayTarget): Outcome<List<Source>> {
+    suspend fun sources(
+        target: PlayTarget,
+        client: ClientCapabilities = ClientCapabilities.NONE,
+    ): Outcome<List<Source>> {
         val search = when (val outcome = cachedSearch(target)) {
             is Outcome.Ok -> outcome.value
             is Outcome.Unavailable -> return outcome
@@ -95,6 +100,8 @@ class SourceService(
                 untaggedFits = preferredLanguage == null || preferredLanguage.code == original,
                 preferredReleaseGroup = preferredGroup,
                 ranking = ranking,
+                client = client,
+                runtimeMinutes = search.runtimeMinutes,
             ),
         )
     }
@@ -209,10 +216,16 @@ class SourceService(
         }
 
         detail.originalLanguage?.let { originalLanguages.put(target, it) }
+        val runtimeMinutes = when (target) {
+            is PlayTarget.Movie -> detail.runtime?.takeIf { it > 0 }
+            is PlayTarget.Episode -> detail.episodeRunTime.firstOrNull { it > 0 }
+        }
+
         return Outcome.Ok(
             Search(
                 items = items,
                 originalLanguage = detail.originalLanguage,
+                runtimeMinutes = runtimeMinutes,
             ),
         )
     }
@@ -263,6 +276,27 @@ class SourceService(
             }
             mergeResults(rounds)
         }
+    }
+
+    /**
+     * Whether [source] fits [client]'s supported video codecs and bitrate ceiling (using the cached runtime for
+     * [target] when known). Used so a resume point from an unrestricted device does not force an incompatible release
+     * onto a constrained client.
+     */
+    suspend fun fitsClient(
+        target: PlayTarget,
+        source: Source,
+        client: ClientCapabilities,
+    ): Boolean {
+        if (client == ClientCapabilities.NONE) return true
+        val attributes = parseReleaseAttributes(tagSection(source.releaseName))
+        if (client.isUnsupportedCodec(attributes.codec)) return false
+
+        val bitrate = estimatedBitrateBps(
+            sizeBytes = source.sizeBytes,
+            runtimeMinutes = searchCache.getIfPresent(target)?.runtimeMinutes,
+        )
+        return !client.exceedsMaxBitrate(bitrate)
     }
 
     /**

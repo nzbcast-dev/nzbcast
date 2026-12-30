@@ -10,6 +10,7 @@ import nzbcast.api.TrackChoice
 import nzbcast.jellyfin.FakeCore
 import nzbcast.jellyfin.ItemRef
 import nzbcast.jellyfin.browse.query.ItemsQuery
+import nzbcast.jellyfin.client.ClientCapabilitiesStore
 import nzbcast.jellyfin.id
 import nzbcast.jellyfin.items.ChapterInfo
 import nzbcast.jellyfin.items.EpisodeItem
@@ -55,6 +56,7 @@ class LibraryRoutesTest {
             core = core,
             sessions = sessions,
         ),
+        capabilities = ClientCapabilitiesStore(),
     )
 
     @Test

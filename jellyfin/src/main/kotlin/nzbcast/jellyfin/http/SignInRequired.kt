@@ -141,6 +141,30 @@ internal fun jellyfinToken(
 }
 
 /**
+ * Stable per-device key for caching client capabilities: the `DeviceId` from `Authorization` / `X-Emby-Authorization`
+ * or the `DeviceId` query parameter. Returns null when absent rather than falling back to the shared password token.
+ */
+internal fun jellyfinClientKey(
+    headers: Headers,
+    query: Parameters,
+): String? {
+    listOf(JellyfinHeader.AUTHORIZATION, JellyfinHeader.EMBY_AUTHORIZATION).forEach { name ->
+        headers[name]
+            ?.let {
+                mediaBrowserField(
+                    header = it,
+                    name = JellyfinHeader.DEVICE_ID_FIELD,
+                )
+            }
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+            ?.let { return it }
+    }
+
+    return query.firstIgnoreCase(JellyfinQuery.DEVICE_ID)?.trim()?.takeIf { it.isNotEmpty() }
+}
+
+/**
  * A field of an `Authorization: MediaBrowser ...` header, such as Token or DeviceId. Clients quote the values
  * (`Token="abc"`) or not (Swiftfin 1.7: `Token=abc`), and Jellyfin reads the names in any case.
  */

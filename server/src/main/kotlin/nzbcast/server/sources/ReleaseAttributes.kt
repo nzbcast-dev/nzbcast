@@ -1,5 +1,7 @@
 package nzbcast.server.sources
 
+import nzbcast.shared.playback.VideoCodec
+
 private val DOLBY_VISION = Regex("""(?i)\b(DV|DoVi|Dolby[ ._-]?Vision)\b""")
 private val HDR = Regex("""(?i)\b(HDR10(P|Plus)?|HDR|HLG)\b""")
 private val REMUX = Regex("""(?i)\b\w*REMUX\b""")

@@ -1,5 +1,7 @@
 package nzbcast.server.sources
 
+import nzbcast.shared.playback.VideoCodec
+
 /** Video codec preference when ranking releases (NZBCAST_CODEC_PREFERENCE). */
 enum class CodecPreference(
     val code: String,

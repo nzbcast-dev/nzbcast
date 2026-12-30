@@ -13,6 +13,7 @@ import nzbcast.shared.catalog.AnimeFilter
 import nzbcast.shared.catalog.EpisodeSummary
 import nzbcast.shared.catalog.Genre
 import nzbcast.shared.catalog.MediaType
+import nzbcast.shared.playback.ClientCapabilities
 import nzbcast.shared.playback.PlayRequest
 import nzbcast.shared.playback.PlayResult
 import nzbcast.shared.playback.PlayTarget
@@ -140,8 +141,15 @@ internal class FakeCore : NzbCore {
 
     override suspend fun continueWatching(): List<TitleSummary> = started
 
-    override suspend fun sources(target: PlayTarget): Outcome<List<Source>> =
-        Outcome.Ok(sourcesByTarget[target].orEmpty())
+    val sourceCalls = mutableListOf<Pair<PlayTarget, ClientCapabilities>>()
+
+    override suspend fun sources(
+        target: PlayTarget,
+        client: ClientCapabilities,
+    ): Outcome<List<Source>> {
+        sourceCalls += target to client
+        return Outcome.Ok(sourcesByTarget[target].orEmpty())
+    }
 
     override suspend fun play(request: PlayRequest): PlayResult {
         plays += request

@@ -1,5 +1,7 @@
 package nzbcast.server.sources
 
+import nzbcast.shared.playback.ClientCapabilities
+import nzbcast.shared.playback.VideoCodec
 import java.time.ZonedDateTime
 import kotlin.io.path.createTempFile
 import kotlin.io.path.writeText
@@ -441,6 +443,173 @@ class SourceParsingTest {
 
         assertEquals(
             expected = listOf("clamped", "pref-first", "pref-second", "other-new", "pref-wrong-res"),
+            actual = ranked.map { it.id },
+        )
+    }
+
+    @Test
+    fun `client max bitrate soft-demotes heavy releases below fitting lower resolutions and still falls back`() {
+        val mb = 1_000_000L
+        // 100 minutes = 6000 seconds -> 10 Mbps cap is 7500 MB.
+        val items = listOf(
+            item(
+                guid = "4k-heavy",
+                title = "Movie.2024.2160p.WEB-DL.x265-GroupA",
+                daysOld = 1,
+                sizeBytes = 30_000 * mb,
+            ),
+            item(
+                guid = "1080p-fits",
+                title = "Movie.2024.1080p.WEB-DL.x265-GroupB",
+                daysOld = 2,
+                sizeBytes = 6_000 * mb,
+            ),
+            item(
+                guid = "720p-fits",
+                title = "Movie.2024.720p.WEB-DL.x264-GroupC",
+                daysOld = 1,
+                sizeBytes = 2_000 * mb,
+            ),
+            item(
+                guid = "unknown-size",
+                title = "Movie.2024.1080p.WEB-DL.x265-GroupD",
+                daysOld = 5,
+                sizeBytes = 0,
+            ),
+        )
+
+        val capped = rankSources(
+            items = items,
+            failedIds = emptySet(),
+            now = now,
+            language = Language.ENGLISH,
+            untaggedFits = true,
+            ranking = RankingPreferences(maxQuality = MaxQuality.UHD_4K),
+            client = ClientCapabilities(maxBitrateBps = 10_000_000L),
+            runtimeMinutes = 100,
+        )
+
+        assertEquals(
+            expected = listOf("1080p-fits", "unknown-size", "720p-fits", "4k-heavy"),
+            actual = capped.map { it.id },
+        )
+
+        // When every release exceeds the cap, none are dropped and the lightest stream wins.
+        val veryTight = rankSources(
+            items = items.filter { it.sizeBytes > 0 },
+            failedIds = emptySet(),
+            now = now,
+            language = Language.ENGLISH,
+            untaggedFits = true,
+            ranking = RankingPreferences(maxQuality = MaxQuality.UHD_4K),
+            client = ClientCapabilities(maxBitrateBps = 500_000L),
+            runtimeMinutes = 100,
+        )
+
+        assertEquals(
+            expected = listOf("720p-fits", "1080p-fits", "4k-heavy"),
+            actual = veryTight.map { it.id },
+        )
+
+        // Unknown runtime leaves bitrate neutral.
+        val unknownRuntime = rankSources(
+            items = items.filter { it.sizeBytes > 0 },
+            failedIds = emptySet(),
+            now = now,
+            language = Language.ENGLISH,
+            untaggedFits = true,
+            ranking = RankingPreferences(maxQuality = MaxQuality.UHD_4K),
+            client = ClientCapabilities(maxBitrateBps = 10_000_000L),
+            runtimeMinutes = null,
+        )
+
+        assertEquals(
+            expected = listOf("4k-heavy", "1080p-fits", "720p-fits"),
+            actual = unknownRuntime.map { it.id },
+        )
+    }
+
+    @Test
+    fun `client unsupported codecs soft-demote above resolution while untagged codecs stay neutral`() {
+        val items = listOf(
+            item(guid = "4k-av1", title = "Movie.2024.2160p.WEB-DL.AV1-GroupA", daysOld = 1),
+            item(guid = "4k-hevc", title = "Movie.2024.2160p.WEB-DL.x265-GroupB", daysOld = 2),
+            item(guid = "1080p-h264", title = "Movie.2024.1080p.WEB-DL.x264-GroupC", daysOld = 3),
+            item(guid = "1080p-untagged", title = "Movie.2024.1080p.WEB-DL-GroupD", daysOld = 1),
+        )
+
+        val h264Only = rankSources(
+            items = items,
+            failedIds = emptySet(),
+            now = now,
+            language = Language.ENGLISH,
+            untaggedFits = true,
+            ranking = RankingPreferences(maxQuality = MaxQuality.UHD_4K),
+            client = ClientCapabilities(supportedVideoCodecs = setOf(VideoCodec.H264)),
+        )
+
+        assertEquals(
+            expected = listOf("1080p-untagged", "1080p-h264", "4k-av1", "4k-hevc"),
+            actual = h264Only.map { it.id },
+        )
+
+        val noAv1 = rankSources(
+            items = items,
+            failedIds = emptySet(),
+            now = now,
+            language = Language.ENGLISH,
+            untaggedFits = true,
+            ranking = RankingPreferences(maxQuality = MaxQuality.UHD_4K),
+            client = ClientCapabilities(supportedVideoCodecs = setOf(VideoCodec.H264, VideoCodec.HEVC)),
+        )
+
+        assertEquals(
+            expected = listOf("4k-hevc", "1080p-untagged", "1080p-h264", "4k-av1"),
+            actual = noAv1.map { it.id },
+        )
+    }
+
+    @Test
+    fun `unsupported codec outranks excess bitrate when both client limits apply`() {
+        val mb = 1_000_000L
+        // 100 minutes = 6000 seconds -> 10 Mbps cap is 7500 MB.
+        val items = listOf(
+            item(
+                guid = "small-av1",
+                title = "Movie.2024.1080p.WEB-DL.AV1-GroupA",
+                daysOld = 1,
+                sizeBytes = 3_000 * mb,
+            ),
+            item(
+                guid = "heavy-h264",
+                title = "Movie.2024.1080p.WEB-DL.x264-GroupB",
+                daysOld = 1,
+                sizeBytes = 15_000 * mb,
+            ),
+            item(
+                guid = "light-h264",
+                title = "Movie.2024.1080p.WEB-DL.x264-GroupC",
+                daysOld = 1,
+                sizeBytes = 12_000 * mb,
+            ),
+        )
+
+        val ranked = rankSources(
+            items = items,
+            failedIds = emptySet(),
+            now = now,
+            language = Language.ENGLISH,
+            untaggedFits = true,
+            client = ClientCapabilities(
+                maxBitrateBps = 10_000_000L,
+                supportedVideoCodecs = setOf(VideoCodec.H264),
+            ),
+            runtimeMinutes = 100,
+        )
+
+        // Both H.264 releases beat small AV1 despite exceeding the bitrate cap, lightest H.264 first.
+        assertEquals(
+            expected = listOf("light-h264", "heavy-h264", "small-av1"),
             actual = ranked.map { it.id },
         )
     }

@@ -1,5 +1,6 @@
 package nzbcast.jellyfin.http
 
+import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.http.*
 import io.ktor.server.application.*
 import io.ktor.server.plugins.*
@@ -10,6 +11,8 @@ import kotlinx.io.readByteArray
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNamingStrategy
+
+private val logger = KotlinLogging.logger {}
 
 /** The JSON field that tells the kinds of a sealed model apart. */
 internal const val TYPE_DISCRIMINATOR = "Type"
@@ -34,6 +37,27 @@ private const val MAX_BODY_BYTES = 64 * 1024L
 
 internal suspend inline fun <reified T> ApplicationCall.receiveJellyfin(): T =
     decodeJellyfin(receiveChannel().readSmallText())
+
+/**
+ * Reads an optional JSON body as [T], returning null when the body is empty, oversized, or unreadable instead of
+ * rejecting the request. Logs only [label], never the body.
+ */
+internal suspend inline fun <reified T> ApplicationCall.receiveOptionalJellyfin(label: String): T? {
+    val text = try {
+        receiveChannel().readSmallText()
+    } catch (_: PayloadTooLargeException) {
+        logger.debug { "Ignoring oversized $label request body" }
+        return null
+    }
+    if (text.isBlank()) return null
+
+    return try {
+        JellyfinJson.decodeFromString<T>(text)
+    } catch (_: SerializationException) {
+        logger.debug { "Ignoring unreadable $label request body" }
+        null
+    }
+}
 
 /** The body as text, refused with 413 past [MAX_BODY_BYTES] rather than read into memory whole. */
 internal suspend fun ByteReadChannel.readSmallText(): String {

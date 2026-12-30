@@ -67,7 +67,12 @@ class PlaybackService(
      */
     suspend fun play(request: PlayRequest): PlayResult {
         request.failedSourceId?.let { sources.markFailed(it) }
-        val ranked = when (val outcome = sources.sources(request.target)) {
+        val ranked = when (
+            val outcome = sources.sources(
+                target = request.target,
+                client = request.client,
+            )
+        ) {
             is Outcome.Ok -> outcome.value
             is Outcome.Unavailable -> {
                 logger.error { "Could not find releases: ${outcome.service}: ${outcome.reason}" }
@@ -76,7 +81,15 @@ class PlaybackService(
         }
         val candidates = when (val chosen = request.sourceId) {
             null -> {
-                val preferred = ranked.firstOrNull { it.id == request.preferredSourceId && !it.previouslyFailed }
+                val preferred = ranked.firstOrNull {
+                    it.id == request.preferredSourceId &&
+                        !it.previouslyFailed &&
+                        sources.fitsClient(
+                            target = request.target,
+                            source = it,
+                            client = request.client,
+                        )
+                }
                 val others = ranked.filterNot { it.previouslyFailed || it == preferred }
                 (listOfNotNull(preferred) + others).take(MAX_ATTEMPTS)
             }

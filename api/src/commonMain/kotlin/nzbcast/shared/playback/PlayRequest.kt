@@ -13,4 +13,6 @@ data class PlayRequest(
     val preferredSourceId: String? = null,
     /** A release that stopped delivering mid-play; marked failed before another is chosen. */
     val failedSourceId: String? = null,
+    /** Optional client bitrate and codec capabilities used for gentle ranking. */
+    val client: ClientCapabilities = ClientCapabilities.NONE,
 )

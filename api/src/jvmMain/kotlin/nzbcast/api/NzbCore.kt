@@ -6,6 +6,7 @@ import nzbcast.shared.catalog.AnimeFilter
 import nzbcast.shared.catalog.EpisodeSummary
 import nzbcast.shared.catalog.Genre
 import nzbcast.shared.catalog.MediaType
+import nzbcast.shared.playback.ClientCapabilities
 import nzbcast.shared.playback.PlayRequest
 import nzbcast.shared.playback.PlayResult
 import nzbcast.shared.playback.PlayTarget
@@ -96,7 +97,10 @@ interface NzbCore {
     )
 
     /** Ranked releases available for [target], reusing the search cache when fresh. */
-    suspend fun sources(target: PlayTarget): Outcome<List<Source>> = Outcome.Ok(emptyList())
+    suspend fun sources(
+        target: PlayTarget,
+        client: ClientCapabilities = ClientCapabilities.NONE,
+    ): Outcome<List<Source>> = Outcome.Ok(emptyList())
 
     /** Picks a release for the request's title and starts streaming it, racing several at once. */
     suspend fun play(request: PlayRequest): PlayResult

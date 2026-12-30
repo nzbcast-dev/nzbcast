@@ -30,8 +30,10 @@ internal object JellyfinQuery {
     const val FILL_HEIGHT = "FillHeight"
     const val SIZE = "Size"
     const val MEDIA_SOURCE_ID = "MediaSourceId"
+    const val MAX_STREAMING_BITRATE = "MaxStreamingBitrate"
     const val INCLUDE_SEGMENT_TYPES = "IncludeSegmentTypes"
     const val CLIENT = "client"
+    const val DEVICE_ID = "DeviceId"
     const val API_KEY = "api_key"
     const val API_KEY_ALT = "apikey"
 }

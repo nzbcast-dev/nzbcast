@@ -5,26 +5,28 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.request.httpMethod
-import io.ktor.server.request.receiveChannel
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondBytes
 import io.ktor.server.response.respondRedirect
 import io.ktor.server.routing.Route
+import nzbcast.jellyfin.client.ClientCapabilitiesStore
+import nzbcast.jellyfin.client.resolveCapabilities
 import nzbcast.jellyfin.http.JellyfinPath
 import nzbcast.jellyfin.http.JellyfinQuery
-import nzbcast.jellyfin.http.decodeJellyfin
+import nzbcast.jellyfin.http.jellyfinClientKey
 import nzbcast.jellyfin.http.jellyfinDelete
 import nzbcast.jellyfin.http.jellyfinGet
 import nzbcast.jellyfin.http.jellyfinHead
 import nzbcast.jellyfin.http.jellyfinPost
 import nzbcast.jellyfin.http.query
 import nzbcast.jellyfin.http.queryValues
-import nzbcast.jellyfin.http.readSmallText
 import nzbcast.jellyfin.http.receiveJellyfin
+import nzbcast.jellyfin.http.receiveOptionalJellyfin
 import nzbcast.jellyfin.http.respondJellyfin
 import nzbcast.jellyfin.itemRef
 import nzbcast.jellyfin.playTarget
 import nzbcast.jellyfin.playback.segments.MediaSegmentType
+import nzbcast.shared.playback.ClientCapabilities
 
 private const val MAX_BITRATE_TEST_BYTES = 20_000_000
 
@@ -34,6 +36,7 @@ private const val MAX_BITRATE_TEST_BYTES = 20_000_000
  */
 internal class PlaybackRoutes(
     private val coordinator: PlaybackCoordinator,
+    private val capabilities: ClientCapabilitiesStore,
 ) {
     fun mount(route: Route) = with(route) {
         // Clients time this download to choose a bitrate; capped so one request cannot ask for gigabytes.
@@ -83,14 +86,17 @@ internal class PlaybackRoutes(
     private suspend fun ApplicationCall.respondPlaybackInfo() {
         val itemId = parameters[JellyfinPath.PARAM_ITEM_ID].orEmpty()
         val target = itemRef(itemId)?.playTarget() ?: return respond(HttpStatusCode.NotFound)
+        val body = receiveOptionalPlaybackInfo()
         val requestedSourceId = query(JellyfinQuery.MEDIA_SOURCE_ID)
             ?.takeIf { it.isNotBlank() }
-            ?: receiveOptionalPlaybackInfo()?.mediaSourceId?.takeIf { it.isNotBlank() }
+            ?: body?.mediaSourceId?.takeIf { it.isNotBlank() }
+        val client = resolveClientCapabilities(body)
 
         val info = coordinator.playbackInfo(
             itemId = itemId,
             target = target,
             requestedMediaSourceId = requestedSourceId,
+            client = client,
         ) ?: return respond(HttpStatusCode.NotFound)
 
         respondJellyfin(info)
@@ -109,19 +115,47 @@ internal class PlaybackRoutes(
         val target = itemRef(parameters[JellyfinPath.PARAM_ITEM_ID].orEmpty())?.playTarget()
             ?: return respond(HttpStatusCode.NotFound)
         val requestedSourceId = query(JellyfinQuery.MEDIA_SOURCE_ID)?.takeIf { it.isNotBlank() }
+        val client = resolveCapabilities(capabilities)
 
         val path = coordinator.resolveStreamPath(
             target = target,
             requestedMediaSourceId = requestedSourceId,
+            client = client,
         ) ?: return respond(HttpStatusCode.NotFound)
 
         respondRedirect(path)
     }
 
+    private fun ApplicationCall.resolveClientCapabilities(body: PlaybackInfoRequest?): ClientCapabilities {
+        val clientKey = jellyfinClientKey(
+            headers = request.headers,
+            query = request.queryParameters,
+        )
+        val profile = body?.parsedDeviceProfile()?.toClientCapabilities()
+        if (clientKey != null && profile != null && profile != ClientCapabilities.NONE) {
+            capabilities.record(
+                clientKey = clientKey,
+                capabilities = capabilities.resolve(
+                    clientKey = clientKey,
+                    override = profile,
+                ),
+            )
+        }
+
+        val queryBitrate = query(JellyfinQuery.MAX_STREAMING_BITRATE)?.toLongOrNull()?.takeIf { it > 0 }
+        val bodyBitrate = body?.parsedMaxStreamingBitrate()
+        val override = ClientCapabilities(
+            maxBitrateBps = queryBitrate ?: bodyBitrate ?: profile?.maxBitrateBps,
+            supportedVideoCodecs = profile?.supportedVideoCodecs,
+        )
+        return capabilities.resolve(
+            clientKey = clientKey,
+            override = override,
+        )
+    }
+
     private suspend fun ApplicationCall.receiveOptionalPlaybackInfo(): PlaybackInfoRequest? {
         if (request.httpMethod != HttpMethod.Post) return null
-        val text = receiveChannel().readSmallText()
-        if (text.isBlank()) return null
-        return decodeJellyfin(text)
+        return receiveOptionalJellyfin("PlaybackInfo")
     }
 }

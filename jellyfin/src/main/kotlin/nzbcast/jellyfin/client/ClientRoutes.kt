@@ -2,6 +2,7 @@ package nzbcast.jellyfin.client
 
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.ApplicationCall
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.Route
@@ -10,10 +11,12 @@ import nzbcast.api.NzbCore
 import nzbcast.jellyfin.http.JellyfinJson
 import nzbcast.jellyfin.http.JellyfinPath
 import nzbcast.jellyfin.http.JellyfinQuery
+import nzbcast.jellyfin.http.jellyfinClientKey
 import nzbcast.jellyfin.http.jellyfinGet
 import nzbcast.jellyfin.http.jellyfinPost
 import nzbcast.jellyfin.http.query
 import nzbcast.jellyfin.http.receiveJellyfin
+import nzbcast.jellyfin.http.receiveOptionalJellyfin
 import nzbcast.jellyfin.http.respondJellyfin
 import nzbcast.jellyfin.items.JellyfinItem
 import nzbcast.jellyfin.items.JellyfinItemPage
@@ -25,7 +28,10 @@ private const val QUICK_CONNECT_DISABLED = "false"
 /**
  * Client metadata, library view discovery, persisted display preferences, and empty stubs for unused Jellyfin calls.
  */
-internal class ClientRoutes(private val core: NzbCore) {
+internal class ClientRoutes(
+    private val core: NzbCore,
+    private val capabilities: ClientCapabilitiesStore,
+) {
     fun mount(route: Route) = with(route) {
         val views = libraryViews(animeLibraryEnabled = core.frontendSettings().animeLibraryEnabled)
 
@@ -76,8 +82,14 @@ internal class ClientRoutes(private val core: NzbCore) {
 
         jellyfinGet(ClientPath.QUICK_CONNECT_ENABLED) { call.respondText(QUICK_CONNECT_DISABLED) }
 
-        jellyfinPost(ClientPath.CAPABILITIES) { call.respond(HttpStatusCode.NoContent) }
-        jellyfinPost(ClientPath.FULL_CAPABILITIES) { call.respond(HttpStatusCode.NoContent) }
+        jellyfinPost(ClientPath.CAPABILITIES) {
+            call.recordCapabilities()
+            call.respond(HttpStatusCode.NoContent)
+        }
+        jellyfinPost(ClientPath.FULL_CAPABILITIES) {
+            call.recordCapabilities()
+            call.respond(HttpStatusCode.NoContent)
+        }
         jellyfinPost(ClientPath.CLIENT_LOG) { call.respond(HttpStatusCode.NoContent) }
 
         jellyfinGet(ClientPath.DISPLAY_PREFERENCES) {
@@ -100,6 +112,19 @@ internal class ClientRoutes(private val core: NzbCore) {
             )
             call.respond(HttpStatusCode.NoContent)
         }
+    }
+
+    private suspend fun ApplicationCall.recordCapabilities() {
+        val clientKey = jellyfinClientKey(
+            headers = request.headers,
+            query = request.queryParameters,
+        ) ?: return
+        val parsed = receiveOptionalJellyfin<ClientCapabilitiesRequest>("Sessions/Capabilities") ?: return
+        val profile = parsed.deviceProfile?.toClientCapabilities() ?: return
+        capabilities.record(
+            clientKey = clientKey,
+            capabilities = profile,
+        )
     }
 
     internal suspend fun displayPreferences(
