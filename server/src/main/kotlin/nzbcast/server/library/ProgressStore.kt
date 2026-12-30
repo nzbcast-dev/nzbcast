@@ -12,6 +12,7 @@ import org.jetbrains.exposed.v1.jdbc.upsert
 import org.jetbrains.exposed.v1.jdbc.batchUpsert
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.statements.UpdateBuilder
+import nzbcast.server.EpisodeNumber
 import nzbcast.server.PlaybackTuning
 import nzbcast.shared.catalog.MediaType
 import nzbcast.shared.playback.PlayTarget
@@ -38,28 +39,29 @@ class ProgressStore(
         type: MediaType,
         tmdbId: Int,
         seasons: List<SeasonSummary>,
+        mapEpisode: (EpisodeNumber) -> EpisodeNumber = { it },
     ): TitleSnapshot {
-        val rows = database.query {
+        val entries = database.query {
             titleProgress(
                 type = type,
                 tmdbId = tmdbId,
-            )
+            ).map { row -> row.toEntry(mapEpisode = mapEpisode) }
         }
         return TitleSnapshot(
             watchedEpisodeCounts = if (type == MediaType.SHOW) {
-                rows.filter { it[ProgressTable.watched] }
-                    .groupingBy { it[ProgressTable.season] }
+                entries.filter { it.watched }
+                    .groupingBy { it.season }
                     .eachCount()
             } else {
                 emptyMap()
             },
             resume = computeResumePoint(
-                rows = rows,
+                entries = entries,
                 type = type,
                 seasons = seasons,
             ),
-            lastPlayedAt = rows.maxOfOrNull { it[ProgressTable.updatedAt] },
-            isMovieWatched = type == MediaType.MOVIE && rows.any { it[ProgressTable.watched] },
+            lastPlayedAt = entries.maxOfOrNull { it.updatedAt },
+            isMovieWatched = type == MediaType.MOVIE && entries.any { it.watched },
         )
     }
     /** Playing a watched item again keeps it watched. Returns true when this report reached the watched threshold. */
@@ -131,19 +133,72 @@ class ProgressStore(
             }
             return@query
         }
-        val now = System.currentTimeMillis()
         val episodes = seasons
             .sortedBy { it.number }
-            .flatMap { season -> (1..season.episodeCount).map { season.number to it } }
+            .flatMap { season ->
+                (1..season.episodeCount).map { number ->
+                    EpisodeNumber(
+                        season = season.number,
+                        episode = number,
+                    )
+                }
+            }
+        markWatched(
+            title = title,
+            episodes = episodes,
+        )
+    }
+
+    /**
+     * Marks an explicit list of TMDB [EpisodeNumber]s watched, or clears them. Used when a presented season maps to
+     * non-contiguous or cross-season TMDB episodes.
+     */
+    suspend fun setEpisodesWatched(
+        title: TitleSummary,
+        episodes: List<EpisodeNumber>,
+        watched: Boolean,
+    ) = database.query {
+        if (episodes.isEmpty()) return@query
+
+        if (!watched) {
+            episodes.groupBy(
+                keySelector = { it.season },
+                valueTransform = { it.episode },
+            ).forEach { [seasonNumber, episodeNumbers] ->
+                ProgressTable.deleteWhere {
+                    (ProgressTable.type eq title.type.name) and
+                        (ProgressTable.tmdbId eq title.tmdbId) and
+                        (ProgressTable.season eq seasonNumber) and
+                        (ProgressTable.episode inList episodeNumbers)
+                }
+            }
+            return@query
+        }
+
+        markWatched(
+            title = title,
+            episodes = episodes,
+        )
+    }
+
+    private fun markWatched(
+        title: TitleSummary,
+        episodes: List<EpisodeNumber>,
+    ) {
+        val now = System.currentTimeMillis()
         ProgressTable.batchUpsert(episodes.withIndex()) { [index, episode] ->
             progressRow(
                 title = title,
-                season = episode.first,
-                episode = episode.second,
+                season = episode.season,
+                episode = episode.episode,
                 updatedAt = now - episodes.size + index,
             )
         }
-        hide(title.type, title.tmdbId, now)
+        hide(
+            type = title.type,
+            tmdbId = title.tmdbId,
+            at = now,
+        )
     }
 
     suspend fun hideFromContinueWatching(
@@ -218,36 +273,36 @@ class ProgressStore(
         tmdbId: Int,
         seasons: List<SeasonSummary>,
     ): ResumePoint? {
-        val rows = database.query {
+        val entries = database.query {
             titleProgress(
                 type = type,
                 tmdbId = tmdbId,
-            )
+            ).map { it.toEntry() }
         }
         return computeResumePoint(
-            rows = rows,
+            entries = entries,
             type = type,
             seasons = seasons,
         )
     }
 
     private fun computeResumePoint(
-        rows: List<ResultRow>,
+        entries: List<ProgressEntry>,
         type: MediaType,
         seasons: List<SeasonSummary>,
     ): ResumePoint? {
-        val latest = rows.maxByOrNull { it[ProgressTable.updatedAt] } ?: return null
+        val latest = entries.maxByOrNull { it.updatedAt } ?: return null
         // Specials are not a place in the story.
-        val furthestWatched = rows
-            .filter { it[ProgressTable.watched] && it[ProgressTable.season] > 0 }
-            .maxWithOrNull(compareBy({ it[ProgressTable.season] }, { it[ProgressTable.episode] }))
+        val furthestWatched = entries
+            .filter { it.watched && it.season > 0 }
+            .maxWithOrNull(compareBy({ it.season }, { it.episode }))
         val latestIsAhead = furthestWatched == null || latest.isAfter(furthestWatched)
-        if (!latest[ProgressTable.watched] && (type == MediaType.MOVIE || latestIsAhead)) {
+        if (!latest.watched && (type == MediaType.MOVIE || latestIsAhead)) {
             return ResumePoint(
                 target = latest.target(),
-                positionSeconds = latest[ProgressTable.positionSeconds],
-                durationSeconds = latest[ProgressTable.durationSeconds],
-                sourceId = latest[ProgressTable.sourceId],
+                positionSeconds = latest.positionSeconds,
+                durationSeconds = latest.durationSeconds,
+                sourceId = latest.sourceId,
             )
         }
         val episode = furthestWatched?.target() as? PlayTarget.Episode ?: return null
@@ -280,19 +335,20 @@ class ProgressStore(
     ): Map<Int, EpisodeProgress> = database.query {
         titleProgress(MediaType.SHOW, showId)
             .filter { it[ProgressTable.season] == season }
-            .associate { row ->
-                val duration = row[ProgressTable.durationSeconds]
-                val position = row[ProgressTable.positionSeconds]
-                row[ProgressTable.episode] to EpisodeProgress(
-                    watchedFraction = when {
-                        row[ProgressTable.watched] -> 1.0
-                        duration > 0 -> position / duration
-                        else -> 0.0
-                    },
-                    positionSeconds = position,
-                    lastPlayedAt = row[ProgressTable.updatedAt],
-                )
-            }
+            .associate { row -> row[ProgressTable.episode] to row.toEpisodeProgress() }
+    }
+
+    /** Progress for every episode of a show, keyed by TMDB [EpisodeNumber]. */
+    suspend fun allEpisodeProgress(showId: Int): Map<EpisodeNumber, EpisodeProgress> = database.query {
+        titleProgress(
+            type = MediaType.SHOW,
+            tmdbId = showId,
+        ).associate { row ->
+            EpisodeNumber(
+                season = row[ProgressTable.season],
+                episode = row[ProgressTable.episode],
+            ) to row.toEpisodeProgress()
+        }
     }
 
     private fun titleProgress(
@@ -334,16 +390,64 @@ private fun PlayTarget.seasonAndEpisode(): Pair<Int, Int> = when (this) {
     is PlayTarget.Episode -> season to episode
 }
 
-private fun ResultRow.isAfter(other: ResultRow): Boolean =
-    compareValuesBy(this, other, { it[ProgressTable.season] }, { it[ProgressTable.episode] }) > 0
+private data class ProgressEntry(
+    val type: MediaType,
+    val tmdbId: Int,
+    val season: Int,
+    val episode: Int,
+    val positionSeconds: Double,
+    val durationSeconds: Double,
+    val watched: Boolean,
+    val updatedAt: Long,
+    val sourceId: String?,
+)
 
-private fun ResultRow.target(): PlayTarget = if (this[ProgressTable.type] == MediaType.MOVIE.name) {
-    PlayTarget.Movie(this[ProgressTable.tmdbId])
+private fun ResultRow.toEntry(
+    mapEpisode: (EpisodeNumber) -> EpisodeNumber = { it },
+): ProgressEntry {
+    val mapped = mapEpisode(
+        EpisodeNumber(
+            season = this[ProgressTable.season],
+            episode = this[ProgressTable.episode],
+        ),
+    )
+    return ProgressEntry(
+        type = MediaType.valueOf(this[ProgressTable.type]),
+        tmdbId = this[ProgressTable.tmdbId],
+        season = mapped.season,
+        episode = mapped.episode,
+        positionSeconds = this[ProgressTable.positionSeconds],
+        durationSeconds = this[ProgressTable.durationSeconds],
+        watched = this[ProgressTable.watched],
+        updatedAt = this[ProgressTable.updatedAt],
+        sourceId = this[ProgressTable.sourceId],
+    )
+}
+
+private fun ResultRow.toEpisodeProgress(): EpisodeProgress {
+    val duration = this[ProgressTable.durationSeconds]
+    val position = this[ProgressTable.positionSeconds]
+    return EpisodeProgress(
+        watchedFraction = when {
+            this[ProgressTable.watched] -> 1.0
+            duration > 0 -> position / duration
+            else -> 0.0
+        },
+        positionSeconds = position,
+        lastPlayedAt = this[ProgressTable.updatedAt],
+    )
+}
+
+private fun ProgressEntry.isAfter(other: ProgressEntry): Boolean =
+    compareValuesBy(this, other, { it.season }, { it.episode }) > 0
+
+private fun ProgressEntry.target(): PlayTarget = if (type == MediaType.MOVIE) {
+    PlayTarget.Movie(tmdbId)
 } else {
     PlayTarget.Episode(
-        tmdbId = this[ProgressTable.tmdbId],
-        season = this[ProgressTable.season],
-        episode = this[ProgressTable.episode],
+        tmdbId = tmdbId,
+        season = season,
+        episode = episode,
     )
 }
 

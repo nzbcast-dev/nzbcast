@@ -111,6 +111,7 @@ fun serverModule(
                 externalSegmentsEnabled = settings.externalSegmentsEnabled,
                 fallbackOutroEnabled = settings.fallbackOutroEnabled,
             ),
+            animeSeasons = get(),
         )
     }
 }

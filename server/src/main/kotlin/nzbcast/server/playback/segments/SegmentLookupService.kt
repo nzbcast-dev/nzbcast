@@ -5,6 +5,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import nzbcast.api.MediaSegment
 import nzbcast.api.MediaSegmentKind
+import nzbcast.server.catalog.AnimeSeasonResolver
+import nzbcast.server.catalog.tmdbTargetOrNull
 import nzbcast.server.catalog.tmdb.TmdbClient
 import nzbcast.shared.playback.PlayTarget
 import java.nio.file.Path
@@ -18,6 +20,7 @@ class SegmentLookupService internal constructor(
     private val titleInfo: suspend (PlayTarget) -> TitleInfo?,
     http: HttpClient,
     private val animeIdIndex: AnimeIdIndex = AnimeIdIndex(http),
+    private val toTmdbEpisode: suspend (PlayTarget.Episode) -> PlayTarget.Episode? = { it },
 ) {
     internal data class TitleInfo(
         val anime: Boolean,
@@ -35,6 +38,7 @@ class SegmentLookupService internal constructor(
         http: HttpClient,
         animeListCacheFile: Path? = null,
         refreshScope: CoroutineScope? = null,
+        animeSeasons: AnimeSeasonResolver? = null,
     ) : this(
         titleInfo = { target ->
             try {
@@ -58,20 +62,27 @@ class SegmentLookupService internal constructor(
             cacheFile = animeListCacheFile,
             refreshScope = refreshScope,
         ),
+        toTmdbEpisode = { episode ->
+            animeSeasons.tmdbTargetOrNull(episode) as? PlayTarget.Episode
+        },
     )
 
     suspend fun segments(
         target: PlayTarget,
         durationSeconds: Double,
     ): List<MediaSegment> {
-        val info = titleInfo(target) ?: return emptyList()
+        val tmdbTarget = when (target) {
+            is PlayTarget.Movie -> target
+            is PlayTarget.Episode -> toTmdbEpisode(target) ?: return emptyList()
+        }
+        val info = titleInfo(tmdbTarget) ?: return emptyList()
 
         val introDbSegments = fetchIntroDbSegments(
             info = info,
-            target = target,
+            target = tmdbTarget,
         )
 
-        val episode = target as? PlayTarget.Episode ?: return introDbSegments
+        val episode = tmdbTarget as? PlayTarget.Episode ?: return introDbSegments
         val coveredKinds = introDbSegments.mapTo(mutableSetOf()) { it.kind }
         val hasIntroAndOutro = MediaSegmentKind.INTRO in coveredKinds && MediaSegmentKind.OUTRO in coveredKinds
         if (!info.anime || hasIntroAndOutro) return introDbSegments

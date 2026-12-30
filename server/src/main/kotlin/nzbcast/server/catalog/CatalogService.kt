@@ -3,6 +3,7 @@ package nzbcast.server.catalog
 import kotlinx.coroutines.CancellationException
 import nzbcast.api.DEFAULT_TITLE_COUNT
 import nzbcast.api.Outcome
+import nzbcast.server.EpisodeNumber
 import nzbcast.server.library.EpisodeProgress
 import nzbcast.server.UpstreamService
 import nzbcast.server.catalog.omdb.NO_RATINGS
@@ -42,6 +43,7 @@ class CatalogService(
         sources = TrendingSource.ALL,
     ),
     private val titleLists: TitleListCache = TitleListCache(),
+    private val animeSeasons: AnimeSeasonResolver? = null,
 ) {
     private val genreCache = ConcurrentHashMap<MediaType, List<Genre>>()
 
@@ -128,6 +130,28 @@ class CatalogService(
         showId: Int,
         season: Int,
     ): Outcome<List<EpisodeSummary>> = tmdbCall {
+        val layout = if (season > 0) animeSeasons?.lookup(showId)?.layoutOrThrow() else null
+        if (layout != null) {
+            val episodeProgress = progress.allEpisodeProgress(showId)
+            val unavailableEpisodes = unavailable.allUnavailableEpisodes(showId)
+
+            return@tmdbCall layout.episodes(season).orEmpty().map { episode ->
+                val tmdbNumber = layout.toTmdb(
+                    EpisodeNumber(
+                        season = episode.season,
+                        episode = episode.number,
+                    ),
+                )
+                val watched = episodeProgress[tmdbNumber]
+                episode.copy(
+                    watchedFraction = watched?.watchedFraction ?: 0.0,
+                    positionSeconds = watched?.positionSeconds ?: 0.0,
+                    lastPlayedAt = watched?.lastPlayedAt,
+                    unavailable = tmdbNumber in unavailableEpisodes,
+                )
+            }
+        }
+
         tmdb.season(
             showId = showId,
             season = season,
@@ -153,20 +177,25 @@ class CatalogService(
             MediaType.SHOW -> tmdb.show(tmdbId)
         }
         val imdbId = detail.imdbId
-        val titleDetail = detail.toTitleDetail(
+        val baseDetail = detail.toTitleDetail(
             type = type,
             ratings = imdbId?.let { omdb?.ratings(it) } ?: NO_RATINGS,
             preferredLogoLanguage = tmdb.artworkLanguage,
         )
+
+        val layout = if (type == MediaType.SHOW) animeSeasons?.lookup(detail)?.layoutOrThrow() else null
+        val presentedSeasons = layout?.seasons ?: baseDetail.seasons
+
         val snapshot = progress.titleProgressSnapshot(
             type = type,
             tmdbId = tmdbId,
-            seasons = titleDetail.seasons,
+            seasons = presentedSeasons,
+            mapEpisode = if (layout != null) layout::toPresented else { episode -> episode },
         )
-        val seasons = titleDetail.seasons.map {
+        val seasons = presentedSeasons.map {
             it.copy(watchedEpisodeCount = snapshot.watchedEpisodeCounts[it.number] ?: 0)
         }
-        titleDetail.copy(
+        baseDetail.copy(
             seasons = seasons,
             inMyList = myList.contains(
                 type = type,
@@ -186,7 +215,33 @@ class CatalogService(
 
     /** Marks a season, or every regular season, of a show watched or unwatched. */
     suspend fun setSeriesWatched(change: SeriesWatchedChange): Outcome<Unit> = tmdbCall {
-        val seasons = tmdb.show(change.title.tmdbId).toTitleDetail(
+        val detail = tmdb.show(change.title.tmdbId)
+        val layout = animeSeasons?.lookup(detail)?.layoutOrThrow()
+        if (layout != null) {
+            val targetSeasons = change.season?.let { number ->
+                layout.seasons.filter { it.number == number }
+            } ?: layout.seasons.regular()
+            val tmdbEpisodes = targetSeasons
+                .sortedBy { it.number }
+                .flatMap { season ->
+                    (1..season.episodeCount).map { number ->
+                        layout.toTmdb(
+                            EpisodeNumber(
+                                season = season.number,
+                                episode = number,
+                            ),
+                        )
+                    }
+                }
+            progress.setEpisodesWatched(
+                title = change.title,
+                episodes = tmdbEpisodes,
+                watched = change.watched,
+            )
+            return@tmdbCall
+        }
+
+        val seasons = detail.toTitleDetail(
             type = MediaType.SHOW,
             ratings = NO_RATINGS,
         ).seasons
@@ -196,6 +251,12 @@ class CatalogService(
             watched = change.watched,
         )
     }
+}
+
+/** The layout, if any. A failed lookup throws, which [tmdbCall] reports as unavailable. */
+private fun LayoutLookup.layoutOrThrow(): AnimeSeasonLayout? = when (this) {
+    is LayoutLookup.Ready -> layout
+    is LayoutLookup.Failed -> error(reason)
 }
 
 private suspend fun <T> tmdbCall(block: suspend () -> T): Outcome<T> = try {
@@ -214,7 +275,7 @@ internal const val TMDB_MEDIA_TYPE_TV = "tv"
 private const val POSTER_BASE_URL = "https://image.tmdb.org/t/p/w342"
 private const val BACKDROP_BASE_URL = "https://image.tmdb.org/t/p/w1280"
 private const val LOGO_BASE_URL = "https://image.tmdb.org/t/p/original" // logos are small files, and shown large
-private const val STILL_BASE_URL = "https://image.tmdb.org/t/p/w300"
+internal const val STILL_BASE_URL = "https://image.tmdb.org/t/p/w300"
 
 private fun List<EpisodeSummary>.withUnavailable(numbers: Set<Int>) =
     map { it.copy(unavailable = it.number in numbers) }

@@ -27,6 +27,7 @@ import nzbcast.server.settings.KEY_NZBCAST_PREFER_HEARING_IMPAIRED
 import nzbcast.server.settings.KEY_NZBCAST_PREWARM_NEXT_EPISODE
 import nzbcast.server.settings.KEY_NZBCAST_REGION
 import nzbcast.server.settings.KEY_NZBCAST_REMUX_PREFERENCE
+import nzbcast.server.settings.KEY_NZBCAST_SEASONAL_ANIME
 import nzbcast.server.settings.KEY_NZBCAST_SERVER_NAME
 import nzbcast.server.settings.KEY_NZBCAST_SUBTITLES
 import nzbcast.server.settings.KEY_NZBCAST_SUBTITLE_LANGUAGE
@@ -314,6 +315,7 @@ private val BOOLEAN_SCALAR_KEYS = listOf(
     KEY_NZBCAST_EXTERNAL_SEGMENTS,
     KEY_NZBCAST_FALLBACK_OUTRO,
     KEY_NZBCAST_ANIME_LIBRARY,
+    KEY_NZBCAST_SEASONAL_ANIME,
     KEY_NZBCAST_MATCH_ARTWORK_LANGUAGE,
     KEY_NZBCAST_LOG_REQUESTS,
 )

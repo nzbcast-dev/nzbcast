@@ -450,4 +450,18 @@ class SettingsTest {
         assertEquals(null, invalidCaps.maxSizeGb)
         assertEquals(null, invalidCaps.maxAgeDays)
     }
+
+    @Test
+    fun `seasonal anime setting defaults to false and parses boolean flag`() {
+        val defaults = Settings.fromEnvironment(mapOf("HOME" to "/nonexistent"))
+        assertFalse(defaults.seasonalAnimeEnabled)
+
+        val enabled = Settings.fromEnvironment(
+            mapOf(
+                "HOME" to "/nonexistent",
+                "NZBCAST_SEASONAL_ANIME" to "true",
+            ),
+        )
+        assertTrue(enabled.seasonalAnimeEnabled)
+    }
 }

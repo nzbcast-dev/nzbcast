@@ -163,6 +163,7 @@ NZBCAST_REGION=US             # optional, country whose streaming services decid
 NZBCAST_TRENDING_SOURCES=netflix,hulu # optional, services trending draws from: netflix, hulu, hbo, prime, disney,
                               # paramount, apple, peacock, and rent (movies to rent or buy); default all
 NZBCAST_ANIME_LIBRARY=true    # optional, show anime in a separate library instead of under Shows (default true)
+NZBCAST_SEASONAL_ANIME=false  # optional, split single-season anime into TV seasons using TMDB episode groups (default false)
 NZBCAST_MATCH_ARTWORK_LANGUAGE=true # optional, prefer TMDB title logos in NZBCAST_LANGUAGE (default false)
 NZBCAST_PREWARM_NEXT_EPISODE=true # optional, pre-warm next episode search near end of playback (default true)
 NZBCAST_NEXT_EPISODE_AUTO_PLAY=true # optional, tell Jellyfin apps to auto-play the next episode (default true)

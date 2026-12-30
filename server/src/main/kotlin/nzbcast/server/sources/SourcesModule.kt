@@ -23,6 +23,7 @@ internal fun sourcesModule(settings: Settings): Module = module {
             seriesReleaseGroups = get(),
             clampReleaseGroups = settings.clampReleaseGroups,
             ranking = settings.ranking,
+            animeSeasons = get(),
         )
     }
 }

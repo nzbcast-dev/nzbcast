@@ -55,6 +55,7 @@ internal fun playbackModule(
             usenetServers = 1 + settings.usenetBlocks.size,
             unavailable = get(),
             parallelAttempts = settings.tuning.parallelAttempts,
+            animeSeasons = get(),
         )
     }
     single {
@@ -72,6 +73,7 @@ internal fun playbackModule(
             http = get(),
             animeListCacheFile = settings.libraryFile.resolveSibling(AnimeIdIndex.ANIME_LIST_CACHE_FILE_NAME),
             refreshScope = refreshScope,
+            animeSeasons = get(),
         )
     }
     single {
@@ -81,6 +83,7 @@ internal fun playbackModule(
             store = get(),
             check = get<PlaybackService>()::check,
             onChanged = get<LibraryChanges>()::emit,
+            animeSeasons = get(),
         )
     }
 }

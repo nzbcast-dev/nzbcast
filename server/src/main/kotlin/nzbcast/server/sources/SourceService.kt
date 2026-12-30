@@ -10,9 +10,14 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import nzbcast.api.Outcome
+import nzbcast.server.EpisodeNumber
 import nzbcast.server.UpstreamService
+import nzbcast.server.catalog.AnimeSeasonLayout
+import nzbcast.server.catalog.AnimeSeasonResolver
+import nzbcast.server.catalog.LayoutLookup
 import nzbcast.server.catalog.tmdb.TmdbClient
 import nzbcast.server.catalog.tmdb.TmdbDetail
+import nzbcast.server.catalog.tmdb.releaseOrdering
 import nzbcast.server.instantTicker
 import nzbcast.server.library.FailedReleaseStore
 import nzbcast.server.library.SeriesReleaseGroupStore
@@ -42,6 +47,7 @@ class SourceService(
     private val seriesReleaseGroups: SeriesReleaseGroupStore,
     private val clampReleaseGroups: Boolean = true,
     private val ranking: RankingPreferences = RankingPreferences.DEFAULT,
+    private val animeSeasons: AnimeSeasonResolver? = null,
     clock: () -> Instant = Instant::now,
 ) {
     // Filled by each listing, which every play and the source picker start with, so it need not survive a restart.
@@ -201,10 +207,23 @@ class SourceService(
             )
         }
 
+        val layout = if (target is PlayTarget.Episode && detail.isAnime && target.season >= 1 && animeSeasons != null) {
+            when (val lookup = animeSeasons.lookup(detail)) {
+                is LayoutLookup.Ready -> lookup.layout
+                is LayoutLookup.Failed -> return Outcome.Unavailable(
+                    service = UpstreamService.TMDB,
+                    reason = lookup.reason,
+                )
+            }
+        } else {
+            null
+        }
+
         val items = try {
             search(
                 target = target,
                 detail = detail,
+                layout = layout,
             )
         } catch (exception: CancellationException) {
             throw exception
@@ -242,6 +261,7 @@ class SourceService(
     private suspend fun search(
         target: PlayTarget,
         detail: TmdbDetail,
+        layout: AnimeSeasonLayout?,
     ): List<NewznabItem> = when (target) {
         is PlayTarget.Movie -> {
             val imdbId = detail.imdbId
@@ -249,11 +269,14 @@ class SourceService(
             fromAll { it.movie(imdbId) }
         }
         is PlayTarget.Episode -> {
-            val show = detail
-            val tvdbId = show.externalIds?.tvdbId
+            val tvdbId = detail.externalIds?.tvdbId
                 ?: return emptyList()
-            val release = animeReleaseNumber(show, target)
-            val numbers = listOf(target.season to target.episode) + listOfNotNull(release)
+            val [tmdbTarget, release] = resolveEpisodeNumbers(
+                show = detail,
+                target = target,
+                layout = layout,
+            )
+            val numbers = listOf(tmdbTarget.season to tmdbTarget.episode) + listOfNotNull(release)
             val bySeason = numbers.map { [season, episode] ->
                 suspend {
                     fromAll {
@@ -265,8 +288,16 @@ class SourceService(
                     }
                 }
             }
-            val byAbsoluteNumber = if (show.isAnime && target.season >= 1) {
-                listOf(suspend { animeByAbsoluteNumber(show, target, release) })
+            val byAbsoluteNumber = if (detail.isAnime && tmdbTarget.season >= 1) {
+                listOf(
+                    suspend {
+                        animeByAbsoluteNumber(
+                            show = detail,
+                            target = tmdbTarget,
+                            release = release,
+                        )
+                    },
+                )
             } else {
                 emptyList()
             }
@@ -276,6 +307,36 @@ class SourceService(
             }
             mergeResults(rounds)
         }
+    }
+
+    /**
+     * Resolves a presented [target] to its TMDB `(season, episode)` and, when releases number the episode differently,
+     * its release `(season, episode)`.
+     */
+    private suspend fun resolveEpisodeNumbers(
+        show: TmdbDetail,
+        target: PlayTarget.Episode,
+        layout: AnimeSeasonLayout?,
+    ): Pair<PlayTarget.Episode, Pair<Int, Int>?> {
+        if (layout == null) {
+            return target to animeReleaseNumber(
+                show = show,
+                target = target,
+            )
+        }
+
+        val mapped = layout.toTmdb(
+            EpisodeNumber(
+                season = target.season,
+                episode = target.episode,
+            ),
+        )
+        val tmdbTarget = target.copy(
+            season = mapped.season,
+            episode = mapped.episode,
+        )
+        val release = (target.season to target.episode).takeIf { it != (tmdbTarget.season to tmdbTarget.episode) }
+        return tmdbTarget to release
     }
 
     /**

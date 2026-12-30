@@ -1,6 +1,7 @@
 package nzbcast.server
 
 import io.github.carterhudson.usenet.ktor.StreamRegistry
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.flow.Flow
 import nzbcast.api.FrontendSettings
 import nzbcast.api.MediaSegment
@@ -10,7 +11,9 @@ import nzbcast.api.PlaybackPreferences
 import nzbcast.api.ProbedMedia
 import nzbcast.api.TrackChoice
 import nzbcast.server.access.Access
+import nzbcast.server.catalog.AnimeSeasonResolver
 import nzbcast.server.catalog.CatalogService
+import nzbcast.server.catalog.tmdbTargetOrNull
 import nzbcast.server.library.DisplayPreferencesStore
 import nzbcast.server.library.LibraryChanges
 import nzbcast.server.library.MyListStore
@@ -42,6 +45,8 @@ import nzbcast.shared.playback.PlayResult
 import nzbcast.shared.playback.PlayTarget
 import nzbcast.shared.playback.Source
 
+private val logger = KotlinLogging.logger {}
+
 /** The server's services as a frontend sees them. */
 class ServerCore(
     private val catalog: CatalogService,
@@ -67,6 +72,7 @@ class ServerCore(
     private val clampReleaseGroups: Boolean = true,
     private val externalSegmentsEnabled: Boolean = true,
     private val frontendSettings: FrontendSettings = FrontendSettings(),
+    private val animeSeasons: AnimeSeasonResolver? = null,
 ) : NzbCore {
 
     override val libraryChanges: Flow<Unit>
@@ -125,7 +131,13 @@ class ServerCore(
     override suspend fun continueWatching(): List<TitleSummary> = progress.continueWatching()
 
     override suspend fun recordProgress(report: ProgressReport) {
-        val finished = progress.record(report)
+        val tmdbTarget = animeSeasons.tmdbTargetOrNull(report.target)
+        if (tmdbTarget == null) {
+            logger.warn { "Skipping progress write for ${report.target}: seasonal anime layout unavailable" }
+            return
+        }
+
+        val finished = progress.record(report.copy(target = tmdbTarget))
         nextEpisodePrewarmer?.maybePrewarm(report)
         if (!finished || !clampReleaseGroups) return
         val episode = report.target as? PlayTarget.Episode ?: return
@@ -139,7 +151,15 @@ class ServerCore(
         )
     }
 
-    override suspend fun setWatched(change: WatchedChange) = progress.setWatched(change)
+    override suspend fun setWatched(change: WatchedChange) {
+        val tmdbTarget = animeSeasons.tmdbTargetOrNull(change.target)
+        if (tmdbTarget == null) {
+            logger.warn { "Skipping watched write for ${change.target}: seasonal anime layout unavailable" }
+            return
+        }
+
+        progress.setWatched(change.copy(target = tmdbTarget))
+    }
 
     override suspend fun setSeriesWatched(change: SeriesWatchedChange): Outcome<Unit> = catalog.setSeriesWatched(change)
 

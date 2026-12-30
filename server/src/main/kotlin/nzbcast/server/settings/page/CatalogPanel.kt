@@ -11,6 +11,7 @@ import nzbcast.server.parseEnabled
 import nzbcast.server.settings.KEY_NZBCAST_ANIME_LIBRARY
 import nzbcast.server.settings.KEY_NZBCAST_MATCH_ARTWORK_LANGUAGE
 import nzbcast.server.settings.KEY_NZBCAST_REGION
+import nzbcast.server.settings.KEY_NZBCAST_SEASONAL_ANIME
 import nzbcast.server.settings.KEY_NZBCAST_TRENDING_SOURCES
 import nzbcast.server.settings.KEY_OMDB_API_KEY
 import nzbcast.server.settings.KEY_TMDB_READ_TOKEN
@@ -37,6 +38,9 @@ internal fun FlowContent.catalogPanel(
         ?: false
     val animeLibraryEnabled = submittedForm?.booleanOrNull(KEY_NZBCAST_ANIME_LIBRARY)
         ?: savedValues[KEY_NZBCAST_ANIME_LIBRARY].parseEnabled()
+    val seasonalAnimeEnabled = submittedForm?.booleanOrNull(KEY_NZBCAST_SEASONAL_ANIME)
+        ?: savedValues[KEY_NZBCAST_SEASONAL_ANIME]?.parseBooleanFlag()
+        ?: false
     val trendingSources = submittedForm?.trendingSourcesOrNull()
         ?: TrendingSource.fromSetting(savedValues[KEY_NZBCAST_TRENDING_SOURCES])
 
@@ -112,6 +116,12 @@ internal fun FlowContent.catalogPanel(
                     label = "Show separate Anime library",
                     checked = animeLibraryEnabled,
                     hint = "When off, anime shows appear under Shows instead of their own library.",
+                )
+                checkboxField(
+                    name = KEY_NZBCAST_SEASONAL_ANIME,
+                    label = "Use seasonal numbering for anime",
+                    checked = seasonalAnimeEnabled,
+                    hint = "Split single-season anime into TV seasons using TMDB episode groups when available.",
                 )
             }
         }

@@ -1,5 +1,6 @@
 package nzbcast.server.library
 
+import nzbcast.server.EpisodeNumber
 import nzbcast.server.PlaybackTuning
 import nzbcast.shared.playback.PlayTarget
 import org.jetbrains.exposed.v1.core.and
@@ -83,6 +84,25 @@ class UnavailableStore(
                     (UnavailableTable.markedAt greater cutoff)
             }
             .map { it[UnavailableTable.episode] }
+            .toSet()
+    }
+
+    /** All unavailable TMDB [EpisodeNumber]s for a show. */
+    suspend fun allUnavailableEpisodes(showId: Int): Set<EpisodeNumber> = database.query {
+        val cutoff = effectiveCutoff()
+        UnavailableTable
+            .selectAll()
+            .where {
+                (UnavailableTable.kind eq EPISODE) and
+                    (UnavailableTable.tmdbId eq showId) and
+                    (UnavailableTable.markedAt greater cutoff)
+            }
+            .map { row ->
+                EpisodeNumber(
+                    season = row[UnavailableTable.season],
+                    episode = row[UnavailableTable.episode],
+                )
+            }
             .toSet()
     }
 

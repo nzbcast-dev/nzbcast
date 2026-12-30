@@ -34,6 +34,7 @@ import nzbcast.server.settings.KEY_NZBCAST_PREFER_HEARING_IMPAIRED
 import nzbcast.server.settings.KEY_NZBCAST_PREWARM_NEXT_EPISODE
 import nzbcast.server.settings.KEY_NZBCAST_REGION
 import nzbcast.server.settings.KEY_NZBCAST_REMUX_PREFERENCE
+import nzbcast.server.settings.KEY_NZBCAST_SEASONAL_ANIME
 import nzbcast.server.settings.KEY_NZBCAST_SERVER_NAME
 import nzbcast.server.settings.KEY_NZBCAST_SUBTITLES
 import nzbcast.server.settings.KEY_NZBCAST_SUBTITLE_LANGUAGE
@@ -109,6 +110,7 @@ data class Settings(
     val region: Region = Region.DEFAULT,
     val trendingSources: Set<TrendingSource> = TrendingSource.ALL,
     val animeLibraryEnabled: Boolean = true,
+    val seasonalAnimeEnabled: Boolean = false,
     val matchArtworkLanguage: Boolean = false,
     val serverName: String = FrontendSettings.DEFAULT_SERVER_NAME,
     val usenet: NntpServer,
@@ -238,6 +240,7 @@ data class Settings(
                 region = Region.fromSetting(environment[KEY_NZBCAST_REGION]),
                 trendingSources = TrendingSource.fromSetting(environment[KEY_NZBCAST_TRENDING_SOURCES]),
                 animeLibraryEnabled = environment[KEY_NZBCAST_ANIME_LIBRARY].parseEnabled(),
+                seasonalAnimeEnabled = environment[KEY_NZBCAST_SEASONAL_ANIME]?.parseBooleanFlag() ?: false,
                 matchArtworkLanguage = environment[KEY_NZBCAST_MATCH_ARTWORK_LANGUAGE]?.parseBooleanFlag() ?: false,
                 serverName = environment[KEY_NZBCAST_SERVER_NAME]
                     ?.trim()

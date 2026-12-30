@@ -40,6 +40,12 @@ internal fun catalogModule(
         }
     }
     single {
+        AnimeSeasonResolver(
+            tmdb = get(),
+            enabled = settings.seasonalAnimeEnabled,
+        )
+    }
+    single {
         CatalogService(
             tmdb = get(),
             omdb = getOrNull(),
@@ -48,6 +54,7 @@ internal fun catalogModule(
             unavailable = get(),
             trendingTitles = get(),
             titleLists = get(),
+            animeSeasons = get(),
         )
     }
 }

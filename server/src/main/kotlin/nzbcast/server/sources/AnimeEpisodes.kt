@@ -1,10 +1,8 @@
 package nzbcast.server.sources
 
+import nzbcast.server.catalog.tmdb.SPECIALS_GROUP_NAME
 import nzbcast.server.catalog.tmdb.TmdbDetail
 import nzbcast.server.catalog.tmdb.TmdbEpisodeGroup
-
-private const val PRODUCTION_GROUP = 6
-private const val TV_GROUP = 7
 
 /** S01E08, and S22E1100 where the episode is already absolute. */
 private val SEASON_EPISODE = Regex("""(?i)\bS(\d{1,2})E(\d{1,4})\b""")
@@ -66,10 +64,6 @@ private fun words(name: String): String = name
     .filter { it.isNotEmpty() }
     .joinToString(" ")
 
-/** The ordering releases number seasons by: a TV group, else a production group called seasons. */
-internal fun List<TmdbEpisodeGroup>.releaseOrdering(): TmdbEpisodeGroup? = firstOrNull { it.type == TV_GROUP }
-    ?: firstOrNull { it.type == PRODUCTION_GROUP && it.name.contains("season", ignoreCase = true) }
-
 /**
  * Where TMDB's [season] and [episode] fall in this ordering, as (season, episode): for example S01E25 mapping to
  * S02E01. A group's order is its season. Null when the ordering leaves the episode out, puts it in Specials, or
@@ -78,9 +72,16 @@ internal fun List<TmdbEpisodeGroup>.releaseOrdering(): TmdbEpisodeGroup? = first
 internal fun TmdbEpisodeGroup.releaseNumber(
     season: Int,
     episode: Int,
-): Pair<Int, Int>? = groups.filterNot { it.name.equals("Specials", ignoreCase = true) }.firstNotNullOfOrNull { group ->
-    val position = group.episodes
-        .sortedBy { it.order }
-        .indexOfFirst { it.seasonNumber == season && it.episodeNumber == episode }
-    (group.order to position + 1).takeIf { position >= 0 }
-}?.takeIf { it != (season to episode) }
+): Pair<Int, Int>? = groups
+    .filterNot {
+        it.name.equals(
+            other = SPECIALS_GROUP_NAME,
+            ignoreCase = true,
+        )
+    }
+    .firstNotNullOfOrNull { group ->
+        val position = group.episodes
+            .sortedBy { it.order }
+            .indexOfFirst { it.seasonNumber == season && it.episodeNumber == episode }
+        (group.order to position + 1).takeIf { position >= 0 }
+    }?.takeIf { it != (season to episode) }

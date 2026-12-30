@@ -3,6 +3,9 @@ package nzbcast.server.playback
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import nzbcast.server.EpisodeNumber
+import nzbcast.server.catalog.AnimeSeasonResolver
+import nzbcast.server.catalog.LayoutLookup
 import nzbcast.server.catalog.tmdb.TmdbClient
 import nzbcast.server.catalog.TrendingTitles
 import nzbcast.server.library.PlayabilityStore
@@ -30,6 +33,7 @@ class PlayabilityCheck(
     private val store: PlayabilityStore,
     private val check: suspend (PlayTarget) -> Playability,
     private val onChanged: () -> Unit = {},
+    private val animeSeasons: AnimeSeasonResolver? = null,
 ) {
     /** Runs a round a day until cancelled. */
     suspend fun run() {
@@ -87,12 +91,20 @@ class PlayabilityCheck(
     private suspend fun targets(title: TitleSummary): List<PlayTarget> {
         if (title.type == MediaType.MOVIE) return listOf(PlayTarget.Movie(title.tmdbId))
 
-        val latest = tmdb.show(title.tmdbId).lastEpisodeToAir ?: return emptyList()
+        val show = tmdb.show(title.tmdbId)
+        val latest = show.lastEpisodeToAir ?: return emptyList()
+        val latestNumber = EpisodeNumber(
+            season = latest.seasonNumber,
+            episode = latest.episodeNumber,
+        )
+        val layout = (animeSeasons?.lookup(show) as? LayoutLookup.Ready)?.layout
+        val presentedLatest = layout?.toPresented(latestNumber) ?: latestNumber
+
         return listOf(
             PlayTarget.Episode(
                 tmdbId = title.tmdbId,
-                season = latest.seasonNumber,
-                episode = latest.episodeNumber,
+                season = presentedLatest.season,
+                episode = presentedLatest.episode,
             ),
             PlayTarget.Episode(
                 tmdbId = title.tmdbId,

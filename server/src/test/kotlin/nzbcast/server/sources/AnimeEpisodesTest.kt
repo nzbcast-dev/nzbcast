@@ -3,6 +3,7 @@ package nzbcast.server.sources
 import nzbcast.server.catalog.tmdb.TmdbDetail
 import nzbcast.server.catalog.tmdb.TmdbSeason
 import nzbcast.server.catalog.tmdb.TmdbEpisodeGroup
+import nzbcast.server.catalog.tmdb.releaseOrdering
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

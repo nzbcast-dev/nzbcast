@@ -22,6 +22,8 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import nzbcast.shared.playback.PlayRequest
 import nzbcast.server.PlaybackTuning
 import nzbcast.server.UpstreamService
+import nzbcast.server.catalog.AnimeSeasonResolver
+import nzbcast.server.catalog.tmdbTargetOrNull
 import nzbcast.server.library.UnavailableStore
 import nzbcast.server.logs.redactedMessage
 import nzbcast.shared.playback.PlayFailure
@@ -59,6 +61,7 @@ class PlaybackService(
     private val usenetServers: Int,
     private val unavailable: UnavailableStore,
     private val parallelAttempts: Int = PlaybackTuning().parallelAttempts,
+    private val animeSeasons: AnimeSeasonResolver? = null,
 ) {
     /**
      * Tries the chosen source, or the ranked list from the top, until one yields a playable file.
@@ -110,7 +113,7 @@ class PlaybackService(
             val [source, file] = playing
             val streamUrl = "$streamBaseUrl/stream/${streams.register(file)}"
             logger.info { "Playing ${source.releaseName}" }
-            unavailable.clear(request.target)
+            animeSeasons.tmdbTargetOrNull(request.target)?.let { unavailable.clear(it) }
             val currentLanguages = languages()
             val audioCodes = currentLanguages.audioCodes(sources.originalLanguage(request.target))
             return PlayResult.Started(
@@ -129,7 +132,7 @@ class PlaybackService(
         )
         // Shown as unavailable until a later try finds a release that plays.
         if (failure == PlayFailure.NoReleases || failure is PlayFailure.NothingPlays && failure.left == 0) {
-            unavailable.mark(request.target)
+            animeSeasons.tmdbTargetOrNull(request.target)?.let { unavailable.mark(it) }
         }
         return PlayResult.Failed(failure)
     }
