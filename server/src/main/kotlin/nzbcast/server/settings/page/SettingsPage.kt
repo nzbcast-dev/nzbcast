@@ -38,6 +38,7 @@ internal fun HTML.settingsPage(
     blocks: List<BlockFormRow>,
     validation: SettingsValidationResult?,
     savedBanner: Boolean,
+    bootId: String? = null,
     indexerStatuses: Map<Int, IndexerStatus>,
     blockUsage: Map<Int, BlockUsageSnapshot>,
     missing: List<String>,
@@ -84,6 +85,7 @@ internal fun HTML.settingsPage(
             if (savedBanner) {
                 p(SettingsHtml.Css.SAVED) {
                     attributes[SettingsHtml.Attr.ROLE] = SettingsHtml.Role.STATUS
+                    bootId?.takeIf(String::isNotBlank)?.let { attributes[SettingsHtml.Attr.DATA_BOOT_ID] = it }
                     +"Saved. The server is restarting and will be back in a few seconds."
                 }
             }

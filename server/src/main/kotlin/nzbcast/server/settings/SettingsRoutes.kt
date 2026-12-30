@@ -45,7 +45,6 @@ import nzbcast.server.playback.toSnapshot
 import nzbcast.server.settings.form.BlockFormRow
 import nzbcast.server.settings.form.IndexerFormRow
 import nzbcast.server.settings.form.SettingsValidator
-import nzbcast.server.settings.page.FLAG_TRUE
 import nzbcast.server.settings.page.LogsPanelState
 import nzbcast.server.settings.page.MaintenanceState
 import nzbcast.server.settings.page.anyBlockQuotaReached
@@ -63,7 +62,6 @@ import kotlin.time.Duration.Companion.seconds
 
 private val INDEXER_CHECK_TIMEOUT = 10.seconds
 internal const val ROUTE_SETTINGS = "/settings"
-internal const val ROUTE_SETTINGS_SAVED = "/settings?saved=1"
 internal const val ROUTE_RESET_FAILED = "/settings/reset-failed"
 internal const val ROUTE_CLEAR_RELEASE_GROUPS = "/settings/release-groups/clear"
 internal const val ROUTE_RESET_BLOCK_USAGE = "/settings/block-usage/reset"
@@ -72,9 +70,11 @@ internal const val ROUTE_LOGS = "/logs"
 internal const val ROUTE_HEALTH = "/health"
 internal const val PARAM_TMDB_ID = "tmdbId"
 internal const val PARAM_SLOT = "slot"
-private const val QUERY_SAVED = "saved"
+internal const val QUERY_SAVED = "saved"
 private const val BACKUP_FILE_NAME = "nzbcast-library.db"
 private const val BACKUP_TEMP_DIR_PREFIX = "nzbcast-backup-"
+
+internal fun settingsSavedRoute(bootId: String): String = "$ROUTE_SETTINGS?$QUERY_SAVED=$bootId"
 
 /**
  * A sectioned web form on the LAN for the server's keys and addresses. Saving validates inputs, rewrites server.env,
@@ -83,6 +83,7 @@ private const val BACKUP_TEMP_DIR_PREFIX = "nzbcast-backup-"
 class SettingsRoutes(
     private val settings: Settings,
     private val http: Lazy<HttpClient>,
+    private val bootId: String,
     private val failedReleases: FailedReleaseStore? = null,
     private val unavailable: UnavailableStore? = null,
     private val playability: PlayabilityStore? = null,
@@ -103,8 +104,13 @@ class SettingsRoutes(
 
     fun mount(route: Route) = with(route) {
         get(ROUTE_SETTINGS) {
+            val savedParam = call.request.queryParameters[QUERY_SAVED]
+            if (savedParam != null && savedParam != bootId) {
+                return@get call.respondRedirect(ROUTE_SETTINGS)
+            }
+
             val savedValues = readEnvironment(settings.environmentFile)
-            val savedBanner = call.request.queryParameters[QUERY_SAVED] == FLAG_TRUE
+            val savedBanner = savedParam == bootId
             val indexers = SettingsValidator.indexerRowsFromEnvironment(savedValues)
             val blocks = SettingsValidator.blockRowsFromEnvironment(savedValues)
             val statuses = if (savedBanner) {
@@ -134,6 +140,7 @@ class SettingsRoutes(
                     blocks = blocks,
                     validation = null,
                     savedBanner = savedBanner,
+                    bootId = if (savedBanner) bootId else null,
                     indexerStatuses = statuses,
                     blockUsage = blockUsageBySlot,
                     missing = settings.missing,
@@ -297,7 +304,7 @@ class SettingsRoutes(
                 removed = savedValues.keys - updated.keys,
             )
             restart()
-            call.respondRedirect(ROUTE_SETTINGS_SAVED)
+            call.respondRedirect(settingsSavedRoute(bootId))
         }
     }
 

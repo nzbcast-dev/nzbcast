@@ -1,6 +1,7 @@
 package nzbcast.server.settings.page
 
 import kotlinx.serialization.json.Json
+import nzbcast.server.HEADER_BOOT_ID
 import nzbcast.server.settings.BLOCK_PREFIX
 import nzbcast.server.settings.CLEAR_PREFIX
 import nzbcast.server.settings.INDEXERS_ERROR_FIELD
@@ -19,6 +20,7 @@ import nzbcast.server.settings.MAX_PORT
 import nzbcast.server.settings.MIN_INDEXER_TIMEOUT_SECONDS
 import nzbcast.server.settings.MIN_PORT
 import nzbcast.server.settings.PLAIN_NNTP_PORT
+import nzbcast.server.settings.QUERY_SAVED
 import nzbcast.server.settings.ROUTE_CLEAR_RELEASE_GROUPS
 import nzbcast.server.settings.ROUTE_HEALTH
 import nzbcast.server.settings.ROUTE_RESET_FAILED
@@ -58,6 +60,10 @@ internal val SETTINGS_CLIENT_CONFIG_JSON: String by lazy {
             plainNntpPort = PLAIN_NNTP_PORT.toString(),
             flagTrue = FLAG_TRUE,
             hiddenPartSuffix = SettingsHtml.Doc.HIDDEN_PART_SUFFIX,
+            secretSetPlaceholder = SECRET_SET_PLACEHOLDER,
+            secretUnsetPlaceholder = SECRET_UNSET_PLACEHOLDER,
+            bootIdHeader = HEADER_BOOT_ID,
+            savedQueryParam = QUERY_SAVED,
             prefixes = SettingsClientConfig.Prefixes(
                 indexer = INDEXER_PREFIX,
                 block = BLOCK_PREFIX,
@@ -75,7 +81,6 @@ internal val SETTINGS_CLIENT_CONFIG_JSON: String by lazy {
                 tls = SUFFIX_TLS,
                 user = SUFFIX_USER,
                 pass = SUFFIX_PASS,
-                clearApiKey = PART_CLEAR_API_KEY,
                 clearPass = PART_CLEAR_PASS,
             ),
             indexerParts = listOf(

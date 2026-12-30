@@ -11,6 +11,7 @@ import kotlin.io.path.createTempDirectory
 import kotlin.io.path.writeText
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -46,7 +47,12 @@ class ServerReloadTest {
         thread.start()
 
         try {
-            assertEquals("unconfigured", awaitHealth(port))
+            val firstHealth = awaitHealth(port)
+            assertEquals(
+                expected = "unconfigured",
+                actual = firstHealth.body,
+            )
+            assertTrue(firstHealth.bootId.isNotBlank())
 
             envFile.writeText(
                 listOf(
@@ -59,7 +65,16 @@ class ServerReloadTest {
             activeReload.get()?.complete(Unit)
             reloaded.getBlocking(timeoutMillis = 10_000)
 
-            assertEquals("ok", awaitHealth(port))
+            val reloadedHealth = awaitHealth(port)
+            assertEquals(
+                expected = "ok",
+                actual = reloadedHealth.body,
+            )
+            assertTrue(reloadedHealth.bootId.isNotBlank())
+            assertNotEquals(
+                illegal = firstHealth.bootId,
+                actual = reloadedHealth.bootId,
+            )
         } finally {
             stopping.set(true)
             activeReload.get()?.complete(Unit)
@@ -68,14 +83,24 @@ class ServerReloadTest {
         assertTrue(!thread.isAlive, "server loop should exit cleanly when stopping is set")
     }
 
-    private fun awaitHealth(port: Int): String {
+    private class HealthResponse(
+        val body: String,
+        val bootId: String,
+    )
+
+    private fun awaitHealth(port: Int): HealthResponse {
         val deadline = System.currentTimeMillis() + 10_000
         while (true) {
             try {
                 val connection = URI("http://127.0.0.1:$port/health").toURL().openConnection() as HttpURLConnection
                 connection.connectTimeout = 500
                 connection.readTimeout = 500
-                return connection.inputStream.bufferedReader().use { it.readText() }
+                val body = connection.inputStream.bufferedReader().use { it.readText() }
+                val bootId = connection.getHeaderField(HEADER_BOOT_ID).orEmpty()
+                return HealthResponse(
+                    body = body,
+                    bootId = bootId,
+                )
             } catch (error: Exception) {
                 if (System.currentTimeMillis() >= deadline) throw error
                 Thread.sleep(50)

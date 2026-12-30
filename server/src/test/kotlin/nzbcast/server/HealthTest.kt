@@ -11,6 +11,7 @@ class HealthTest {
     @Test
     fun `health says unconfigured until every required value is set`() = testApplication {
         val settings = Settings.fromEnvironment(mapOf("HOME" to "/nonexistent", "TMDB_READ_TOKEN" to "token"))
+        val fixedBootId = "boot-test-123"
         // Routes inject lazily, so /health needs no bindings.
         application {
             configureServer(
@@ -20,11 +21,17 @@ class HealthTest {
                     password = null,
                     secret = ByteArray(32),
                 ),
+                bootId = fixedBootId,
             )
         }
+        val response = client.get("/health")
         assertEquals(
             expected = "unconfigured",
-            actual = client.get("/health").bodyAsText(),
+            actual = response.bodyAsText(),
+        )
+        assertEquals(
+            expected = fixedBootId,
+            actual = response.headers[HEADER_BOOT_ID],
         )
         assertEquals(
             expected = listOf(

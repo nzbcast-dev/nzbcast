@@ -15,6 +15,7 @@ import nzbcast.server.settings.KEY_NZBCAST_PASSWORD_CONFIRM
 import nzbcast.server.settings.KEY_NZBCAST_SERVER_NAME
 import nzbcast.server.settings.booleanOrNull
 import nzbcast.server.settings.form.SettingsValidationResult
+import nzbcast.server.settings.hasValue
 import nzbcast.server.settings.parseBooleanFlag
 
 internal fun FlowContent.accessPanel(
@@ -51,6 +52,7 @@ internal fun FlowContent.accessPanel(
                 label = "New password",
                 hasSaved = passwordSet,
                 required = false,
+                reenterRequired = submittedForm.hasValue(KEY_NZBCAST_PASSWORD),
                 hint = "Blank keeps the current one. Forgot it? Delete NZBCAST_PASSWORD from server.env " +
                     "and restart.",
                 columns = 3,

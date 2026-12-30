@@ -47,6 +47,7 @@ import nzbcast.server.settings.blockKey
 import nzbcast.server.settings.blockPrefix
 import nzbcast.server.settings.booleanOrNull
 import nzbcast.server.settings.clearKey
+import nzbcast.server.settings.hasValue
 
 internal fun FlowContent.usenetPanel(
     savedValues: Map<String, String>,
@@ -100,6 +101,7 @@ internal fun FlowContent.usenetPanel(
                 label = "Password",
                 hasSaved = savedPassword,
                 required = false,
+                reenterRequired = submittedForm.hasValue(KEY_USENET_PASS),
                 columns = 3,
                 errors = validation?.errorsForField(KEY_USENET_PASS).orEmpty(),
                 clearName = if (savedPassword) clearUsenetPass else null,
@@ -274,6 +276,7 @@ private fun FlowContent.blockCard(
                 hasSaved = hasSavedPassword,
                 clearChecked = row.clearPassword,
                 required = false,
+                reenterRequired = !isTemplate && row.password.isNotBlank(),
                 columns = 3,
                 isTemplate = isTemplate,
                 errors = if (isTemplate) emptyList() else validation?.errorsForField("$prefix${SUFFIX_PASS}").orEmpty(),

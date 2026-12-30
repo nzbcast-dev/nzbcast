@@ -616,7 +616,48 @@ select:focus {
   margin-top: 0.25rem;
 }
 
-.clear-toggle,
+.secret-input-wrap {
+  position: relative;
+}
+
+.secret-input-wrap.has-clear input[type="password"] {
+  padding-right: 2.4rem;
+}
+
+.secret-clear-button {
+  position: absolute;
+  right: 0.5rem;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.45rem;
+  height: 1.45rem;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--raised);
+  color: var(--muted);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.secret-clear-button:hover {
+  border-color: var(--error-line);
+  background: var(--error-background);
+  color: var(--error);
+}
+
+.secret-clear-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.secret-clear-button[hidden] {
+  display: none;
+}
+
 .checkbox-row {
   display: inline-flex;
   flex-direction: row;
@@ -627,7 +668,6 @@ select:focus {
   cursor: pointer;
 }
 
-.clear-toggle input[type="checkbox"],
 .checkbox-row input[type="checkbox"],
 .checkbox-card input[type="checkbox"] {
   width: auto;

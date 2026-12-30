@@ -22,7 +22,6 @@ import nzbcast.server.settings.SUFFIX_SOURCE_SLOT
 import nzbcast.server.settings.SUFFIX_TIMEOUT
 import nzbcast.server.settings.SUFFIX_URL
 import nzbcast.server.settings.form.SettingsValidationResult
-import nzbcast.server.settings.clearKey
 import nzbcast.server.settings.indexerKey
 import nzbcast.server.settings.indexerPrefix
 import nzbcast.server.sources.IndexerStatus
@@ -166,12 +165,10 @@ private fun FlowContent.indexerCard(
             cardSecretField(
                 prefix = prefix,
                 part = SUFFIX_API_KEY,
-                clearPart = PART_CLEAR_API_KEY,
-                clearName = "$prefix${SUFFIX_API_KEY}".clearKey(),
                 label = "API key",
                 hasSaved = hasSavedKey,
-                clearChecked = row.clearApiKey,
                 required = true,
+                reenterRequired = !isTemplate && row.apiKey.isNotBlank(),
                 hint = "On the indexer's site, in your profile or account page.",
                 columns = 4,
                 isTemplate = isTemplate,

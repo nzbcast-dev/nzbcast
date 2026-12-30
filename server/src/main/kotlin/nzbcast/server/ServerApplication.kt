@@ -6,6 +6,7 @@ import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
 import io.ktor.server.application.install
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.server.response.header
 import io.ktor.server.response.respondRedirect
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.Route
@@ -37,16 +38,19 @@ import nzbcast.server.settings.testing.SettingsTestRoutes
 import org.koin.core.module.Module
 import org.koin.ktor.ext.getKoin
 import org.koin.ktor.plugin.Koin
+import java.util.UUID
 
 private const val HEALTH_OK = "ok"
 private const val HEALTH_UNCONFIGURED = "unconfigured"
 private const val ROUTE_ROOT = "/"
+internal const val HEADER_BOOT_ID = "X-NzbCast-Boot-Id"
 
 /** Configures Ktor plugins, server routes, background loops, and the mounted [frontend] on this [Application]. */
 fun Application.configureServer(
     dependencies: Module,
     settings: Settings,
     access: Access,
+    bootId: String = UUID.randomUUID().toString(),
     restart: () -> Unit = ::restartSoon,
     frontend: Route.(NzbCore) -> Unit = {},
 ) {
@@ -55,6 +59,7 @@ fun Application.configureServer(
             settingsRoutesModule(
                 settings = settings,
                 access = access,
+                bootId = bootId,
                 restart = restart,
             ),
             dependencies,
@@ -70,7 +75,13 @@ fun Application.configureServer(
     routing {
         val koin = application.getKoin()
         // "unconfigured" while a required setting is missing, for a frontend to point the viewer at the settings page.
-        get(ROUTE_HEALTH) { call.respondText(if (settings.missing.isEmpty()) HEALTH_OK else HEALTH_UNCONFIGURED) }
+        get(ROUTE_HEALTH) {
+            call.response.header(
+                name = HEADER_BOOT_ID,
+                value = bootId,
+            )
+            call.respondText(if (settings.missing.isEmpty()) HEALTH_OK else HEALTH_UNCONFIGURED)
+        }
         // First run: until a password is set, the settings page asks only for one and the logs wait for it.
         if (!access.isPasswordSet) koin.get<PasswordSetupRoutes>().mount(this)
         if (access.isPasswordSet) koin.get<SignInRoutes>().mount(this)

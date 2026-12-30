@@ -9,6 +9,10 @@ internal data class SettingsClientConfig(
     val plainNntpPort: String,
     val flagTrue: String,
     val hiddenPartSuffix: String,
+    val secretSetPlaceholder: String,
+    val secretUnsetPlaceholder: String,
+    val bootIdHeader: String,
+    val savedQueryParam: String,
     val prefixes: Prefixes,
     val suffixes: Suffixes,
     val indexerParts: List<String>,
@@ -38,7 +42,6 @@ internal data class SettingsClientConfig(
         val tls: String,
         val user: String,
         val pass: String,
-        val clearApiKey: String,
         val clearPass: String,
     )
 

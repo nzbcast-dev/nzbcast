@@ -29,6 +29,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.html.html
 import kotlinx.html.stream.appendHTML
+import nzbcast.server.HEADER_BOOT_ID
 import nzbcast.server.Settings
 import nzbcast.server.access.Access
 import nzbcast.server.configureServer
@@ -44,6 +45,9 @@ import nzbcast.server.logs.LogLevel
 import nzbcast.server.playback.BlockUsageTracker
 import nzbcast.server.settings.form.SettingsValidator
 import nzbcast.server.settings.page.MaintenanceState
+import nzbcast.server.settings.page.SECRET_REENTER_PLACEHOLDER
+import nzbcast.server.settings.page.SECRET_SET_PLACEHOLDER
+import nzbcast.server.settings.page.SECRET_UNSET_PLACEHOLDER
 import nzbcast.server.settings.page.settingsPage
 import nzbcast.server.sources.testDatabase
 import nzbcast.shared.catalog.MediaType
@@ -74,7 +78,9 @@ class SettingsPageTest {
                 password = "hunter2",
             )
         }.bodyAsText()
-        assertTrue("Set. Leave blank to keep it." in page)
+        assertTrue("placeholder=\"$SECRET_SET_PLACEHOLDER\"" in page)
+        assertFalse("Set. Leave blank to keep it." in page)
+        assertFalse("clear-toggle" in page)
         assertTrue("--ground: #101418;" in page)
         listOf("hunter2", "wxyz", "qrst").forEach { secret ->
             assertFalse(
@@ -255,11 +261,11 @@ class SettingsPageTest {
                 "block1.example.com",
                 "block2.example.com",
                 "CLEAR_OMDB_API_KEY",
-                "CLEAR_NEWZNAB_API_KEY",
-                "CLEAR_NEWZNAB_2_API_KEY",
                 "CLEAR_USENET_PASS",
                 "CLEAR_USENET_BLOCK_1_PASS",
                 "CLEAR_USENET_BLOCK_2_PASS",
+                "secret-clear-button",
+                "data-clear-secret",
                 "/settings/test/tmdb",
                 "/settings/test/omdb",
                 "/settings/test/indexer",
@@ -311,6 +317,22 @@ class SettingsPageTest {
             assertFalse(
                 actual = "href=\"/health\"" in page,
                 message = "Health should be an inline check button rather than a direct page link",
+            )
+            assertFalse(
+                actual = "CLEAR_NEWZNAB_API_KEY" in page,
+                message = "Required indexer API keys should not render a clear control",
+            )
+            assertFalse(
+                actual = "CLEAR_NEWZNAB_2_API_KEY" in page,
+                message = "Required indexer API keys should not render a clear control",
+            )
+            assertFalse(
+                actual = "CLEAR_TMDB_READ_TOKEN" in page,
+                message = "Required TMDB token should not render a clear control",
+            )
+            assertFalse(
+                actual = "CLEAR_NZBCAST_PASSWORD" in page,
+                message = "Server password should not render a clear control",
             )
             assertTrue(
                 actual = page.indexOf("id=\"maintenance\"") > page.indexOf("</form>"),
@@ -527,12 +549,15 @@ class SettingsPageTest {
                 )
             }
 
+            val bootId = client.get("/health").headers[HEADER_BOOT_ID]
+            assertTrue(!bootId.isNullOrBlank())
+
             assertEquals(
                 expected = HttpStatusCode.Found,
                 actual = response.status,
             )
             assertEquals(
-                expected = "/settings?saved=1",
+                expected = settingsSavedRoute(bootId),
                 actual = response.headers[HttpHeaders.Location],
             )
             assertTrue(restarted)
@@ -603,7 +628,7 @@ class SettingsPageTest {
                 actual = persisted["NZBCAST_PREWARM_NEXT_EPISODE"],
             )
 
-            val savedPage = client.get("/settings?saved=1") {
+            val savedPage = client.get(settingsSavedRoute(bootId)) {
                 basicAuth(
                     username = "me",
                     password = "hunter2",
@@ -1007,7 +1032,9 @@ class SettingsPageTest {
             assertTrue("Connected to Indexer One. The key works." in cachedPage)
             assertEquals(callsAfterFirstLoad, checkedHosts.size)
 
-            val savedPage = client.get("/settings?saved=1") {
+            val bootId = client.get("/health").headers[HEADER_BOOT_ID]
+            assertTrue(!bootId.isNullOrBlank())
+            val savedPage = client.get(settingsSavedRoute(bootId)) {
                 basicAuth(
                     username = "me",
                     password = "hunter2",
@@ -1404,6 +1431,167 @@ class SettingsPageTest {
             }
         }
         assertFalse("""class="telemetry-card qr-card"""" in html)
+    }
+
+    @Test
+    fun `saved banner exposes matching boot id and stale saved param redirects to clean settings`() =
+        testSettingsApplication(
+            environmentContent = "NZBCAST_PASSWORD=hunter2\n",
+        ) { _ ->
+            val bootId = client.get("/health").headers[HEADER_BOOT_ID]
+            assertTrue(!bootId.isNullOrBlank())
+
+            val normalPage = client.get("/settings") {
+                basicAuth(
+                    username = "me",
+                    password = "hunter2",
+                )
+            }.bodyAsText()
+            assertFalse("data-boot-id=" in normalPage)
+
+            val savedPage = client.get(settingsSavedRoute(bootId)) {
+                basicAuth(
+                    username = "me",
+                    password = "hunter2",
+                )
+            }.bodyAsText()
+            assertTrue("data-boot-id=\"$bootId\"" in savedPage)
+            assertTrue("\"bootIdHeader\":\"$HEADER_BOOT_ID\"" in savedPage)
+
+            val noFollowClient = createClient { followRedirects = false }
+            val staleResponse = noFollowClient.get(settingsSavedRoute("old-boot-id")) {
+                basicAuth(
+                    username = "me",
+                    password = "hunter2",
+                )
+            }
+            assertEquals(
+                expected = HttpStatusCode.Found,
+                actual = staleResponse.status,
+            )
+            assertEquals(
+                expected = ROUTE_SETTINGS,
+                actual = staleResponse.headers[HttpHeaders.Location],
+            )
+        }
+
+    @Test
+    fun `optional secret clear state and re-enter placeholder render accurately on validation error`() =
+        testSettingsApplication(
+            environmentContent = listOf(
+                "NZBCAST_PASSWORD=hunter2",
+                "TMDB_READ_TOKEN=token-1",
+                "OMDB_API_KEY=omdb-secret",
+                "NEWZNAB_URL=https://indexer.example/api",
+                "NEWZNAB_API_KEY=indexer-secret",
+                "USENET_HOST=news.example.com",
+                "USENET_PASS=usenet-secret",
+                "USENET_BLOCK_1_HOST=block.example.com",
+                "USENET_BLOCK_1_PASS=block-secret",
+                "USENET_BLOCK_1_ENABLED=true",
+            ).joinToString("\n") + "\n",
+        ) { _ ->
+            val initialPage = client.get("/settings") {
+                basicAuth(
+                    username = "me",
+                    password = "hunter2",
+                )
+            }.bodyAsText()
+            val initialOmdbMarkup = markupBetween(
+                page = initialPage,
+                startMarker = "id=\"OMDB_API_KEY\"",
+                endMarker = "id=\"test-omdb\"",
+            )
+            assertTrue("placeholder=\"$SECRET_SET_PLACEHOLDER\"" in initialOmdbMarkup)
+            assertTrue("name=\"CLEAR_OMDB_API_KEY\"" in initialOmdbMarkup)
+            assertTrue("value=\"false\"" in initialOmdbMarkup)
+            assertTrue("data-clear-secret=\"OMDB_API_KEY\"" in initialOmdbMarkup)
+            assertFalse("hidden=\"\"" in initialOmdbMarkup)
+
+            val invalidResponse = client.submitForm(
+                url = "/settings",
+                formParameters = formParameters(
+                    listOf(
+                        "OMDB_API_KEY" to "",
+                        "CLEAR_OMDB_API_KEY" to "true",
+                        "NEWZNAB_SOURCE_SLOT" to "1",
+                        "NEWZNAB_URL" to "not-a-url",
+                        "NEWZNAB_API_KEY" to "",
+                        "NEWZNAB_ENABLED" to "true",
+                        "USENET_HOST" to "news.example.com",
+                        "USENET_PASS" to "newly-typed-pass",
+                        "CLEAR_USENET_PASS" to "false",
+                        "USENET_BLOCK_1_SOURCE_SLOT" to "1",
+                        "USENET_BLOCK_1_HOST" to "block.example.com",
+                        "USENET_BLOCK_1_PASS" to "",
+                        "CLEAR_USENET_BLOCK_1_PASS" to "true",
+                        "USENET_BLOCK_1_ENABLED" to "true",
+                    ),
+                ),
+            ) {
+                basicAuth(
+                    username = "me",
+                    password = "hunter2",
+                )
+                header(
+                    key = HttpHeaders.Host,
+                    value = "localhost",
+                )
+                header(
+                    key = HttpHeaders.Origin,
+                    value = "http://localhost",
+                )
+            }
+            assertEquals(
+                expected = HttpStatusCode.BadRequest,
+                actual = invalidResponse.status,
+            )
+
+            val rerendered = invalidResponse.bodyAsText()
+            assertFalse("newly-typed-pass" in rerendered)
+
+            val omdbMarkup = markupBetween(
+                page = rerendered,
+                startMarker = "id=\"OMDB_API_KEY\"",
+                endMarker = "id=\"test-omdb\"",
+            )
+            assertTrue("placeholder=\"$SECRET_UNSET_PLACEHOLDER\"" in omdbMarkup)
+            assertTrue("name=\"CLEAR_OMDB_API_KEY\"" in omdbMarkup)
+            assertTrue("value=\"true\"" in omdbMarkup)
+            assertTrue("hidden=\"\"" in omdbMarkup)
+
+            val usenetPassMarkup = markupBetween(
+                page = rerendered,
+                startMarker = "id=\"USENET_PASS\"",
+                endMarker = "id=\"USENET_CONNECTIONS\"",
+            )
+            assertTrue("placeholder=\"$SECRET_REENTER_PLACEHOLDER\"" in usenetPassMarkup)
+
+            val blockPassMarkup = markupBetween(
+                page = rerendered,
+                startMarker = "id=\"USENET_BLOCK_1_PASS\"",
+                endMarker = "id=\"USENET_BLOCK_1_CONNECTIONS\"",
+            )
+            assertTrue("placeholder=\"$SECRET_UNSET_PLACEHOLDER\"" in blockPassMarkup)
+            assertTrue("name=\"CLEAR_USENET_BLOCK_1_PASS\"" in blockPassMarkup)
+            assertTrue("value=\"true\"" in blockPassMarkup)
+            assertTrue("hidden=\"\"" in blockPassMarkup)
+        }
+
+    private fun markupBetween(
+        page: String,
+        startMarker: String,
+        endMarker: String,
+    ): String {
+        val start = page.indexOf(startMarker)
+        val end = page.indexOf(
+            string = endMarker,
+            startIndex = start,
+        )
+        return page.substring(
+            startIndex = start,
+            endIndex = end,
+        )
     }
 
     private fun testSettingsApplication(

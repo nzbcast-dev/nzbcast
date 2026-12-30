@@ -18,7 +18,6 @@
  * @property {string} tls
  * @property {string} user
  * @property {string} pass
- * @property {string} clearApiKey
  * @property {string} clearPass
  */
 
@@ -71,6 +70,10 @@
  * @property {string} plainNntpPort
  * @property {string} flagTrue
  * @property {string} hiddenPartSuffix
+ * @property {string} secretSetPlaceholder
+ * @property {string} secretUnsetPlaceholder
+ * @property {string} bootIdHeader
+ * @property {string} savedQueryParam
  * @property {SettingsPrefixes} prefixes
  * @property {SettingsSuffixes} suffixes
  * @property {string[]} indexerParts
@@ -117,6 +120,8 @@
   const limits = config.limits;
   const endpoints = config.endpoints;
   const fields = config.fields;
+  const BOOL_TRUE = 'true';
+  const BOOL_FALSE = 'false';
 
   const railLinks = Array.prototype.slice.call(document.querySelectorAll('[data-rail-link]'));
   const sectionCards = Array.prototype.slice.call(document.querySelectorAll('section.settings-card[id]'));
@@ -349,15 +354,69 @@
         }
       });
 
-      const clearCheckbox = card.querySelector('[data-part="' + options.clearPart + '"]');
-      if (clearCheckbox) {
-        clearCheckbox.name = prefixes.clear + prefix + options.clearSuffix;
-        clearCheckbox.id = prefixes.clear + prefix + options.clearSuffix;
-        clearCheckbox.dataset.clearTarget = prefix + options.clearSuffix;
+      if (options.clearPart) {
+        const clearInput = card.querySelector('[data-part="' + options.clearPart + '"]');
+        if (clearInput) {
+          clearInput.name = prefixes.clear + prefix + options.clearSuffix;
+          clearInput.id = prefixes.clear + prefix + options.clearSuffix;
+        }
+        const clearButton = card.querySelector('[data-clear-secret]');
+        if (clearButton) {
+          clearButton.dataset.clearSecret = prefix + options.clearSuffix;
+        }
       }
-      const clearLabelElement = card.querySelector('[data-for-part="' + options.clearPart + '"]');
-      if (clearLabelElement) clearLabelElement.htmlFor = prefixes.clear + prefix + options.clearSuffix;
     });
+  }
+
+  function isSecretCleared(clearInput) {
+    return Boolean(clearInput && clearInput.value === BOOL_TRUE);
+  }
+
+  function setSecretCleared(clearInput, cleared) {
+    if (clearInput) clearInput.value = cleared ? BOOL_TRUE : BOOL_FALSE;
+  }
+
+  function secretControls(wrap) {
+    if (!wrap) return null;
+    return {
+      clearInput: wrap.querySelector('input[data-clear-input]'),
+      clearButton: wrap.querySelector('[data-clear-secret]'),
+      secretInput: wrap.querySelector('input[type="password"]')
+    };
+  }
+
+  function syncSecretWrapState(wrap) {
+    const controls = secretControls(wrap);
+    if (!controls || !controls.clearInput || !controls.clearButton || !controls.secretInput) return;
+
+    const cleared = isSecretCleared(controls.clearInput);
+    controls.clearButton.hidden = cleared;
+    wrap.classList.toggle('has-clear', !cleared);
+    if (cleared) {
+      controls.secretInput.placeholder = config.secretUnsetPlaceholder;
+    } else if (controls.secretInput.placeholder === config.secretUnsetPlaceholder) {
+      controls.secretInput.placeholder = config.secretSetPlaceholder;
+    }
+  }
+
+  function syncAllSecretWraps() {
+    form.querySelectorAll('.secret-input-wrap').forEach(syncSecretWrapState);
+  }
+
+  function onClearSecretClicked(clearButton) {
+    const wrap = clearButton.closest('.secret-input-wrap');
+    const controls = secretControls(wrap);
+    if (!controls) return;
+
+    if (controls.secretInput && controls.secretInput.value.length > 0) {
+      controls.secretInput.value = '';
+      controls.secretInput.focus();
+      return;
+    }
+
+    setSecretCleared(controls.clearInput, true);
+    if (controls.secretInput) controls.secretInput.focus();
+    syncSecretWrapState(wrap);
   }
 
   function renumberIndexers() {
@@ -369,8 +428,8 @@
       prefixForSlot: indexerPrefix,
       updateTitle: updateIndexerCardTitle,
       parts: config.indexerParts,
-      clearPart: suffixes.clearApiKey,
-      clearSuffix: suffixes.apiKey
+      clearPart: null,
+      clearSuffix: null
     });
   }
 
@@ -451,6 +510,12 @@
 
   form.addEventListener('click', function (event) {
     const target = event.target;
+    const clearSecretButton = target.closest('[data-clear-secret]');
+    if (clearSecretButton) {
+      onClearSecretClicked(clearSecretButton);
+      return;
+    }
+
     const moveUpButton = target.closest('[data-move-up]');
     if (moveUpButton) {
       const indexerUpCard = moveUpButton.closest('[data-indexer-card]');
@@ -513,8 +578,8 @@
     const testOmdbButton = target.closest('[data-test="' + config.testKinds.omdb + '"]');
     if (testOmdbButton) {
       const omdbInput = document.getElementById(fields.omdbApiKey);
-      const clearOmdbCheckbox = document.getElementById(fields.omdbApiKeyClear);
-      const omdbCleared = Boolean(clearOmdbCheckbox && clearOmdbCheckbox.checked);
+      const clearOmdbInput = document.getElementById(fields.omdbApiKeyClear);
+      const omdbCleared = isSecretCleared(clearOmdbInput);
       const omdbTyped = omdbInput ? omdbInput.value.trim() : '';
       const omdbHasSaved = omdbInput && omdbInput.dataset.hasSaved === config.flagTrue;
       runTest(
@@ -536,12 +601,10 @@
       const indexerResultElement = testIndexerCard.querySelector('[data-test-result]');
       const indexerUrl = testIndexerCard.querySelector('[data-part="' + suffixes.url + '"]').value.trim();
       const indexerKeyInput = testIndexerCard.querySelector('[data-part="' + suffixes.apiKey + '"]');
-      const indexerClearCheckbox = testIndexerCard.querySelector('[data-part="' + suffixes.clearApiKey + '"]');
-      const indexerCleared = Boolean(indexerClearCheckbox && indexerClearCheckbox.checked);
       const indexerTypedKey = indexerKeyInput ? indexerKeyInput.value : '';
       const indexerHasSaved = testIndexerCard.dataset.savedHasKey === config.flagTrue;
       const indexerSourceRaw = testIndexerCard.querySelector('[data-part="' + suffixes.sourceSlot + '"]').value.trim();
-      const indexerSavedSlot = (!indexerCleared && indexerHasSaved && /^\d+$/.test(indexerSourceRaw))
+      const indexerSavedSlot = (indexerHasSaved && /^\d+$/.test(indexerSourceRaw))
         ? Number(indexerSourceRaw)
         : null;
       const indexerTimeoutInput = testIndexerCard.querySelector('[data-part="' + suffixes.timeout + '"]');
@@ -562,7 +625,7 @@
         endpoints.testIndexer,
         {
           url: indexerUrl,
-          apiKey: indexerCleared ? null : (indexerTypedKey.trim() ? indexerTypedKey : null),
+          apiKey: indexerTypedKey.trim() ? indexerTypedKey : null,
           savedSlot: indexerSavedSlot,
           timeoutSeconds: indexerTimeout
         }
@@ -588,8 +651,8 @@
       const primaryUsername = document.getElementById(fields.usenetUser).value;
       const primaryPasswordInput = document.getElementById(fields.usenetPass);
       const primaryPassword = primaryPasswordInput ? primaryPasswordInput.value : '';
-      const primaryClearCheckbox = document.getElementById(fields.usenetPassClear);
-      const primaryCleared = Boolean(primaryClearCheckbox && primaryClearCheckbox.checked);
+      const primaryClearInput = document.getElementById(fields.usenetPassClear);
+      const primaryCleared = isSecretCleared(primaryClearInput);
       const primaryHasSaved = primaryPasswordInput && primaryPasswordInput.dataset.hasSaved === config.flagTrue;
       const useSavedPrimary = !primaryCleared && !primaryPassword.trim() && primaryHasSaved;
       runTest(
@@ -630,8 +693,8 @@
       const blockUsername = testBlockCard.querySelector('[data-part="' + suffixes.user + '"]').value;
       const blockPasswordInput = testBlockCard.querySelector('[data-part="' + suffixes.pass + '"]');
       const blockPassword = blockPasswordInput ? blockPasswordInput.value : '';
-      const blockClearCheckbox = testBlockCard.querySelector('[data-part="' + suffixes.clearPass + '"]');
-      const blockCleared = Boolean(blockClearCheckbox && blockClearCheckbox.checked);
+      const blockClearInput = testBlockCard.querySelector('[data-part="' + suffixes.clearPass + '"]');
+      const blockCleared = isSecretCleared(blockClearInput);
       const blockHasSaved = testBlockCard.dataset.savedHasPass === config.flagTrue;
       const blockSourceRaw = testBlockCard.querySelector('[data-part="' + suffixes.sourceSlot + '"]').value.trim();
       const blockSavedSlot = (!blockCleared && !blockPassword.trim() && blockHasSaved && /^\d+$/.test(blockSourceRaw))
@@ -706,13 +769,7 @@
     if (target.type === 'checkbox' && target.name && target.closest('.checkbox-group')) {
       clearFieldError(target.name);
       refreshSectionBadges();
-      return;
     }
-    if (target.type !== 'checkbox' || !target.dataset.clearTarget || !target.checked) return;
-    const group = target.closest('.field-group');
-    const secretInput = (group && group.querySelector('input[type="password"]')) ||
-      document.getElementById(target.dataset.clearTarget);
-    if (secretInput) secretInput.value = '';
   });
 
   form.addEventListener('input', function (event) {
@@ -748,13 +805,11 @@
       updateBlockCardTitle(blockCard, blockCards.indexOf(blockCard) + 1);
     }
 
-    if (target.type === 'password' && target.value.length > 0) {
-      let clearCheckbox = document.getElementById(prefixes.clear + target.id);
-      const group = target.closest('.field-group');
-      if (!clearCheckbox && group) {
-        clearCheckbox = group.querySelector('input[type="checkbox"][data-clear-target]');
+    if (target.type === 'password') {
+      const controls = secretControls(target.closest('.secret-input-wrap'));
+      if (controls && controls.clearInput && controls.clearButton && controls.clearButton.hidden) {
+        setSecretCleared(controls.clearInput, !target.value.trim());
       }
-      if (clearCheckbox && clearCheckbox.checked) clearCheckbox.checked = false;
     }
 
     const fieldKey = target.id || target.name;
@@ -1004,12 +1059,89 @@
     });
   }
 
+  let restartPollingCancelled = false;
+
+  function serializeFormState() {
+    const entries = [];
+    new FormData(form).forEach(function (value, key) {
+      entries.push([key, typeof value === 'string' ? value : '']);
+    });
+    return new URLSearchParams(entries).toString();
+  }
+
+  function finishRestartReload(banner, cleanUrl, initialFormState) {
+    if (serializeFormState() === initialFormState) {
+      window.location.replace(cleanUrl);
+      return;
+    }
+    banner.remove();
+    window.history.replaceState(null, '', cleanUrl);
+  }
+
+  function watchSavedBannerRestart() {
+    const banner = document.querySelector('[data-boot-id]');
+    if (!banner) return;
+
+    const initialBootId = (banner.dataset.bootId || '').trim();
+    if (!initialBootId || !config.bootIdHeader) return;
+
+    const initialFormState = serializeFormState();
+    const pollIntervalMs = 1000;
+    const requestTimeoutMs = 4000;
+    const maxAttempts = 60;
+    let attempts = 0;
+
+    function buildCleanUrl() {
+      const url = new URL(window.location.href);
+      url.searchParams.delete(config.savedQueryParam);
+      return url.pathname + url.search + url.hash;
+    }
+
+    function pollHealth() {
+      if (restartPollingCancelled || attempts >= maxAttempts) return;
+      attempts++;
+
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timeoutId = controller
+        ? window.setTimeout(function () { controller.abort(); }, requestTimeoutMs)
+        : null;
+
+      fetch(endpoints.health, {
+        method: 'GET',
+        cache: 'no-store',
+        signal: controller ? controller.signal : undefined
+      })
+        .then(function (response) {
+          if (!response.ok) return false;
+          const nextBootId = (response.headers.get(config.bootIdHeader) || '').trim();
+          if (!nextBootId || nextBootId === initialBootId) return false;
+          finishRestartReload(banner, buildCleanUrl(), initialFormState);
+          return true;
+        })
+        .catch(function () {
+          return false;
+        })
+        .then(function (done) {
+          if (timeoutId !== null) window.clearTimeout(timeoutId);
+          if (!done && !restartPollingCancelled && attempts < maxAttempts) {
+            window.setTimeout(pollHealth, pollIntervalMs);
+          }
+        });
+    }
+
+    window.setTimeout(pollHealth, pollIntervalMs);
+  }
+
+  syncAllSecretWraps();
+  window.addEventListener('pageshow', syncAllSecretWraps);
   bindHealthButtons();
   bindResetFailedButtons();
   bindReleaseGroupClearButtons();
   bindResetBlockUsageButtons();
+  watchSavedBannerRestart();
 
   form.addEventListener('submit', function () {
+    restartPollingCancelled = true;
     renumberIndexers();
     renumberBlocks();
   });

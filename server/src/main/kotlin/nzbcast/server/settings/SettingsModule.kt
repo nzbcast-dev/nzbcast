@@ -15,6 +15,7 @@ import org.koin.dsl.module
 internal fun settingsRoutesModule(
     settings: Settings,
     access: Access,
+    bootId: String,
     restart: () -> Unit,
 ): Module = module {
     single {
@@ -28,6 +29,7 @@ internal fun settingsRoutesModule(
         SettingsRoutes(
             settings = settings,
             http = lazy { get<HttpClient>() },
+            bootId = bootId,
             failedReleases = getOrNull(),
             unavailable = getOrNull(),
             playability = getOrNull(),

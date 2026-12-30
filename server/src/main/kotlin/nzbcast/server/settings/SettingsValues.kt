@@ -38,3 +38,6 @@ internal fun Parameters.booleanOrNull(name: String): Boolean? =
 
 internal fun Parameters.isChecked(name: String): Boolean =
     booleanOrNull(name) == true
+
+internal fun Parameters?.hasValue(name: String): Boolean =
+    !this?.get(name).isNullOrBlank()

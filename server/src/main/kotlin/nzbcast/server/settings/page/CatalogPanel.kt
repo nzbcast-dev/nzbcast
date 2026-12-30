@@ -20,6 +20,7 @@ import nzbcast.server.settings.TRENDING_SOURCE_CHOICES
 import nzbcast.server.settings.booleanOrNull
 import nzbcast.server.settings.clearKey
 import nzbcast.server.settings.form.SettingsValidationResult
+import nzbcast.server.settings.hasValue
 import nzbcast.server.settings.parseBooleanFlag
 import nzbcast.server.settings.trendingSourcesOrNull
 
@@ -55,6 +56,7 @@ internal fun FlowContent.catalogPanel(
                 label = "TMDB read access token",
                 hasSaved = hasSavedTmdbToken,
                 required = true,
+                reenterRequired = submittedForm.hasValue(KEY_TMDB_READ_TOKEN),
                 hint = "From themoviedb.org: Settings, API, \"API Read Access Token\".",
                 errors = validation?.errorsForField(KEY_TMDB_READ_TOKEN).orEmpty(),
                 testAction = {
@@ -70,6 +72,7 @@ internal fun FlowContent.catalogPanel(
                 label = "OMDb API key",
                 hasSaved = hasSavedOmdbKey,
                 required = false,
+                reenterRequired = submittedForm.hasValue(KEY_OMDB_API_KEY),
                 hint = "Optional. Adds Rotten Tomatoes ratings.",
                 errors = validation?.errorsForField(KEY_OMDB_API_KEY).orEmpty(),
                 clearName = if (hasSavedOmdbKey) clearOmdbKey else null,
