@@ -24,7 +24,8 @@ What's wired up right now:
 - Favorites as My List (favoriting a season or episode favorites its show)
 - Played marks for an episode, season, or whole show
 - Audio and subtitle language preferences, checked against each release's actual tracks
-- Configurable max video quality, per-series release group clamping, and next-episode search pre-warming
+- Configurable release ranking (max video quality, HDR/Dolby Vision, REMUX, codec, size and age caps, preferred and
+  blocked groups), per-series release group clamping, and next-episode search pre-warming
 
 ## Supported apps
 
@@ -150,6 +151,13 @@ NZBCAST_SUBTITLE_LANGUAGE=en  # optional, subtitle language (defaults to NZBCAST
 NZBCAST_SUBTITLES=always      # optional, show subtitles even when audio matches your language
 NZBCAST_PREFER_HEARING_IMPAIRED=true # optional, prefer SDH/CC subtitles over standard dialogue (default false)
 NZBCAST_MAX_QUALITY=1080p     # optional, max resolution to prefer: 2160p, 1080p (default), or 720p
+NZBCAST_HDR_PREFERENCE=       # optional, dynamic range preference: prefer_hdr, prefer_dv, avoid_dv, or prefer_sdr
+NZBCAST_REMUX_PREFERENCE=     # optional, REMUX preference: prefer or avoid
+NZBCAST_CODEC_PREFERENCE=     # optional, video codec preference: prefer_hevc, prefer_h264, prefer_av1, or avoid_av1
+NZBCAST_MAX_SIZE_GB=          # optional, soft size cap in GB (1 to 500); larger releases rank lower at the same resolution
+NZBCAST_MAX_AGE_DAYS=         # optional, soft age cap in days (1 to 5000); older releases rank lower at the same resolution
+NZBCAST_PREFERRED_GROUPS=     # optional, comma-separated release groups ranked in order after quality and format
+NZBCAST_BLOCKED_GROUPS=       # optional, comma-separated release groups excluded from search results
 NZBCAST_REGION=US             # optional, country whose streaming services decide what is trending (default US)
 NZBCAST_TRENDING_SOURCES=netflix,hulu # optional, services trending draws from: netflix, hulu, hbo, prime, disney,
                               # paramount, apple, peacock, and rent (movies to rent or buy); default all

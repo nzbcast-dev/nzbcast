@@ -4,12 +4,19 @@ import io.ktor.http.Parameters
 import nzbcast.server.catalog.Region
 import nzbcast.server.settings.ALWAYS_SUBTITLE_MODE
 import nzbcast.server.settings.INDEXERS_ERROR_FIELD
+import nzbcast.server.settings.KEY_NZBCAST_BLOCKED_GROUPS
+import nzbcast.server.settings.KEY_NZBCAST_CODEC_PREFERENCE
+import nzbcast.server.settings.KEY_NZBCAST_HDR_PREFERENCE
 import nzbcast.server.settings.KEY_NZBCAST_HOSTNAMES
 import nzbcast.server.settings.KEY_NZBCAST_LANGUAGE
+import nzbcast.server.settings.KEY_NZBCAST_MAX_AGE_DAYS
 import nzbcast.server.settings.KEY_NZBCAST_MAX_QUALITY
+import nzbcast.server.settings.KEY_NZBCAST_MAX_SIZE_GB
 import nzbcast.server.settings.KEY_NZBCAST_PASSWORD
 import nzbcast.server.settings.KEY_NZBCAST_PASSWORD_CONFIRM
+import nzbcast.server.settings.KEY_NZBCAST_PREFERRED_GROUPS
 import nzbcast.server.settings.KEY_NZBCAST_REGION
+import nzbcast.server.settings.KEY_NZBCAST_REMUX_PREFERENCE
 import nzbcast.server.settings.KEY_NZBCAST_SERVER_NAME
 import nzbcast.server.settings.KEY_NZBCAST_SUBTITLES
 import nzbcast.server.settings.KEY_NZBCAST_SUBTITLE_LANGUAGE
@@ -21,12 +28,16 @@ import nzbcast.server.settings.KEY_USENET_HOST
 import nzbcast.server.settings.KEY_USENET_PASS
 import nzbcast.server.settings.KEY_USENET_PORT
 import nzbcast.server.settings.KEY_USENET_USER
+import nzbcast.server.settings.MAX_AGE_CAP_DAYS
 import nzbcast.server.settings.MAX_CONNECTIONS
 import nzbcast.server.settings.MAX_INDEXER_TIMEOUT_SECONDS
 import nzbcast.server.settings.MAX_PORT
+import nzbcast.server.settings.MAX_SIZE_CAP_GB
+import nzbcast.server.settings.MIN_AGE_CAP_DAYS
 import nzbcast.server.settings.MIN_CONNECTIONS
 import nzbcast.server.settings.MIN_INDEXER_TIMEOUT_SECONDS
 import nzbcast.server.settings.MIN_PORT
+import nzbcast.server.settings.MIN_SIZE_CAP_GB
 import nzbcast.server.settings.TuningSetting
 import nzbcast.server.settings.SUFFIX_API_KEY
 import nzbcast.server.settings.SUFFIX_CONNECTIONS
@@ -45,8 +56,11 @@ import nzbcast.server.settings.indexerPrefix
 import nzbcast.server.settings.page.SettingsSection
 import nzbcast.server.settings.resolveTargetBoundSecret
 import nzbcast.server.settings.trendingSourcesOrNull
+import nzbcast.server.sources.CodecPreference
+import nzbcast.server.sources.HdrPreference
 import nzbcast.server.sources.Language
 import nzbcast.server.sources.MaxQuality
+import nzbcast.server.sources.RemuxPreference
 import kotlin.collections.forEach
 import kotlin.collections.plusAssign
 
@@ -63,6 +77,10 @@ internal object SettingsValidator {
         validateCatalogAndLanguages(
             form = form,
             saved = saved,
+            errors = errors,
+        )
+        validateReleaseRanking(
+            form = form,
             errors = errors,
         )
         validatePlaybackTuning(
@@ -151,10 +169,6 @@ internal object SettingsValidator {
             rawMode = form[KEY_NZBCAST_SUBTITLES],
             errors = errors,
         )
-        validateMaxQuality(
-            rawQuality = form[KEY_NZBCAST_MAX_QUALITY],
-            errors = errors,
-        )
         val region = form[KEY_NZBCAST_REGION].orEmpty()
         if (region.hasLineBreak() || region.isNotBlank() && Region.fromCode(region) == null) {
             errors += FieldError(
@@ -241,24 +255,109 @@ internal object SettingsValidator {
         }
     }
 
-    private fun validateMaxQuality(
-        rawQuality: String?,
+    private fun validateReleaseRanking(
+        form: Parameters,
         errors: MutableList<FieldError>,
     ) {
-        if (rawQuality.hasLineBreak()) {
+        validatePreferenceCode(
+            rawValue = form[KEY_NZBCAST_MAX_QUALITY],
+            field = KEY_NZBCAST_MAX_QUALITY,
+            label = "Max video quality",
+            isValid = { code -> MaxQuality.entries.any { it.code == code } },
+            invalidMessage = "Select a valid max video quality.",
+            errors = errors,
+        )
+        validatePreferenceCode(
+            rawValue = form[KEY_NZBCAST_HDR_PREFERENCE],
+            field = KEY_NZBCAST_HDR_PREFERENCE,
+            label = "HDR preference",
+            isValid = { HdrPreference.fromCode(it) != null },
+            invalidMessage = "Select a valid HDR preference.",
+            errors = errors,
+        )
+        validatePreferenceCode(
+            rawValue = form[KEY_NZBCAST_REMUX_PREFERENCE],
+            field = KEY_NZBCAST_REMUX_PREFERENCE,
+            label = "REMUX preference",
+            isValid = { RemuxPreference.fromCode(it) != null },
+            invalidMessage = "Select a valid REMUX preference.",
+            errors = errors,
+        )
+        validatePreferenceCode(
+            rawValue = form[KEY_NZBCAST_CODEC_PREFERENCE],
+            field = KEY_NZBCAST_CODEC_PREFERENCE,
+            label = "Video codec preference",
+            isValid = { CodecPreference.fromCode(it) != null },
+            invalidMessage = "Select a valid video codec preference.",
+            errors = errors,
+        )
+        validateIntRange(
+            rawValue = form[KEY_NZBCAST_MAX_SIZE_GB],
+            field = KEY_NZBCAST_MAX_SIZE_GB,
+            section = SettingsSection.PLAYBACK,
+            label = "Max release size",
+            range = MIN_SIZE_CAP_GB..MAX_SIZE_CAP_GB,
+            errors = errors,
+        )
+        validateIntRange(
+            rawValue = form[KEY_NZBCAST_MAX_AGE_DAYS],
+            field = KEY_NZBCAST_MAX_AGE_DAYS,
+            section = SettingsSection.PLAYBACK,
+            label = "Max release age",
+            range = MIN_AGE_CAP_DAYS..MAX_AGE_CAP_DAYS,
+            errors = errors,
+        )
+        validateGroupList(
+            rawValue = form[KEY_NZBCAST_PREFERRED_GROUPS],
+            field = KEY_NZBCAST_PREFERRED_GROUPS,
+            label = "Preferred release groups",
+            errors = errors,
+        )
+        validateGroupList(
+            rawValue = form[KEY_NZBCAST_BLOCKED_GROUPS],
+            field = KEY_NZBCAST_BLOCKED_GROUPS,
+            label = "Blocked release groups",
+            errors = errors,
+        )
+    }
+
+    private fun validatePreferenceCode(
+        rawValue: String?,
+        field: String,
+        label: String,
+        isValid: (String) -> Boolean,
+        invalidMessage: String,
+        errors: MutableList<FieldError>,
+    ) {
+        if (rawValue.hasLineBreak()) {
             errors += FieldError(
-                field = KEY_NZBCAST_MAX_QUALITY,
+                field = field,
                 section = SettingsSection.PLAYBACK,
-                message = "Max video quality must not contain line breaks.",
+                message = "$label must not contain line breaks.",
             )
             return
         }
-        val trimmed = rawQuality?.trim()?.lowercase().orEmpty()
-        if (trimmed.isNotEmpty() && MaxQuality.entries.none { it.code == trimmed }) {
+        val trimmed = rawValue?.trim()?.lowercase().orEmpty()
+        if (trimmed.isNotEmpty() && !isValid(trimmed)) {
             errors += FieldError(
-                field = KEY_NZBCAST_MAX_QUALITY,
+                field = field,
                 section = SettingsSection.PLAYBACK,
-                message = "Select a valid max video quality.",
+                message = invalidMessage,
+            )
+        }
+    }
+
+    private fun validateGroupList(
+        rawValue: String?,
+        field: String,
+        label: String,
+        errors: MutableList<FieldError>,
+    ) {
+        if (rawValue.hasLineBreak() || rawValue.hasControlCharacters()) {
+            errors += FieldError(
+                field = field,
+                section = SettingsSection.PLAYBACK,
+                message = "$label must not contain control characters.",
             )
         }
     }

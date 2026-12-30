@@ -12,21 +12,28 @@ import nzbcast.server.settings.DEFAULT_USENET_CONNECTIONS
 import nzbcast.server.settings.DEFAULT_USENET_PORT
 import nzbcast.server.settings.INDEXER_PREFIX
 import nzbcast.server.settings.KEY_NZBCAST_ANIME_LIBRARY
+import nzbcast.server.settings.KEY_NZBCAST_BLOCKED_GROUPS
 import nzbcast.server.settings.KEY_NZBCAST_CLAMP_RELEASE_GROUPS
+import nzbcast.server.settings.KEY_NZBCAST_CODEC_PREFERENCE
 import nzbcast.server.settings.KEY_NZBCAST_EXTERNAL_SEGMENTS
 import nzbcast.server.settings.KEY_NZBCAST_FALLBACK_OUTRO
+import nzbcast.server.settings.KEY_NZBCAST_HDR_PREFERENCE
 import nzbcast.server.settings.KEY_NZBCAST_HIDE_PLAYED_IN_LATEST
 import nzbcast.server.settings.KEY_NZBCAST_HOSTNAMES
 import nzbcast.server.settings.KEY_NZBCAST_LANGUAGE
 import nzbcast.server.settings.KEY_NZBCAST_LOG_REQUESTS
 import nzbcast.server.settings.KEY_NZBCAST_MATCH_ARTWORK_LANGUAGE
+import nzbcast.server.settings.KEY_NZBCAST_MAX_AGE_DAYS
 import nzbcast.server.settings.KEY_NZBCAST_MAX_QUALITY
+import nzbcast.server.settings.KEY_NZBCAST_MAX_SIZE_GB
 import nzbcast.server.settings.KEY_NZBCAST_NEXT_EPISODE_AUTO_PLAY
 import nzbcast.server.settings.KEY_NZBCAST_PASSWORD
 import nzbcast.server.settings.KEY_NZBCAST_PLAYABILITY_CHECK
+import nzbcast.server.settings.KEY_NZBCAST_PREFERRED_GROUPS
 import nzbcast.server.settings.KEY_NZBCAST_PREFER_HEARING_IMPAIRED
 import nzbcast.server.settings.KEY_NZBCAST_PREWARM_NEXT_EPISODE
 import nzbcast.server.settings.KEY_NZBCAST_REGION
+import nzbcast.server.settings.KEY_NZBCAST_REMUX_PREFERENCE
 import nzbcast.server.settings.KEY_NZBCAST_SERVER_NAME
 import nzbcast.server.settings.KEY_NZBCAST_SUBTITLES
 import nzbcast.server.settings.KEY_NZBCAST_SUBTITLE_LANGUAGE
@@ -39,8 +46,12 @@ import nzbcast.server.settings.KEY_USENET_PASS
 import nzbcast.server.settings.KEY_USENET_PORT
 import nzbcast.server.settings.KEY_USENET_TLS
 import nzbcast.server.settings.KEY_USENET_USER
+import nzbcast.server.settings.MAX_AGE_CAP_DAYS
 import nzbcast.server.settings.MAX_INDEXER_TIMEOUT_SECONDS
+import nzbcast.server.settings.MAX_SIZE_CAP_GB
+import nzbcast.server.settings.MIN_AGE_CAP_DAYS
 import nzbcast.server.settings.MIN_INDEXER_TIMEOUT_SECONDS
+import nzbcast.server.settings.MIN_SIZE_CAP_GB
 import nzbcast.server.settings.TuningSetting
 import nzbcast.server.settings.PLAIN_NNTP_PORT
 import nzbcast.server.settings.SUFFIX_API_KEY
@@ -58,9 +69,13 @@ import nzbcast.server.settings.blockKey
 import nzbcast.server.settings.indexerKey
 import nzbcast.server.settings.parseBooleanFlag
 import nzbcast.server.settings.readEnvironment
+import nzbcast.server.sources.CodecPreference
+import nzbcast.server.sources.HdrPreference
 import nzbcast.server.sources.Language
 import nzbcast.server.sources.LanguagePreferences
 import nzbcast.server.sources.MaxQuality
+import nzbcast.server.sources.RankingPreferences
+import nzbcast.server.sources.RemuxPreference
 import java.nio.file.Path
 import kotlin.io.path.Path
 
@@ -77,7 +92,7 @@ data class Settings(
      */
     val indexers: List<IndexerSettings>,
     val languages: LanguagePreferences,
-    val maxQuality: MaxQuality = MaxQuality.DEFAULT,
+    val ranking: RankingPreferences = RankingPreferences.DEFAULT,
     val nextEpisodeAutoPlay: Boolean = true,
     val hidePlayedInLatest: Boolean = true,
     val prewarmNextEpisode: Boolean = true,
@@ -188,7 +203,20 @@ data class Settings(
                     preferHearingImpaired =
                         environment[KEY_NZBCAST_PREFER_HEARING_IMPAIRED]?.parseBooleanFlag() ?: false,
                 ),
-                maxQuality = MaxQuality.fromSetting(environment[KEY_NZBCAST_MAX_QUALITY]),
+                ranking = RankingPreferences(
+                    maxQuality = MaxQuality.fromSetting(environment[KEY_NZBCAST_MAX_QUALITY]),
+                    hdr = HdrPreference.fromSetting(environment[KEY_NZBCAST_HDR_PREFERENCE]),
+                    remux = RemuxPreference.fromSetting(environment[KEY_NZBCAST_REMUX_PREFERENCE]),
+                    codec = CodecPreference.fromSetting(environment[KEY_NZBCAST_CODEC_PREFERENCE]),
+                    maxSizeGb = environment[KEY_NZBCAST_MAX_SIZE_GB].parseOptionalIntInRange(
+                        MIN_SIZE_CAP_GB..MAX_SIZE_CAP_GB,
+                    ),
+                    maxAgeDays = environment[KEY_NZBCAST_MAX_AGE_DAYS].parseOptionalIntInRange(
+                        MIN_AGE_CAP_DAYS..MAX_AGE_CAP_DAYS,
+                    ),
+                    preferredGroups = RankingPreferences.parseGroupList(environment[KEY_NZBCAST_PREFERRED_GROUPS]),
+                    blockedGroups = RankingPreferences.parseGroupList(environment[KEY_NZBCAST_BLOCKED_GROUPS]).toSet(),
+                ),
                 nextEpisodeAutoPlay = environment[KEY_NZBCAST_NEXT_EPISODE_AUTO_PLAY].parseEnabled(),
                 hidePlayedInLatest = environment[KEY_NZBCAST_HIDE_PLAYED_IN_LATEST].parseEnabled(),
                 prewarmNextEpisode = environment[KEY_NZBCAST_PREWARM_NEXT_EPISODE].parseEnabled(),
@@ -336,6 +364,12 @@ internal fun String?.parseIntInRange(
     minimumValue = range.first,
     maximumValue = range.last,
 ) ?: default
+
+internal fun String?.parseOptionalIntInRange(range: IntRange): Int? =
+    this?.trim()?.toIntOrNull()?.takeIf { it > 0 }?.coerceIn(
+        minimumValue = range.first,
+        maximumValue = range.last,
+    )
 
 private fun Map<String, String>.parseTuning(setting: TuningSetting): Int =
     this[setting.key].parseIntInRange(

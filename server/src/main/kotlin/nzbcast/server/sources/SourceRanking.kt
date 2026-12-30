@@ -43,20 +43,19 @@ internal fun mergeResults(perIndexer: List<Result<List<NewznabItem>>>): List<New
 
 /**
  * The part of a release name where tags go, after the title, so a title's own words are not read as tags: "Italian
- * Recipe (2020)" is not tagged Italian. A name with no year or season is all tags. Subtitle languages are left out.
+ * Recipe (2020)" is not tagged Italian. A name with no year or season is all tags.
  */
-internal fun releaseTags(title: String): String {
-    val tags = TITLE_END.find(title)
-        ?.let { title.substring(it.range.last + 1) }
-        ?: title
-    return tags.replace(SUBTITLE_LANGUAGES, " ")
-}
+internal fun tagSection(title: String): String = TITLE_END.find(title)
+    ?.let { title.substring(it.range.last + 1) }
+    ?: title
 
 /**
  * Drops releases dubbed into a language other than [language] (null: one release names never mark, so any dub) and
- * orders the rest best first: not previously failed, matching [preferredReleaseGroup] when set, in [language] only,
- * untagged too when [untaggedFits], then multi-language, then other untagged; resolution by [maxQuality]; then newest,
- * since older posts are likelier to have expired or missing articles.
+ * releases from groups in [ranking].blockedGroups, then orders the rest best first: not previously failed, matching
+ * [preferredReleaseGroup] when set, in [language] only, untagged too when [untaggedFits], then multi-language, then
+ * other untagged; resolution by [ranking].maxQuality; size and age caps (soft-demoted); HDR, REMUX, and codec
+ * preferences; global [ranking].preferredGroups; then newest, since older posts are likelier to have expired or
+ * missing articles.
  */
 internal fun rankSources(
     items: List<NewznabItem>,
@@ -65,20 +64,17 @@ internal fun rankSources(
     language: Language?,
     untaggedFits: Boolean,
     preferredReleaseGroup: String? = null,
-    maxQuality: MaxQuality = MaxQuality.DEFAULT,
+    ranking: RankingPreferences = RankingPreferences.DEFAULT,
 ): List<Source> {
     val preferred = preferredReleaseGroup?.trim()?.lowercase()?.ifEmpty { null }
     return items
-        .filterNot { NOT_ONE_VIDEO.containsMatchIn(releaseTags(it.title)) || YEAR_RANGE.containsMatchIn(it.title) }
-        .filterNot {
-            isDubbed(
-                tags = releaseTags(it.title),
-                language = language,
-            )
-        }
+        .filterNot { YEAR_RANGE.containsMatchIn(it.title) }
         .distinctBy { it.guid }
         .map { item ->
-            Source(
+            val rawTags = tagSection(item.title)
+            // Subtitle languages say nothing of the audio, so language detection must not see them.
+            val languageTags = rawTags.replace(SUBTITLE_LANGUAGES, " ")
+            val source = Source(
                 id = item.guid,
                 releaseName = item.title,
                 sizeBytes = item.sizeBytes,
@@ -87,23 +83,57 @@ internal fun rankSources(
                 releaseGroup = parseReleaseGroupName(item.title),
                 previouslyFailed = item.guid in failedIds,
             )
+            RankedCandidate(
+                source = source,
+                tags = languageTags,
+                attributes = parseReleaseAttributes(rawTags),
+            )
         }
+        .filterNot { NOT_ONE_VIDEO.containsMatchIn(it.tags) }
+        .filterNot {
+            isDubbed(
+                tags = it.tags,
+                language = language,
+            )
+        }
+        .filterNot { ranking.isBlocked(it.source.releaseGroup) }
         .sortedWith(
-            compareBy<Source> { it.previouslyFailed }
-                .thenBy { preferred != null && it.releaseGroup?.lowercase() != preferred }
+            compareBy<RankedCandidate> { it.source.previouslyFailed }
+                .thenBy { preferred != null && it.source.releaseGroup?.lowercase() != preferred }
                 .thenBy {
                     languageRank(
-                        tags = releaseTags(it.releaseName),
+                        tags = it.tags,
                         language = language,
                         untaggedFits = untaggedFits,
                     )
                 }
-                .thenBy { maxQuality.rank(it.resolution) }
-                .thenBy { it.ageDays ?: Int.MAX_VALUE },
+                .thenBy { ranking.maxQuality.rank(it.source.resolution) }
+                .thenBy { ranking.exceedsMaxSize(it.source.sizeBytes) }
+                .thenBy { ranking.exceedsMaxAge(it.source.ageDays) }
+                .thenBy {
+                    ranking.hdr.rank(
+                        isDolbyVision = it.attributes.isDolbyVision,
+                        isHdr = it.attributes.isHdr,
+                    )
+                }
+                .thenBy { ranking.remux.rank(it.attributes.isRemux) }
+                .thenBy { ranking.codec.rank(it.attributes.codec) }
+                .thenBy { ranking.preferredGroupRank(it.source.releaseGroup) }
+                .thenBy { it.source.ageDays ?: Int.MAX_VALUE },
         )
+        .map { it.source }
 }
 
-/** Whether a release's [tags] (see [releaseTags]) name only languages other than [language]. */
+private class RankedCandidate(
+    val source: Source,
+    val tags: String,
+    val attributes: ReleaseAttributes,
+)
+
+/**
+ * Whether a release's [tags] (see [tagSection], subtitle languages removed) name only languages other than
+ * [language].
+ */
 private fun isDubbed(
     tags: String,
     language: Language?,

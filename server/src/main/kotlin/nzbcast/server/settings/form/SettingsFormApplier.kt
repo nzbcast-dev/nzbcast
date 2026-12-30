@@ -5,21 +5,28 @@ import nzbcast.server.catalog.TrendingSource
 import nzbcast.server.settings.BLOCK_PREFIX
 import nzbcast.server.settings.INDEXER_PREFIX
 import nzbcast.server.settings.KEY_NZBCAST_ANIME_LIBRARY
+import nzbcast.server.settings.KEY_NZBCAST_BLOCKED_GROUPS
 import nzbcast.server.settings.KEY_NZBCAST_CLAMP_RELEASE_GROUPS
+import nzbcast.server.settings.KEY_NZBCAST_CODEC_PREFERENCE
 import nzbcast.server.settings.KEY_NZBCAST_EXTERNAL_SEGMENTS
 import nzbcast.server.settings.KEY_NZBCAST_FALLBACK_OUTRO
+import nzbcast.server.settings.KEY_NZBCAST_HDR_PREFERENCE
 import nzbcast.server.settings.KEY_NZBCAST_HIDE_PLAYED_IN_LATEST
 import nzbcast.server.settings.KEY_NZBCAST_HOSTNAMES
 import nzbcast.server.settings.KEY_NZBCAST_LANGUAGE
 import nzbcast.server.settings.KEY_NZBCAST_LOG_REQUESTS
 import nzbcast.server.settings.KEY_NZBCAST_MATCH_ARTWORK_LANGUAGE
+import nzbcast.server.settings.KEY_NZBCAST_MAX_AGE_DAYS
 import nzbcast.server.settings.KEY_NZBCAST_MAX_QUALITY
+import nzbcast.server.settings.KEY_NZBCAST_MAX_SIZE_GB
 import nzbcast.server.settings.KEY_NZBCAST_NEXT_EPISODE_AUTO_PLAY
 import nzbcast.server.settings.KEY_NZBCAST_PASSWORD
 import nzbcast.server.settings.KEY_NZBCAST_PLAYABILITY_CHECK
+import nzbcast.server.settings.KEY_NZBCAST_PREFERRED_GROUPS
 import nzbcast.server.settings.KEY_NZBCAST_PREFER_HEARING_IMPAIRED
 import nzbcast.server.settings.KEY_NZBCAST_PREWARM_NEXT_EPISODE
 import nzbcast.server.settings.KEY_NZBCAST_REGION
+import nzbcast.server.settings.KEY_NZBCAST_REMUX_PREFERENCE
 import nzbcast.server.settings.KEY_NZBCAST_SERVER_NAME
 import nzbcast.server.settings.KEY_NZBCAST_SUBTITLES
 import nzbcast.server.settings.KEY_NZBCAST_SUBTITLE_LANGUAGE
@@ -261,6 +268,13 @@ private val PLAIN_SCALAR_KEYS = listOf(
     KEY_NZBCAST_SUBTITLE_LANGUAGE,
     KEY_NZBCAST_SUBTITLES,
     KEY_NZBCAST_MAX_QUALITY,
+    KEY_NZBCAST_HDR_PREFERENCE,
+    KEY_NZBCAST_REMUX_PREFERENCE,
+    KEY_NZBCAST_CODEC_PREFERENCE,
+    KEY_NZBCAST_MAX_SIZE_GB,
+    KEY_NZBCAST_MAX_AGE_DAYS,
+    KEY_NZBCAST_PREFERRED_GROUPS,
+    KEY_NZBCAST_BLOCKED_GROUPS,
     KEY_NZBCAST_REGION,
     KEY_NZBCAST_SERVER_NAME,
     KEY_USENET_HOST,
@@ -272,6 +286,13 @@ private val PLAIN_SCALAR_KEYS = listOf(
 
 private val OPTIONAL_REMOVABLE_KEYS = setOf(
     KEY_NZBCAST_MAX_QUALITY,
+    KEY_NZBCAST_HDR_PREFERENCE,
+    KEY_NZBCAST_REMUX_PREFERENCE,
+    KEY_NZBCAST_CODEC_PREFERENCE,
+    KEY_NZBCAST_MAX_SIZE_GB,
+    KEY_NZBCAST_MAX_AGE_DAYS,
+    KEY_NZBCAST_PREFERRED_GROUPS,
+    KEY_NZBCAST_BLOCKED_GROUPS,
     KEY_NZBCAST_REGION,
     KEY_NZBCAST_SERVER_NAME,
     KEY_USENET_PORT,

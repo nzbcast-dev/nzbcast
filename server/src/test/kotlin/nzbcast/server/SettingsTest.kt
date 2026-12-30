@@ -1,7 +1,10 @@
 package nzbcast.server
 
 import nzbcast.server.catalog.TrendingSource
+import nzbcast.server.sources.CodecPreference
+import nzbcast.server.sources.HdrPreference
 import nzbcast.server.sources.MaxQuality
+import nzbcast.server.sources.RemuxPreference
 import kotlin.io.path.Path
 import kotlin.io.path.createDirectories
 import kotlin.io.path.createTempDirectory
@@ -262,7 +265,7 @@ class SettingsTest {
                 put("HOME", "/nonexistent")
                 if (value != null) put("NZBCAST_MAX_QUALITY", value)
             },
-        ).maxQuality
+        ).ranking.maxQuality
 
         assertEquals(MaxQuality.HD_1080P, maxQuality(null))
         assertEquals(MaxQuality.HD_1080P, maxQuality(""))
@@ -390,5 +393,50 @@ class SettingsTest {
         assertEquals(75, clamped.prewarmPercent)
         assertEquals(300, clamped.probeTimeoutSeconds)
         assertEquals(10, clamped.parallelAttempts)
+    }
+
+    @Test
+    fun `release ranking preferences parse from environment with safe defaults`() {
+        val defaults = Settings.fromEnvironment(mapOf("HOME" to "/nonexistent")).ranking
+        assertEquals(MaxQuality.HD_1080P, defaults.maxQuality)
+        assertEquals(HdrPreference.ANY, defaults.hdr)
+        assertEquals(RemuxPreference.ANY, defaults.remux)
+        assertEquals(CodecPreference.ANY, defaults.codec)
+        assertEquals(null, defaults.maxSizeGb)
+        assertEquals(null, defaults.maxAgeDays)
+        assertEquals(emptyList(), defaults.preferredGroups)
+        assertEquals(emptySet(), defaults.blockedGroups)
+
+        val custom = Settings.fromEnvironment(
+            mapOf(
+                "HOME" to "/nonexistent",
+                "NZBCAST_MAX_QUALITY" to "2160p",
+                "NZBCAST_HDR_PREFERENCE" to "avoid_dv",
+                "NZBCAST_REMUX_PREFERENCE" to "avoid",
+                "NZBCAST_CODEC_PREFERENCE" to "prefer_hevc",
+                "NZBCAST_MAX_SIZE_GB" to "25",
+                "NZBCAST_MAX_AGE_DAYS" to "1000",
+                "NZBCAST_PREFERRED_GROUPS" to "[Group One], GroupB, group one",
+                "NZBCAST_BLOCKED_GROUPS" to "[Bad Group], GroupD",
+            ),
+        ).ranking
+        assertEquals(MaxQuality.UHD_4K, custom.maxQuality)
+        assertEquals(HdrPreference.AVOID_DV, custom.hdr)
+        assertEquals(RemuxPreference.AVOID, custom.remux)
+        assertEquals(CodecPreference.PREFER_HEVC, custom.codec)
+        assertEquals(25, custom.maxSizeGb)
+        assertEquals(1000, custom.maxAgeDays)
+        assertEquals(listOf("group one", "groupb"), custom.preferredGroups)
+        assertEquals(setOf("bad group", "groupd"), custom.blockedGroups)
+
+        val invalidCaps = Settings.fromEnvironment(
+            mapOf(
+                "HOME" to "/nonexistent",
+                "NZBCAST_MAX_SIZE_GB" to "0",
+                "NZBCAST_MAX_AGE_DAYS" to "-10",
+            ),
+        ).ranking
+        assertEquals(null, invalidCaps.maxSizeGb)
+        assertEquals(null, invalidCaps.maxAgeDays)
     }
 }

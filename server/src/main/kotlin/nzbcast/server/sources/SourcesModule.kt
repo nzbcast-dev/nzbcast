@@ -22,7 +22,7 @@ internal fun sourcesModule(settings: Settings): Module = module {
             failedReleases = get(),
             seriesReleaseGroups = get(),
             clampReleaseGroups = settings.clampReleaseGroups,
-            maxQuality = settings.maxQuality,
+            ranking = settings.ranking,
         )
     }
 }

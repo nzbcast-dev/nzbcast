@@ -40,7 +40,7 @@ class SourceService(
     private val failedReleases: FailedReleaseStore,
     private val seriesReleaseGroups: SeriesReleaseGroupStore,
     private val clampReleaseGroups: Boolean = true,
-    private val maxQuality: MaxQuality = MaxQuality.DEFAULT,
+    private val ranking: RankingPreferences = RankingPreferences.DEFAULT,
     clock: () -> Instant = Instant::now,
 ) {
     // Filled by each listing, which every play and the source picker start with, so it need not survive a restart.
@@ -94,7 +94,7 @@ class SourceService(
                 // Untagged releases carry the original audio.
                 untaggedFits = preferredLanguage == null || preferredLanguage.code == original,
                 preferredReleaseGroup = preferredGroup,
-                maxQuality = maxQuality,
+                ranking = ranking,
             ),
         )
     }

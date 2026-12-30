@@ -37,7 +37,7 @@ fun fakeSourceService(
     indexerApiKey: String = "key",
     failedReleases: FailedReleaseStore = FailedReleaseStore(testDatabase()),
     seriesReleaseGroups: SeriesReleaseGroupStore = SeriesReleaseGroupStore(testDatabase()),
-    maxQuality: MaxQuality = MaxQuality.DEFAULT,
+    ranking: RankingPreferences = RankingPreferences.DEFAULT,
     clock: () -> Instant = Instant::now,
     answer: (Url) -> String?,
 ) = SourceService(
@@ -57,7 +57,7 @@ fun fakeSourceService(
     language = { language },
     failedReleases = failedReleases,
     seriesReleaseGroups = seriesReleaseGroups,
-    maxQuality = maxQuality,
+    ranking = ranking,
     clock = clock,
 )
 

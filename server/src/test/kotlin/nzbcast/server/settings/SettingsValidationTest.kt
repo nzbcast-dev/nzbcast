@@ -654,6 +654,78 @@ class SettingsValidationTest {
         assertFalse("NZBCAST_FAILURE_TTL_DAYS" in cleared)
         assertEquals("4", cleared["NZBCAST_PARALLEL_ATTEMPTS"])
     }
+
+    @Test
+    fun `release ranking preferences validate codes, numeric ranges, control characters, and blank clears`() {
+        val valid = validateSettingsForm(
+            form = validFullForm(
+                overrides = mapOf(
+                    "NZBCAST_HDR_PREFERENCE" to listOf("avoid_dv"),
+                    "NZBCAST_REMUX_PREFERENCE" to listOf("avoid"),
+                    "NZBCAST_CODEC_PREFERENCE" to listOf("prefer_hevc"),
+                    "NZBCAST_MAX_SIZE_GB" to listOf("20"),
+                    "NZBCAST_MAX_AGE_DAYS" to listOf("1500"),
+                    "NZBCAST_PREFERRED_GROUPS" to listOf("GroupA, GroupB"),
+                    "NZBCAST_BLOCKED_GROUPS" to listOf("GroupC"),
+                ),
+            ),
+            saved = emptyMap(),
+        )
+        assertTrue(valid.isValid)
+
+        val invalid = validateSettingsForm(
+            form = validFullForm(
+                overrides = mapOf(
+                    "NZBCAST_HDR_PREFERENCE" to listOf("bogus"),
+                    "NZBCAST_REMUX_PREFERENCE" to listOf("bogus"),
+                    "NZBCAST_CODEC_PREFERENCE" to listOf("bogus"),
+                    "NZBCAST_MAX_SIZE_GB" to listOf("0"),
+                    "NZBCAST_MAX_AGE_DAYS" to listOf("99999"),
+                    "NZBCAST_PREFERRED_GROUPS" to listOf("GroupA\nGroupB"),
+                    "NZBCAST_BLOCKED_GROUPS" to listOf("GroupC\r"),
+                ),
+            ),
+            saved = emptyMap(),
+        )
+        assertFalse(invalid.isValid)
+        assertEquals(
+            expected = SettingsSection.PLAYBACK,
+            actual = invalid.firstErrorSection,
+        )
+        listOf(
+            "NZBCAST_HDR_PREFERENCE",
+            "NZBCAST_REMUX_PREFERENCE",
+            "NZBCAST_CODEC_PREFERENCE",
+            "NZBCAST_MAX_SIZE_GB",
+            "NZBCAST_MAX_AGE_DAYS",
+            "NZBCAST_PREFERRED_GROUPS",
+            "NZBCAST_BLOCKED_GROUPS",
+        ).forEach { field ->
+            assertTrue(
+                actual = invalid.errorsForField(field).isNotEmpty(),
+                message = "Expected validation error for $field",
+            )
+        }
+
+        val cleared = applySettingsFormValues(
+            form = validFullForm(
+                overrides = mapOf(
+                    "NZBCAST_HDR_PREFERENCE" to listOf(""),
+                    "NZBCAST_REMUX_PREFERENCE" to listOf("avoid"),
+                    "NZBCAST_MAX_SIZE_GB" to listOf(""),
+                    "NZBCAST_PREFERRED_GROUPS" to listOf("GroupA, GroupB"),
+                ),
+            ),
+            saved = mapOf(
+                "NZBCAST_HDR_PREFERENCE" to "prefer_dv",
+                "NZBCAST_MAX_SIZE_GB" to "20",
+            ),
+        )
+        assertFalse("NZBCAST_HDR_PREFERENCE" in cleared)
+        assertFalse("NZBCAST_MAX_SIZE_GB" in cleared)
+        assertEquals("avoid", cleared["NZBCAST_REMUX_PREFERENCE"])
+        assertEquals("GroupA, GroupB", cleared["NZBCAST_PREFERRED_GROUPS"])
+    }
 }
 
 private val CHECKED_CHECKBOX_VALUES = listOf(

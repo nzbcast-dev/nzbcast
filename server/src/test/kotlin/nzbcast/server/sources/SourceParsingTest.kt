@@ -13,13 +13,14 @@ class SourceParsingTest {
     private fun item(
         guid: String,
         title: String,
-        daysOld: Long = 10,
+        daysOld: Long? = 10,
+        sizeBytes: Long = 1,
     ) = NewznabItem(
         guid = guid,
         title = title,
         link = "https://indexer/get/$guid",
-        sizeBytes = 1,
-        published = now.minusDays(daysOld),
+        sizeBytes = sizeBytes,
+        published = daysOld?.let { now.minusDays(it) },
     )
 
     @Test
@@ -211,7 +212,7 @@ class SourceParsingTest {
             now = now,
             language = Language.ENGLISH,
             untaggedFits = true,
-            maxQuality = maxQuality,
+            ranking = RankingPreferences(maxQuality = maxQuality),
         ).map { it.id }
 
         assertEquals(
@@ -225,6 +226,222 @@ class SourceParsingTest {
         assertEquals(
             expected = listOf("hd720", "sd", "unknown", "hd1080", "uhd"),
             actual = ranked(MaxQuality.HD_720P),
+        )
+    }
+
+    @Test
+    fun `release attribute parser detects HDR, Dolby Vision, REMUX, and video codecs`() {
+        val hybrid = parseReleaseAttributes(tagSection("Movie.2024.2160p.UHD.BluRay.REMUX.DV.HDR10+.HEVC-GroupA"))
+        assertEquals(
+            expected = ReleaseAttributes(
+                isDolbyVision = true,
+                isHdr = true,
+                isRemux = true,
+                codec = VideoCodec.HEVC,
+            ),
+            actual = hybrid,
+        )
+
+        val dvOnly = parseReleaseAttributes(tagSection("Show.S01E01.2160p.WEB-DL.DoVi.H.265-GroupB"))
+        assertEquals(
+            expected = ReleaseAttributes(
+                isDolbyVision = true,
+                isHdr = false,
+                isRemux = false,
+                codec = VideoCodec.HEVC,
+            ),
+            actual = dvOnly,
+        )
+
+        val av1Hlg = parseReleaseAttributes(tagSection("Movie.2024.1080p.WEB-DL.HLG.AV1-GroupC"))
+        assertEquals(
+            expected = ReleaseAttributes(
+                isDolbyVision = false,
+                isHdr = true,
+                isRemux = false,
+                codec = VideoCodec.AV1,
+            ),
+            actual = av1Hlg,
+        )
+
+        val dvHdr10p = parseReleaseAttributes(tagSection("Movie.2024.2160p.UHDRemux.DV.HDR10P.HEVC-GroupA"))
+        assertEquals(
+            expected = ReleaseAttributes(
+                isDolbyVision = true,
+                isHdr = true,
+                isRemux = true,
+                codec = VideoCodec.HEVC,
+            ),
+            actual = dvHdr10p,
+        )
+
+        val bdRemux = parseReleaseAttributes(tagSection("Movie.2024.1080p.BDRemux.AVC-GroupA"))
+        assertEquals(
+            expected = ReleaseAttributes(
+                isDolbyVision = false,
+                isHdr = false,
+                isRemux = true,
+                codec = VideoCodec.H264,
+            ),
+            actual = bdRemux,
+        )
+
+        val sdrH264 = parseReleaseAttributes(tagSection("Movie.2024.1080p.WEB-DL.x264-GroupD"))
+        assertEquals(
+            expected = ReleaseAttributes(
+                isDolbyVision = false,
+                isHdr = false,
+                isRemux = false,
+                codec = VideoCodec.H264,
+            ),
+            actual = sdrH264,
+        )
+    }
+
+    @Test
+    fun `HDR preference orders DV, HDR, hybrid, and SDR releases`() {
+        val releases = listOf(
+            item(guid = "sdr", title = "Movie.2024.2160p.WEB-DL.x265-GroupA", daysOld = 1),
+            item(guid = "dv-only", title = "Movie.2024.2160p.WEB-DL.DV.x265-GroupA", daysOld = 2),
+            item(guid = "hdr", title = "Movie.2024.2160p.WEB-DL.HDR10.x265-GroupA", daysOld = 3),
+            item(guid = "hybrid", title = "[GroupA] Sample Movie (2024) [2160p][DV][HDR][HEVC]", daysOld = 4),
+        )
+
+        fun ranked(hdr: HdrPreference) = rankSources(
+            items = releases,
+            failedIds = emptySet(),
+            now = now,
+            language = Language.ENGLISH,
+            untaggedFits = true,
+            ranking = RankingPreferences(
+                maxQuality = MaxQuality.UHD_4K,
+                hdr = hdr,
+            ),
+        ).map { it.id }
+
+        assertEquals(
+            expected = listOf("hdr", "hybrid", "dv-only", "sdr"),
+            actual = ranked(HdrPreference.PREFER_HDR),
+        )
+        assertEquals(
+            expected = listOf("dv-only", "hybrid", "hdr", "sdr"),
+            actual = ranked(HdrPreference.PREFER_DV),
+        )
+        assertEquals(
+            expected = listOf("sdr", "hdr", "hybrid", "dv-only"),
+            actual = ranked(HdrPreference.AVOID_DV),
+        )
+        assertEquals(
+            expected = listOf("sdr", "dv-only", "hdr", "hybrid"),
+            actual = ranked(HdrPreference.PREFER_SDR),
+        )
+    }
+
+    @Test
+    fun `REMUX and codec preferences reorder matching releases`() {
+        val items = listOf(
+            item(guid = "remux-hevc", title = "Movie.2024.1080p.BluRay.REMUX.HEVC-GroupA", daysOld = 5),
+            item(guid = "web-h264", title = "Movie.2024.1080p.WEB-DL.x264-GroupA", daysOld = 3),
+            item(guid = "web-av1", title = "Movie.2024.1080p.WEB-DL.AV1-GroupA", daysOld = 1),
+        )
+
+        fun ranked(
+            remux: RemuxPreference = RemuxPreference.ANY,
+            codec: CodecPreference = CodecPreference.ANY,
+        ) = rankSources(
+            items = items,
+            failedIds = emptySet(),
+            now = now,
+            language = Language.ENGLISH,
+            untaggedFits = true,
+            ranking = RankingPreferences(
+                remux = remux,
+                codec = codec,
+            ),
+        ).map { it.id }
+
+        assertEquals(
+            expected = listOf("remux-hevc", "web-av1", "web-h264"),
+            actual = ranked(remux = RemuxPreference.PREFER),
+        )
+        assertEquals(
+            expected = listOf("web-av1", "web-h264", "remux-hevc"),
+            actual = ranked(remux = RemuxPreference.AVOID),
+        )
+        assertEquals(
+            expected = listOf("web-h264", "web-av1", "remux-hevc"),
+            actual = ranked(codec = CodecPreference.PREFER_H264),
+        )
+        assertEquals(
+            expected = listOf("remux-hevc", "web-av1", "web-h264"),
+            actual = ranked(codec = CodecPreference.PREFER_HEVC),
+        )
+        assertEquals(
+            expected = listOf("web-av1", "web-h264", "remux-hevc"),
+            actual = ranked(codec = CodecPreference.PREFER_AV1),
+        )
+        assertEquals(
+            expected = listOf("web-h264", "remux-hevc", "web-av1"),
+            actual = ranked(codec = CodecPreference.AVOID_AV1),
+        )
+    }
+
+    @Test
+    fun `size and age caps soft-demote releases over the limit while keeping unknown values unpenalized`() {
+        val gb = 1_000_000_000L
+        val items = listOf(
+            item(guid = "huge-new", title = "Movie.2024.1080p.WEB-DL.x264-GroupA", daysOld = 1, sizeBytes = 30 * gb),
+            item(guid = "small-old", title = "Movie.2024.1080p.WEB-DL.x264-GroupB", daysOld = 400, sizeBytes = 5 * gb),
+            item(guid = "small-new", title = "Movie.2024.1080p.WEB-DL.x264-GroupC", daysOld = 20, sizeBytes = 8 * gb),
+            item(guid = "unknown", title = "Movie.2024.1080p.WEB-DL.x264-GroupD", daysOld = null, sizeBytes = 0),
+            item(guid = "small-720p", title = "Movie.2024.720p.WEB-DL.x264-GroupE", daysOld = 1, sizeBytes = 2 * gb),
+        )
+
+        val ranked = rankSources(
+            items = items,
+            failedIds = emptySet(),
+            now = now,
+            language = Language.ENGLISH,
+            untaggedFits = true,
+            ranking = RankingPreferences(
+                maxSizeGb = 10,
+                maxAgeDays = 100,
+            ),
+        )
+
+        assertEquals(
+            expected = listOf("small-new", "unknown", "small-old", "huge-new", "small-720p"),
+            actual = ranked.map { it.id },
+        )
+    }
+
+    @Test
+    fun `blocked groups are excluded and preferred groups break ties after format before age`() {
+        val items = listOf(
+            item(guid = "blocked", title = "[Bad Group] Movie (2024) 1080p WEB-DL x265", daysOld = 1),
+            item(guid = "other-new", title = "Movie.2024.1080p.WEB-DL.x265-GroupC", daysOld = 2),
+            item(guid = "pref-second", title = "Movie.2024.1080p.WEB-DL.x265-GroupB", daysOld = 10),
+            item(guid = "pref-first", title = "[Group One] Movie (2024) 1080p WEB-DL x265", daysOld = 50),
+            item(guid = "pref-wrong-res", title = "[Group One] Movie (2024) 720p WEB-DL x265", daysOld = 1),
+            item(guid = "clamped", title = "Movie.2024.720p.WEB-DL.x264-SeriesGroup", daysOld = 99),
+        )
+
+        val ranked = rankSources(
+            items = items,
+            failedIds = emptySet(),
+            now = now,
+            language = Language.ENGLISH,
+            untaggedFits = true,
+            preferredReleaseGroup = "seriesgroup",
+            ranking = RankingPreferences(
+                preferredGroups = listOf("group one", "groupb"),
+                blockedGroups = setOf("bad group"),
+            ),
+        )
+
+        assertEquals(
+            expected = listOf("clamped", "pref-first", "pref-second", "other-new", "pref-wrong-res"),
+            actual = ranked.map { it.id },
         )
     }
 
