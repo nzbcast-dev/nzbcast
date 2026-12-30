@@ -6,11 +6,9 @@ import kotlinx.html.TEMPLATE
 import kotlinx.html.attributesMapOf
 import kotlinx.html.button
 import kotlinx.html.div
-import kotlinx.html.h2
 import kotlinx.html.hiddenInput
 import kotlinx.html.id
 import kotlinx.html.p
-import kotlinx.html.section
 import kotlinx.html.visit
 import nzbcast.server.settings.DEFAULT_INDEXER_TIMEOUT_SECONDS
 import nzbcast.server.settings.INDEXERS_ERROR_FIELD
@@ -34,67 +32,55 @@ internal fun FlowContent.indexersPanel(
     indexers: List<IndexerFormRow>,
     validation: SettingsValidationResult?,
     indexerStatuses: Map<Int, IndexerStatus>,
-    active: Boolean,
 ) {
-    div(SettingsHtml.Css.TAB_PANEL) {
-        id = SettingsHtml.Id.panel(SettingsSection.INDEXERS)
-        attributes[SettingsHtml.Attr.ROLE] = SettingsHtml.Role.TABPANEL
-        attributes[SettingsHtml.Attr.DATA_TAB_PANEL] = SettingsSection.INDEXERS.id
-        if (!active) attributes[SettingsHtml.Attr.HIDDEN] = ""
-
-        section {
-            div(SettingsHtml.Css.SECTION_HEAD) {
-                div {
-                    h2 { +"Newznab Indexers" }
-                    p(SettingsHtml.Css.MUTED) {
-                        +"Searched in priority order. Any standard Newznab indexer API works."
-                    }
-                }
-            }
-            fieldErrorSpan(
-                fieldName = INDEXERS_ERROR_FIELD,
-                errors = validation?.errorsForField(INDEXERS_ERROR_FIELD).orEmpty(),
-                elementId = SettingsHtml.Id.INDEXERS_LIST_ERROR,
-            )
-            div(SettingsHtml.Css.CARD_LIST) {
-                id = SettingsHtml.Id.INDEXER_LIST
-                indexers.forEachIndexed { index, row ->
-                    indexerCard(
-                        displayPosition = index + 1,
-                        row = row,
-                        savedValues = savedValues,
-                        validation = validation,
-                        initialStatus = indexerStatuses[row.slot],
-                    )
-                }
-            }
-            TEMPLATE(
-                initialAttributes = attributesMapOf(
-                    key = SettingsHtml.Attr.ID,
-                    value = SettingsHtml.Id.INDEXER_TEMPLATE,
-                ),
-                consumer = consumer,
-            ).visit {
+    settingsCard(
+        section = SettingsSection.INDEXERS,
+        title = "Newznab Indexers",
+        description = "Searched in priority order. Any standard Newznab indexer API works.",
+    ) {
+        fieldErrorSpan(
+            fieldName = INDEXERS_ERROR_FIELD,
+            errors = validation?.errorsForField(INDEXERS_ERROR_FIELD).orEmpty(),
+            elementId = SettingsHtml.Id.INDEXERS_LIST_ERROR,
+        )
+        div(SettingsHtml.Css.CARD_LIST) {
+            id = SettingsHtml.Id.INDEXER_LIST
+            indexers.forEachIndexed { index, row ->
                 indexerCard(
-                    displayPosition = 1,
-                    row = IndexerFormRow(
-                        slot = 0,
-                        sourceSlot = null,
-                    ),
-                    savedValues = emptyMap(),
-                    validation = null,
-                    initialStatus = null,
-                    isTemplate = true,
+                    displayPosition = index + 1,
+                    row = row,
+                    savedValues = savedValues,
+                    validation = validation,
+                    initialStatus = indexerStatuses[row.slot],
                 )
             }
-            div(SettingsHtml.Css.ADD_ROW) {
-                button(
-                    classes = SettingsHtml.Css.BUTTON_ACCENT,
-                    type = ButtonType.button,
-                ) {
-                    id = SettingsHtml.Id.ADD_INDEXER
-                    +"+ Add Indexer"
-                }
+        }
+        TEMPLATE(
+            initialAttributes = attributesMapOf(
+                key = SettingsHtml.Attr.ID,
+                value = SettingsHtml.Id.INDEXER_TEMPLATE,
+            ),
+            consumer = consumer,
+        ).visit {
+            indexerCard(
+                displayPosition = 1,
+                row = IndexerFormRow(
+                    slot = 0,
+                    sourceSlot = null,
+                ),
+                savedValues = emptyMap(),
+                validation = null,
+                initialStatus = null,
+                isTemplate = true,
+            )
+        }
+        div(SettingsHtml.Css.ADD_ROW) {
+            button(
+                classes = SettingsHtml.Css.BUTTON_ACCENT,
+                type = ButtonType.button,
+            ) {
+                id = SettingsHtml.Id.ADD_INDEXER
+                +"+ Add Indexer"
             }
         }
     }

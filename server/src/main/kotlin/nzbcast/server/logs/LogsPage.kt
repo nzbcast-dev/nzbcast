@@ -1,6 +1,7 @@
 package nzbcast.server.logs
 
 import kotlinx.html.ButtonType
+import kotlinx.html.FlowContent
 import kotlinx.html.HTML
 import kotlinx.html.InputType
 import kotlinx.html.a
@@ -24,28 +25,32 @@ import kotlinx.html.title
 import kotlinx.html.unsafe
 import nzbcast.server.settings.ROUTE_LOGS
 import nzbcast.server.settings.ROUTE_SETTINGS
+import nzbcast.server.settings.page.SETTINGS_STYLE
 import nzbcast.server.settings.page.SettingsHtml
 
 private const val CSS_LOGS_SHELL = "logs-shell"
-private const val CSS_HEADER_ACTIONS = "header-actions"
-private const val CSS_ACTION_LINK = "action-link"
-private const val CSS_ACTION_BUTTON = "action-button"
-private const val CSS_ACTION_DANGER = "$CSS_ACTION_BUTTON action-danger"
+private const val CSS_LOGS_STATUS_ROW = "logs-status-row"
+private const val CSS_STREAM_BADGE = "stream-badge"
+private const val CSS_IS_PAUSED = "is-paused"
+private const val CSS_IS_ERROR = "is-error"
+private const val CSS_IS_WARN = "is-warn"
+private const val CSS_IS_HTTP = "is-http"
+private const val CSS_IS_ACTIVE = "is-active"
 private const val CSS_LOG_TOOLBAR = "log-toolbar"
 private const val CSS_LOG_SEARCH = "log-search"
-private const val CSS_LEVEL_FILTERS = "level-filters"
+private const val CSS_FILTER_GROUP = "filter-group"
 private const val CSS_FILTER_PILL = "filter-pill"
-private const val CSS_IS_ACTIVE = "is-active"
-private const val CSS_TOOLBAR_ACTIONS = "toolbar-actions"
-private const val CSS_TOGGLE_PILL = "toggle-pill"
-private const val CSS_LOG_PANEL = "log-panel"
-private const val CSS_LOG_LINES = "log-lines"
-private const val CSS_LOG_LINE = "log-line"
+private const val CSS_LOG_CONSOLE = "log-console"
+private const val CSS_LOG_CONSOLE_BAR = "log-console-bar"
+private const val CSS_LOG_ROWS = "log-rows"
+private const val CSS_LOG_ROW = "log-row"
 private const val CSS_LOG_TIME = "log-time"
 private const val CSS_LOG_LEVEL = "log-level"
-private const val CSS_LOG_TEXT = "log-text"
+private const val CSS_LOG_MSG = "log-msg"
 private const val CSS_LOG_EMPTY = "log-empty"
 
+private const val ID_STREAM_BADGE = "stream-badge"
+private const val ID_STREAM_BADGE_LABEL = "stream-badge-label"
 private const val ID_CLEAR_LOGS = "clear-logs"
 private const val ID_LOG_STATUS = "log-status"
 private const val ID_LOG_SEARCH = "log-search"
@@ -54,6 +59,7 @@ private const val ID_PAUSE_TAIL = "pause-tail"
 private const val ID_TOGGLE_REQUEST_LOGGING = "toggle-request-logging"
 private const val ID_LOG_PANEL = "log-panel"
 private const val ID_LOG_LINES = "log-lines"
+private const val ID_VISIBLE_COUNT = "visible-count"
 private const val ID_LOG_EMPTY = "log-empty"
 private const val ID_LOG_NO_MATCHES = "log-no-matches"
 
@@ -63,8 +69,12 @@ private const val ATTR_DATA_MAX_LINES = "data-max-lines"
 private const val ATTR_DATA_LEVEL = "data-level"
 private const val ATTR_ARIA_PRESSED = "aria-pressed"
 private const val ATTR_TITLE = "title"
-private const val ROLE_GROUP = "group"
 private const val LEVEL_ALL = "ALL"
+private const val BADGE_LIVE_TEXT = "Live \u00B7 2s"
+
+private const val SEARCH_ICON_SVG =
+    """<svg class="log-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" """ +
+        """aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M21 21l-4.35-4.35"></path></svg>"""
 
 private val LEVEL_FILTERS = listOf(
     LEVEL_ALL to "All",
@@ -81,20 +91,33 @@ private fun LogLevel.shortTag(): String = when (this) {
     LogLevel.HTTP -> "HTTP"
 }
 
+private fun LogLevel.rowClasses(): String = when (this) {
+    LogLevel.ERROR -> "$CSS_LOG_ROW $CSS_IS_ERROR"
+    LogLevel.WARN -> "$CSS_LOG_ROW $CSS_IS_WARN"
+    LogLevel.HTTP -> "$CSS_LOG_ROW $CSS_IS_HTTP"
+    LogLevel.INFO -> CSS_LOG_ROW
+}
+
 private val LEVEL_TAGS_JS = LogLevel.entries.joinToString(separator = ", ") { level ->
     "${level.name}: '${level.shortTag()}'"
 }
 
+private val ROW_CLASSES_JS = LogLevel.entries.joinToString(separator = ", ") { level ->
+    "${level.name}: '${level.rowClasses()}'"
+}
+
+private fun formatEntryCount(count: Int): String =
+    if (count == 1) "Showing 1 entry" else "Showing $count entries"
+
 /**
- * Scrollable Canopy-styled HTML viewer for [lines], with live polling, search, level filtering, pause-tail,
- * runtime request-logging toggle, download, and clear controls.
+ * Scrollable Midnight Obsidian & Broadcast Teal HTML log console for [lines], with live polling, search,
+ * level filtering, pause-tail, runtime request-logging toggle, download, and clear controls.
  */
 internal fun HTML.logsPage(
     lines: List<LogLine>,
     maxLines: Int,
     requestLoggingEnabled: Boolean,
 ) {
-    val lastSeq = lines.lastOrNull()?.seq ?: -1L
     lang = SettingsHtml.Doc.LANG_EN
     head {
         meta(charset = SettingsHtml.Doc.CHARSET_UTF8)
@@ -103,311 +126,187 @@ internal fun HTML.logsPage(
             content = SettingsHtml.Doc.VIEWPORT_CONTENT,
         )
         title("NzbCast logs")
-        style { unsafe { raw(LOGS_STYLE) } }
+        style { unsafe { raw(SETTINGS_STYLE) } }
     }
     body {
-        div(CSS_LOGS_SHELL) {
-            header {
+        main(CSS_LOGS_SHELL) {
+            header(SettingsHtml.Css.PAGE_HEADER) {
                 div(SettingsHtml.Css.HEADER_TOP) {
-                    h1 { +"NzbCast logs" }
-                    div(CSS_HEADER_ACTIONS) {
-                        a(
-                            href = ROUTE_SETTINGS,
-                            classes = CSS_ACTION_LINK,
-                        ) { +"Settings" }
-                        a(
-                            href = ROUTE_LOGS_DOWNLOAD,
-                            classes = CSS_ACTION_BUTTON,
-                        ) {
-                            attributes[ATTR_DOWNLOAD] = LOGS_FILENAME
-                            +"Download"
-                        }
-                        button(
-                            classes = CSS_ACTION_DANGER,
-                            type = ButtonType.button,
-                        ) {
-                            id = ID_CLEAR_LOGS
-                            +"Clear"
-                        }
+                    div {
+                        h1 { +"NzbCast logs" }
+                        logsStatusRow()
                     }
-                }
-                p(SettingsHtml.Css.MUTED) {
-                    id = ID_LOG_STATUS
-                    +"Updates automatically every 2 seconds."
-                }
-            }
-            div(CSS_LOG_TOOLBAR) {
-                input(
-                    type = InputType.search,
-                    classes = CSS_LOG_SEARCH,
-                ) {
-                    id = ID_LOG_SEARCH
-                    placeholder = "Search logs..."
-                    attributes[SettingsHtml.Attr.ARIA_LABEL] = "Search logs"
-                    attributes[SettingsHtml.Attr.AUTOCOMPLETE] = SettingsHtml.Attr.AUTOCOMPLETE_OFF
-                }
-                div(CSS_LEVEL_FILTERS) {
-                    id = ID_LEVEL_FILTERS
-                    attributes[SettingsHtml.Attr.ROLE] = ROLE_GROUP
-                    attributes[SettingsHtml.Attr.ARIA_LABEL] = "Filter by level"
-                    for ([value, labelText] in LEVEL_FILTERS) {
-                        val isAll = value == LEVEL_ALL
-                        button(
-                            classes = if (isAll) "$CSS_FILTER_PILL $CSS_IS_ACTIVE" else CSS_FILTER_PILL,
-                            type = ButtonType.button,
-                        ) {
-                            attributes[ATTR_DATA_LEVEL] = value
-                            attributes[ATTR_ARIA_PRESSED] = isAll.toString()
-                            +labelText
-                        }
-                    }
-                }
-                div(CSS_TOOLBAR_ACTIONS) {
-                    button(
-                        classes = CSS_ACTION_BUTTON,
-                        type = ButtonType.button,
-                    ) {
-                        id = ID_PAUSE_TAIL
-                        +"Pause"
-                    }
-                    label(CSS_TOGGLE_PILL) {
-                        attributes[ATTR_TITLE] =
-                            "Log every HTTP request until settings reload or server restart"
-                        input(type = InputType.checkBox) {
-                            id = ID_TOGGLE_REQUEST_LOGGING
-                            attributes[SettingsHtml.Attr.AUTOCOMPLETE] = SettingsHtml.Attr.AUTOCOMPLETE_OFF
-                            checked = requestLoggingEnabled
-                        }
-                        span { +"Log requests" }
+                    div(SettingsHtml.Css.HEADER_LINKS) {
+                        logsHeaderActions(includeSettingsLink = true)
                     }
                 }
             }
-            main(CSS_LOG_PANEL) {
-                id = ID_LOG_PANEL
-                attributes[ATTR_DATA_LAST_SEQ] = lastSeq.toString()
-                attributes[ATTR_DATA_MAX_LINES] = maxLines.toString()
-                div(CSS_LOG_LINES) {
-                    id = ID_LOG_LINES
-                    for (line in lines) {
-                        div(CSS_LOG_LINE) {
-                            attributes[ATTR_DATA_LEVEL] = line.level.name
-                            span(CSS_LOG_TIME) { +line.time }
-                            span(CSS_LOG_LEVEL) { +line.level.shortTag() }
-                            span(CSS_LOG_TEXT) { +line.text }
-                        }
-                    }
-                }
-                p(CSS_LOG_EMPTY) {
-                    id = ID_LOG_EMPTY
-                    if (lines.isNotEmpty()) attributes[SettingsHtml.Attr.HIDDEN] = ""
-                    +"No log lines yet."
-                }
-                p(CSS_LOG_EMPTY) {
-                    id = ID_LOG_NO_MATCHES
-                    attributes[SettingsHtml.Attr.HIDDEN] = ""
-                    +"No lines match the current filter."
-                }
-            }
+            logsConsole(
+                lines = lines,
+                maxLines = maxLines,
+                requestLoggingEnabled = requestLoggingEnabled,
+            )
         }
         script { unsafe { raw(LOGS_SCRIPT) } }
     }
 }
 
-private val LOGS_STYLE = """
-    :root {
-      --ground: #1f2e25;
-      --raised: #2b3b31;
-      --field: #18241d;
-      --line: #3d5044;
-      --accent: #e0b45e;
-      --text: #f2ebdd;
-      --muted: #a9b5a0;
-      --error: #ffb4ab;
-      --error-background: #3b2022;
-      --error-line: #b45d5d;
+internal fun FlowContent.logsStatusRow() {
+    div("${SettingsHtml.Css.INLINE_ACTIONS} $CSS_LOGS_STATUS_ROW") {
+        span(CSS_STREAM_BADGE) {
+            id = ID_STREAM_BADGE
+            span(SettingsHtml.Css.STATUS_DOT) {}
+            span {
+                id = ID_STREAM_BADGE_LABEL
+                +BADGE_LIVE_TEXT
+            }
+        }
+        p(SettingsHtml.Css.MUTED) {
+            id = ID_LOG_STATUS
+            +"Updates automatically every 2 seconds."
+        }
     }
-    * { box-sizing: border-box; }
-    html, body {
-      height: 100%;
-      margin: 0;
-      font: 16px/1.45 system-ui, -apple-system, sans-serif;
-      background: var(--ground);
-      color: var(--text);
-    }
-    .logs-shell {
-      display: flex;
-      flex-direction: column;
-      height: 100vh;
-      max-width: 72rem;
-      margin: 0 auto;
-      padding: 1.5rem 1.25rem 1.25rem;
-      gap: .9rem;
-    }
-    header { flex: 0 0 auto; }
-    .header-top {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: .75rem 1.5rem;
-    }
-    h1 { margin: 0; font-size: 1.85rem; letter-spacing: -.01em; }
-    .muted { margin: .3rem 0 0; color: var(--muted); font-size: .9rem; }
-    .header-actions {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: .65rem;
-    }
-    .action-link {
-      color: var(--accent);
-      font-size: .9rem;
-      text-underline-offset: 2px;
-      margin-right: .35rem;
-    }
-    .action-button {
-      display: inline-flex;
-      align-items: center;
-      padding: .38rem .85rem;
-      font: inherit;
-      font-size: .85rem;
-      font-weight: 600;
-      text-decoration: none;
-      border-radius: 999px;
-      border: 1px solid var(--accent);
-      background: transparent;
-      color: var(--accent);
-      cursor: pointer;
-    }
-    .action-button:hover:not(:disabled) { background: rgba(224, 180, 94, 0.14); }
-    .action-button:disabled { opacity: .45; cursor: not-allowed; }
-    .action-button.is-active { background: var(--accent); color: var(--field); }
-    .action-danger { color: var(--error); border-color: var(--error-line); }
-    .action-danger:hover:not(:disabled) { background: var(--error-background); }
-    .log-toolbar {
-      flex: 0 0 auto;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: .6rem .85rem;
-    }
-    .log-search {
-      flex: 1 1 14rem;
-      min-width: 10rem;
-      padding: .42rem .75rem;
-      font: inherit;
-      font-size: .9rem;
-      color: var(--text);
-      background: var(--field);
-      border: 1px solid var(--line);
-      border-radius: 8px;
-    }
-    .log-search:focus { outline: 1px solid var(--accent); border-color: var(--accent); }
-    .level-filters {
-      display: flex;
-      flex-wrap: wrap;
-      gap: .35rem;
-    }
-    .filter-pill {
-      padding: .32rem .7rem;
-      font: inherit;
-      font-size: .82rem;
-      font-weight: 600;
-      color: var(--muted);
-      background: var(--raised);
-      border: 1px solid var(--line);
-      border-radius: 999px;
-      cursor: pointer;
-    }
-    .filter-pill:hover { border-color: var(--accent); color: var(--text); }
-    .filter-pill.is-active {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: var(--field);
-    }
-    .toolbar-actions {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: .6rem;
-      margin-left: auto;
-    }
-    .toggle-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: .45rem;
-      padding: .35rem .75rem;
-      font-size: .85rem;
-      font-weight: 600;
-      color: var(--text);
-      background: var(--raised);
-      border: 1px solid var(--line);
-      border-radius: 999px;
-      cursor: pointer;
-      user-select: none;
-    }
-    .toggle-pill input { accent-color: var(--accent); margin: 0; cursor: pointer; }
-    .log-panel {
-      flex: 1 1 auto;
-      min-height: 0;
-      overflow: auto;
-      padding: .9rem 1rem;
-      border: 1px solid var(--line);
-      border-radius: 12px;
-      background: var(--field);
-      font: 13.5px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    }
-    .log-lines {
-      display: flex;
-      flex-direction: column;
-      gap: .15rem;
-    }
-    .log-line {
-      display: flex;
-      gap: .75rem;
-      align-items: baseline;
-    }
-    .log-time {
-      flex: 0 0 auto;
-      color: var(--muted);
-      user-select: none;
-    }
-    .log-level {
-      flex: 0 0 2.6rem;
-      font-size: .78rem;
-      font-weight: 700;
-      color: var(--muted);
-      user-select: none;
-    }
-    .log-text {
-      flex: 1 1 auto;
-      min-width: 0;
-      white-space: pre-wrap;
-      overflow-wrap: anywhere;
-    }
-    .log-line[data-level="ERROR"] .log-level,
-    .log-line[data-level="ERROR"] .log-text { color: var(--error); }
-    .log-line[data-level="WARN"] .log-level,
-    .log-line[data-level="WARN"] .log-text { color: var(--accent); }
-    .log-line[data-level="HTTP"] .log-text { color: var(--muted); }
-    .log-empty {
-      margin: 0;
-      color: var(--muted);
-    }
-    [hidden] { display: none !important; }
-""".trimIndent()
+}
 
-private val LOGS_SCRIPT = """
+internal fun FlowContent.logsHeaderActions(
+    includeSettingsLink: Boolean = false,
+    includeFullScreenLink: Boolean = false,
+) {
+    if (includeSettingsLink) {
+        a(
+            href = ROUTE_SETTINGS,
+            classes = "${SettingsHtml.Css.BUTTON_SECONDARY} ${SettingsHtml.Css.BUTTON_LINK}",
+        ) { +"Settings" }
+    }
+    if (includeFullScreenLink) {
+        a(
+            href = ROUTE_LOGS,
+            classes = "${SettingsHtml.Css.BUTTON_SECONDARY} ${SettingsHtml.Css.BUTTON_LINK}",
+        ) { +"Full screen" }
+    }
+    a(
+        href = ROUTE_LOGS_DOWNLOAD,
+        classes = "${SettingsHtml.Css.BUTTON_ACCENT} ${SettingsHtml.Css.BUTTON_LINK}",
+    ) {
+        attributes[ATTR_DOWNLOAD] = LOGS_FILENAME
+        +"Download"
+    }
+    button(
+        classes = SettingsHtml.Css.BUTTON_DANGER,
+        type = ButtonType.button,
+    ) {
+        id = ID_CLEAR_LOGS
+        +"Clear"
+    }
+}
+
+internal fun FlowContent.logsConsole(
+    lines: List<LogLine>,
+    maxLines: Int,
+    requestLoggingEnabled: Boolean,
+) {
+    val lastSeq = lines.lastOrNull()?.seq ?: -1L
+    div(CSS_LOG_TOOLBAR) {
+        div(CSS_LOG_SEARCH) {
+            unsafe { raw(SEARCH_ICON_SVG) }
+            input(type = InputType.search) {
+                id = ID_LOG_SEARCH
+                placeholder = "Search logs (title, release, server, status)..."
+                attributes[SettingsHtml.Attr.ARIA_LABEL] = "Search logs"
+                attributes[SettingsHtml.Attr.AUTOCOMPLETE] = SettingsHtml.Attr.AUTOCOMPLETE_OFF
+            }
+        }
+        div(CSS_FILTER_GROUP) {
+            id = ID_LEVEL_FILTERS
+            attributes[SettingsHtml.Attr.ROLE] = SettingsHtml.Role.GROUP
+            attributes[SettingsHtml.Attr.ARIA_LABEL] = "Filter by level"
+            for ([value, labelText] in LEVEL_FILTERS) {
+                val isAll = value == LEVEL_ALL
+                val pillClasses = if (isAll) {
+                    "$CSS_FILTER_PILL ${SettingsHtml.Css.ACTIVE}"
+                } else {
+                    CSS_FILTER_PILL
+                }
+                button(
+                    classes = pillClasses,
+                    type = ButtonType.button,
+                ) {
+                    attributes[ATTR_DATA_LEVEL] = value
+                    attributes[ATTR_ARIA_PRESSED] = isAll.toString()
+                    +labelText
+                }
+            }
+        }
+        div(SettingsHtml.Css.INLINE_ACTIONS) {
+            button(
+                classes = SettingsHtml.Css.BUTTON_ACCENT,
+                type = ButtonType.button,
+            ) {
+                id = ID_PAUSE_TAIL
+                +"Pause"
+            }
+            label(SettingsHtml.Css.CHECKBOX_ROW) {
+                attributes[ATTR_TITLE] =
+                    "Log every HTTP request until settings reload or server restart"
+                input(type = InputType.checkBox) {
+                    id = ID_TOGGLE_REQUEST_LOGGING
+                    attributes[SettingsHtml.Attr.AUTOCOMPLETE] = SettingsHtml.Attr.AUTOCOMPLETE_OFF
+                    checked = requestLoggingEnabled
+                }
+                span { +"Log requests" }
+            }
+        }
+    }
+    div(CSS_LOG_CONSOLE) {
+        id = ID_LOG_PANEL
+        attributes[ATTR_DATA_LAST_SEQ] = lastSeq.toString()
+        attributes[ATTR_DATA_MAX_LINES] = maxLines.toString()
+        div(CSS_LOG_CONSOLE_BAR) {
+            span { +"STREAM OUTPUT" }
+            span {
+                id = ID_VISIBLE_COUNT
+                +formatEntryCount(lines.size)
+            }
+        }
+        div(CSS_LOG_ROWS) {
+            id = ID_LOG_LINES
+            for (line in lines) {
+                div(line.level.rowClasses()) {
+                    attributes[ATTR_DATA_LEVEL] = line.level.name
+                    span(CSS_LOG_TIME) { +line.time }
+                    span(CSS_LOG_LEVEL) { +line.level.shortTag() }
+                    span(CSS_LOG_MSG) { +line.text }
+                }
+            }
+        }
+        p(CSS_LOG_EMPTY) {
+            id = ID_LOG_EMPTY
+            if (lines.isNotEmpty()) attributes[SettingsHtml.Attr.HIDDEN] = ""
+            +"No log lines yet."
+        }
+        p(CSS_LOG_EMPTY) {
+            id = ID_LOG_NO_MATCHES
+            attributes[SettingsHtml.Attr.HIDDEN] = ""
+            +"No lines match the current filter."
+        }
+    }
+}
+
+internal val LOGS_SCRIPT = """
 (function () {
   var POLL_MS = 2000;
   var BOTTOM_THRESHOLD_PX = 40;
   var LEVEL_TAGS = { $LEVEL_TAGS_JS };
+  var ROW_CLASSES = { $ROW_CLASSES_JS };
 
   var panel = document.getElementById('$ID_LOG_PANEL');
   var linesElement = document.getElementById('$ID_LOG_LINES');
   var emptyElement = document.getElementById('$ID_LOG_EMPTY');
   var noMatchesElement = document.getElementById('$ID_LOG_NO_MATCHES');
   var statusElement = document.getElementById('$ID_LOG_STATUS');
+  var streamBadge = document.getElementById('$ID_STREAM_BADGE');
+  var streamBadgeLabel = document.getElementById('$ID_STREAM_BADGE_LABEL');
+  var visibleCountElement = document.getElementById('$ID_VISIBLE_COUNT');
   var clearButton = document.getElementById('$ID_CLEAR_LOGS');
   var searchInput = document.getElementById('$ID_LOG_SEARCH');
   var levelFilters = document.getElementById('$ID_LEVEL_FILTERS');
@@ -433,16 +332,16 @@ private val LOGS_SCRIPT = """
   }
 
   function isNearBottom() {
-    return panel.scrollHeight - panel.scrollTop - panel.clientHeight <= BOTTOM_THRESHOLD_PX;
+    return linesElement.scrollHeight - linesElement.scrollTop - linesElement.clientHeight <= BOTTOM_THRESHOLD_PX;
   }
 
   function scrollToBottom() {
-    panel.scrollTop = panel.scrollHeight;
+    linesElement.scrollTop = linesElement.scrollHeight;
   }
 
   function rowSearchText(row) {
     var time = row.querySelector('.$CSS_LOG_TIME');
-    var text = row.querySelector('.$CSS_LOG_TEXT');
+    var text = row.querySelector('.$CSS_LOG_MSG');
     return ((time ? time.textContent : '') + ' ' + (text ? text.textContent : '')).toLowerCase();
   }
 
@@ -457,24 +356,43 @@ private val LOGS_SCRIPT = """
     if (noMatchesElement) noMatchesElement.hidden = totalCount === 0 || visibleCount > 0;
   }
 
+  function updateVisibleCount() {
+    if (!visibleCountElement) return;
+    if (isFiltered()) {
+      visibleCountElement.textContent = 'Showing ' + visibleCount + ' of ' + totalCount + ' entries';
+    } else {
+      visibleCountElement.textContent = visibleCount === 1
+        ? 'Showing 1 entry'
+        : 'Showing ' + visibleCount + ' entries';
+    }
+  }
+
+  function updateStreamBadge() {
+    if (!streamBadge || !streamBadgeLabel) return;
+    streamBadge.classList.toggle('$CSS_IS_ERROR', disconnected);
+    streamBadge.classList.toggle('$CSS_IS_PAUSED', !disconnected && paused);
+    if (disconnected) {
+      streamBadgeLabel.textContent = 'Disconnected';
+    } else if (paused) {
+      streamBadgeLabel.textContent = 'Paused';
+    } else {
+      streamBadgeLabel.textContent = '$BADGE_LIVE_TEXT';
+    }
+  }
+
   function updateStatus() {
+    updateVisibleCount();
+    updateStreamBadge();
     if (!statusElement) return;
     if (disconnected) {
-      statusElement.textContent = isFiltered()
-        ? 'Showing ' + visibleCount + ' of ' + totalCount + ' lines. Disconnected. Retrying...'
-        : 'Disconnected. Retrying...';
+      statusElement.textContent = 'Disconnected. Retrying...';
       return;
     }
     if (statusOverride) {
       statusElement.textContent = statusOverride;
       return;
     }
-    var base = paused ? 'Paused.' : 'Updates automatically every 2 seconds.';
-    if (isFiltered()) {
-      statusElement.textContent = 'Showing ' + visibleCount + ' of ' + totalCount + ' lines. ' + base;
-    } else {
-      statusElement.textContent = base;
-    }
+    statusElement.textContent = paused ? 'Paused.' : 'Updates automatically every 2 seconds.';
   }
 
   function applyFilter() {
@@ -495,7 +413,7 @@ private val LOGS_SCRIPT = """
   function buildRow(line) {
     var level = line.level || '${LogLevel.INFO.name}';
     var row = document.createElement('div');
-    row.className = '$CSS_LOG_LINE';
+    row.className = ROW_CLASSES[level] || '$CSS_LOG_ROW';
     row.dataset.level = level;
     var time = document.createElement('span');
     time.className = '$CSS_LOG_TIME';
@@ -504,7 +422,7 @@ private val LOGS_SCRIPT = """
     badge.className = '$CSS_LOG_LEVEL';
     badge.textContent = LEVEL_TAGS[level] || level;
     var text = document.createElement('span');
-    text.className = '$CSS_LOG_TEXT';
+    text.className = '$CSS_LOG_MSG';
     text.textContent = line.text || '';
     row.appendChild(time);
     row.appendChild(badge);
@@ -602,7 +520,7 @@ private val LOGS_SCRIPT = """
       var buttons = levelFilters.querySelectorAll('button[data-level]');
       buttons.forEach(function (item) {
         var selected = item === button;
-        item.classList.toggle('$CSS_IS_ACTIVE', selected);
+        item.classList.toggle('${SettingsHtml.Css.ACTIVE}', selected);
         item.setAttribute('$ATTR_ARIA_PRESSED', String(selected));
       });
       statusOverride = null;

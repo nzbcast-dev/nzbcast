@@ -2,42 +2,52 @@ package nzbcast.server.settings.page
 
 import io.ktor.http.Parameters
 import kotlinx.html.FlowContent
-import kotlinx.html.details
 import kotlinx.html.div
-import kotlinx.html.h2
-import kotlinx.html.id
-import kotlinx.html.p
-import kotlinx.html.section
-import kotlinx.html.summary
 import nzbcast.server.parseEnabled
 import nzbcast.server.settings.AUDIO_LANGUAGE_CHOICES
+import nzbcast.server.settings.CODEC_PREFERENCE_CHOICES
+import nzbcast.server.settings.HDR_PREFERENCE_CHOICES
+import nzbcast.server.settings.KEY_NZBCAST_BLOCKED_GROUPS
 import nzbcast.server.settings.KEY_NZBCAST_CLAMP_RELEASE_GROUPS
+import nzbcast.server.settings.KEY_NZBCAST_CODEC_PREFERENCE
 import nzbcast.server.settings.KEY_NZBCAST_EXTERNAL_SEGMENTS
 import nzbcast.server.settings.KEY_NZBCAST_FALLBACK_OUTRO
+import nzbcast.server.settings.KEY_NZBCAST_HDR_PREFERENCE
 import nzbcast.server.settings.KEY_NZBCAST_HIDE_PLAYED_IN_LATEST
 import nzbcast.server.settings.KEY_NZBCAST_LANGUAGE
+import nzbcast.server.settings.KEY_NZBCAST_MAX_AGE_DAYS
 import nzbcast.server.settings.KEY_NZBCAST_MAX_QUALITY
+import nzbcast.server.settings.KEY_NZBCAST_MAX_SIZE_GB
 import nzbcast.server.settings.KEY_NZBCAST_NEXT_EPISODE_AUTO_PLAY
 import nzbcast.server.settings.KEY_NZBCAST_PLAYABILITY_CHECK
+import nzbcast.server.settings.KEY_NZBCAST_PREFERRED_GROUPS
 import nzbcast.server.settings.KEY_NZBCAST_PREFER_HEARING_IMPAIRED
 import nzbcast.server.settings.KEY_NZBCAST_PREWARM_NEXT_EPISODE
+import nzbcast.server.settings.KEY_NZBCAST_REMUX_PREFERENCE
 import nzbcast.server.settings.KEY_NZBCAST_SUBTITLES
 import nzbcast.server.settings.KEY_NZBCAST_SUBTITLE_LANGUAGE
+import nzbcast.server.settings.MAX_AGE_CAP_DAYS
 import nzbcast.server.settings.MAX_QUALITY_CHOICES
+import nzbcast.server.settings.MAX_SIZE_CAP_GB
+import nzbcast.server.settings.MIN_AGE_CAP_DAYS
+import nzbcast.server.settings.MIN_SIZE_CAP_GB
+import nzbcast.server.settings.REMUX_PREFERENCE_CHOICES
 import nzbcast.server.settings.SUBTITLE_LANGUAGE_CHOICES
 import nzbcast.server.settings.SUBTITLE_MODE_CHOICES
 import nzbcast.server.settings.TuningSetting
 import nzbcast.server.settings.booleanOrNull
 import nzbcast.server.settings.form.SettingsValidationResult
 import nzbcast.server.settings.parseBooleanFlag
+import nzbcast.server.sources.CodecPreference
+import nzbcast.server.sources.HdrPreference
 import nzbcast.server.sources.MaxQuality
+import nzbcast.server.sources.RemuxPreference
 
 internal fun FlowContent.playbackPanel(
     savedValues: Map<String, String>,
     submittedForm: Parameters?,
     scalar: (String) -> String,
     validation: SettingsValidationResult?,
-    active: Boolean,
 ) {
     val preferHearingImpaired = submittedForm?.booleanOrNull(KEY_NZBCAST_PREFER_HEARING_IMPAIRED)
         ?: savedValues[KEY_NZBCAST_PREFER_HEARING_IMPAIRED]?.parseBooleanFlag()
@@ -60,18 +70,17 @@ internal fun FlowContent.playbackPanel(
         validation.errorsForField(setting.key).isNotEmpty()
     }
 
-    div(SettingsHtml.Css.TAB_PANEL) {
-        id = SettingsHtml.Id.panel(SettingsSection.PLAYBACK)
-        attributes[SettingsHtml.Attr.ROLE] = SettingsHtml.Role.TABPANEL
-        attributes[SettingsHtml.Attr.DATA_TAB_PANEL] = SettingsSection.PLAYBACK.id
-        if (!active) attributes[SettingsHtml.Attr.HIDDEN] = ""
-
-        section {
-            h2 { +"Languages & Quality" }
-            p(SettingsHtml.Css.MUTED) {
-                +"Audio preference also picks releases dubbed in that language. Subtitles show whenever the audio "
-                +"is in another language. Releases at or below max quality rank highest."
-            }
+    settingsCard(
+        section = SettingsSection.PLAYBACK,
+        title = "Playback & Ranking",
+        description = "Audio and subtitle defaults, release selection order, automation helpers, and tuning.",
+    ) {
+        subGroup(
+            title = "Languages",
+            description = "Audio preference also picks releases dubbed in that language. Subtitles show whenever " +
+                "the audio is in another language.",
+            open = true,
+        ) {
             div(SettingsHtml.Css.FIELDS) {
                 selectField(
                     name = KEY_NZBCAST_LANGUAGE,
@@ -97,14 +106,6 @@ internal fun FlowContent.playbackPanel(
                     columns = 3,
                     errors = validation?.errorsForField(KEY_NZBCAST_SUBTITLES).orEmpty(),
                 )
-                selectField(
-                    name = KEY_NZBCAST_MAX_QUALITY,
-                    label = "Max video quality",
-                    selectedValue = MaxQuality.fromSetting(scalar(KEY_NZBCAST_MAX_QUALITY)).code,
-                    choices = MAX_QUALITY_CHOICES,
-                    columns = 3,
-                    errors = validation?.errorsForField(KEY_NZBCAST_MAX_QUALITY).orEmpty(),
-                )
                 checkboxField(
                     name = KEY_NZBCAST_PREFER_HEARING_IMPAIRED,
                     label = "Prefer hearing-impaired (SDH/CC) subtitles",
@@ -114,11 +115,93 @@ internal fun FlowContent.playbackPanel(
             }
         }
 
-        section {
-            h2 { +"Automation & Skipping" }
-            p(SettingsHtml.Css.MUTED) {
-                +"Background helpers and intro/outro skip detection during playback."
+        subGroup(
+            title = "Release Ranking",
+            description = "Releases are ordered by resolution, then size and age caps, HDR, REMUX, codec, and " +
+                "preferred groups. Releases over a cap rank below others of the same resolution. Blocked groups are " +
+                "skipped.",
+            open = true,
+        ) {
+            div(SettingsHtml.Css.FIELDS) {
+                selectField(
+                    name = KEY_NZBCAST_MAX_QUALITY,
+                    label = "Max video quality",
+                    selectedValue = MaxQuality.fromSetting(scalar(KEY_NZBCAST_MAX_QUALITY)).code,
+                    choices = MAX_QUALITY_CHOICES,
+                    columns = 3,
+                    errors = validation?.errorsForField(KEY_NZBCAST_MAX_QUALITY).orEmpty(),
+                )
+                selectField(
+                    name = KEY_NZBCAST_HDR_PREFERENCE,
+                    label = "HDR / Dolby Vision",
+                    selectedValue = HdrPreference.fromSetting(scalar(KEY_NZBCAST_HDR_PREFERENCE)).code,
+                    choices = HDR_PREFERENCE_CHOICES,
+                    columns = 3,
+                    errors = validation?.errorsForField(KEY_NZBCAST_HDR_PREFERENCE).orEmpty(),
+                )
+                selectField(
+                    name = KEY_NZBCAST_REMUX_PREFERENCE,
+                    label = "REMUX",
+                    selectedValue = RemuxPreference.fromSetting(scalar(KEY_NZBCAST_REMUX_PREFERENCE)).code,
+                    choices = REMUX_PREFERENCE_CHOICES,
+                    columns = 3,
+                    errors = validation?.errorsForField(KEY_NZBCAST_REMUX_PREFERENCE).orEmpty(),
+                )
+                selectField(
+                    name = KEY_NZBCAST_CODEC_PREFERENCE,
+                    label = "Video codec",
+                    selectedValue = CodecPreference.fromSetting(scalar(KEY_NZBCAST_CODEC_PREFERENCE)).code,
+                    choices = CODEC_PREFERENCE_CHOICES,
+                    columns = 3,
+                    errors = validation?.errorsForField(KEY_NZBCAST_CODEC_PREFERENCE).orEmpty(),
+                )
+                textField(
+                    name = KEY_NZBCAST_MAX_SIZE_GB,
+                    label = "Max release size (GB)",
+                    value = scalar(KEY_NZBCAST_MAX_SIZE_GB),
+                    placeholder = "No limit",
+                    hint = "Soft cap: larger releases rank below smaller ones of the same resolution " +
+                        "($MIN_SIZE_CAP_GB to $MAX_SIZE_CAP_GB).",
+                    columns = 3,
+                    numeric = true,
+                    errors = validation?.errorsForField(KEY_NZBCAST_MAX_SIZE_GB).orEmpty(),
+                )
+                textField(
+                    name = KEY_NZBCAST_MAX_AGE_DAYS,
+                    label = "Max release age (days)",
+                    value = scalar(KEY_NZBCAST_MAX_AGE_DAYS),
+                    placeholder = "No limit",
+                    hint = "Soft cap: older releases rank below newer ones of the same resolution " +
+                        "($MIN_AGE_CAP_DAYS to $MAX_AGE_CAP_DAYS).",
+                    columns = 3,
+                    numeric = true,
+                    errors = validation?.errorsForField(KEY_NZBCAST_MAX_AGE_DAYS).orEmpty(),
+                )
+                textField(
+                    name = KEY_NZBCAST_PREFERRED_GROUPS,
+                    label = "Preferred release groups",
+                    value = scalar(KEY_NZBCAST_PREFERRED_GROUPS),
+                    placeholder = "GroupA, GroupB",
+                    hint = "Comma-separated. Ranked in order after quality and format.",
+                    columns = 3,
+                    errors = validation?.errorsForField(KEY_NZBCAST_PREFERRED_GROUPS).orEmpty(),
+                )
+                textField(
+                    name = KEY_NZBCAST_BLOCKED_GROUPS,
+                    label = "Blocked release groups",
+                    value = scalar(KEY_NZBCAST_BLOCKED_GROUPS),
+                    placeholder = "GroupC, GroupD",
+                    hint = "Comma-separated. Excluded from search results.",
+                    columns = 3,
+                    errors = validation?.errorsForField(KEY_NZBCAST_BLOCKED_GROUPS).orEmpty(),
+                )
             }
+        }
+
+        subGroup(
+            title = "Automation & Skipping",
+            description = "Background helpers and intro/outro skip detection during playback.",
+        ) {
             div(SettingsHtml.Css.FIELDS) {
                 checkboxField(
                     name = KEY_NZBCAST_NEXT_EPISODE_AUTO_PLAY,
@@ -166,26 +249,23 @@ internal fun FlowContent.playbackPanel(
             }
         }
 
-        section {
-            details {
-                if (hasTuningErrors) open = true
-                summary { +"Advanced tuning" }
-                p(SettingsHtml.Css.MUTED) {
-                    +"Defaults work for most setups. Leave a field blank to use its default."
-                }
-                div(SettingsHtml.Css.FIELDS) {
-                    for (setting in TuningSetting.entries) {
-                        textField(
-                            name = setting.key,
-                            label = setting.fieldLabel,
-                            value = scalar(setting.key),
-                            placeholder = setting.default.toString(),
-                            hint = setting.hint,
-                            columns = 3,
-                            numeric = true,
-                            errors = validation?.errorsForField(setting.key).orEmpty(),
-                        )
-                    }
+        subGroup(
+            title = "Advanced tuning",
+            description = "Defaults work for most setups. Leave a field blank to use its default.",
+            open = hasTuningErrors,
+        ) {
+            div(SettingsHtml.Css.FIELDS) {
+                for (setting in TuningSetting.entries) {
+                    textField(
+                        name = setting.key,
+                        label = setting.fieldLabel,
+                        value = scalar(setting.key),
+                        placeholder = setting.default.toString(),
+                        hint = setting.hint,
+                        columns = 3,
+                        numeric = true,
+                        errors = validation?.errorsForField(setting.key).orEmpty(),
+                    )
                 }
             }
         }

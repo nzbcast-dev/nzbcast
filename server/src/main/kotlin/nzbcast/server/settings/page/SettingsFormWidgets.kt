@@ -5,17 +5,23 @@ import kotlinx.html.FlowContent
 import kotlinx.html.InputType
 import kotlinx.html.button
 import kotlinx.html.checkBoxInput
+import kotlinx.html.details
 import kotlinx.html.div
 import kotlinx.html.fieldSet
+import kotlinx.html.h2
+import kotlinx.html.h3
 import kotlinx.html.hiddenInput
 import kotlinx.html.id
 import kotlinx.html.input
 import kotlinx.html.label
 import kotlinx.html.legend
 import kotlinx.html.option
+import kotlinx.html.p
 import kotlinx.html.passwordInput
+import kotlinx.html.section
 import kotlinx.html.select
 import kotlinx.html.span
+import kotlinx.html.summary
 import kotlinx.html.textInput
 import nzbcast.server.settings.CLEAR_PREFIX
 import nzbcast.server.settings.ROUTE_HEALTH
@@ -28,6 +34,38 @@ internal const val PART_CLEAR_API_KEY = "${CLEAR_PREFIX}${SUFFIX_API_KEY}"
 internal const val PART_CLEAR_PASS = "${CLEAR_PREFIX}${SUFFIX_PASS}"
 private const val SECRET_SET_PLACEHOLDER = "Set. Leave blank to keep it."
 private const val SECRET_UNSET_PLACEHOLDER = "Not set"
+
+internal fun FlowContent.settingsCard(
+    section: SettingsSection,
+    title: String,
+    description: String,
+    content: FlowContent.() -> Unit,
+) {
+    section(SettingsHtml.Css.SETTINGS_CARD) {
+        id = section.id
+        div(SettingsHtml.Css.SECTION_HEAD) {
+            div {
+                h2 { +title }
+                p(SettingsHtml.Css.MUTED) { +description }
+            }
+        }
+        content()
+    }
+}
+
+internal fun FlowContent.subGroup(
+    title: String,
+    description: String,
+    open: Boolean = false,
+    content: FlowContent.() -> Unit,
+) {
+    details(SettingsHtml.Css.SUB_GROUP) {
+        if (open) this.open = true
+        summary { h3 { +title } }
+        p(SettingsHtml.Css.MUTED) { +description }
+        content()
+    }
+}
 
 internal fun FlowContent.cardHeader(
     displayPosition: Int,
@@ -143,6 +181,10 @@ internal fun FlowContent.textField(
             this.value = value
             placeholder?.let { this.placeholder = it }
             if (numeric) attributes[SettingsHtml.Attr.INPUTMODE] = SettingsHtml.Attr.INPUTMODE_NUMERIC
+            if (errors.isNotEmpty()) {
+                attributes[SettingsHtml.Attr.ARIA_INVALID] = SettingsHtml.Doc.BOOL_TRUE
+                attributes[SettingsHtml.Attr.ARIA_DESCRIBEDBY] = SettingsHtml.Id.errorFor(name)
+            }
         }
         hint?.let { span(SettingsHtml.Css.HINT) { +it } }
         fieldErrorSpan(
@@ -172,6 +214,10 @@ internal fun FlowContent.selectField(
         select {
             id = name
             this.name = name
+            if (errors.isNotEmpty()) {
+                attributes[SettingsHtml.Attr.ARIA_INVALID] = SettingsHtml.Doc.BOOL_TRUE
+                attributes[SettingsHtml.Attr.ARIA_DESCRIBEDBY] = SettingsHtml.Id.errorFor(name)
+            }
             for ([choice, choiceLabel] in choices) {
                 option {
                     value = choice
@@ -204,6 +250,10 @@ internal fun FlowContent.checkboxGroupField(
     )
     fieldSet("$classes ${SettingsHtml.Css.CHECKBOX_GROUP}") {
         id = name
+        if (errors.isNotEmpty()) {
+            attributes[SettingsHtml.Attr.ARIA_INVALID] = SettingsHtml.Doc.BOOL_TRUE
+            attributes[SettingsHtml.Attr.ARIA_DESCRIBEDBY] = SettingsHtml.Id.errorFor(name)
+        }
         legend(SettingsHtml.Css.LABEL) { +label }
         hiddenInput(name = name) { value = "" }
         div(SettingsHtml.Css.CHECKBOX_CHOICES) {
@@ -278,6 +328,10 @@ internal fun FlowContent.secretField(
             attributes[SettingsHtml.Attr.AUTOCOMPLETE] = autocomplete
             attributes[SettingsHtml.Attr.DATA_HAS_SAVED] = if (hasSaved) FLAG_TRUE else FLAG_FALSE
             placeholder = if (hasSaved) SECRET_SET_PLACEHOLDER else SECRET_UNSET_PLACEHOLDER
+            if (errors.isNotEmpty()) {
+                attributes[SettingsHtml.Attr.ARIA_INVALID] = SettingsHtml.Doc.BOOL_TRUE
+                attributes[SettingsHtml.Attr.ARIA_DESCRIBEDBY] = SettingsHtml.Id.errorFor(name)
+            }
         }
         if (clearName != null || testAction != null) {
             div(SettingsHtml.Css.INLINE_ACTIONS) {
@@ -339,6 +393,10 @@ internal fun FlowContent.cardTextField(
             if (!isTemplate) {
                 name = fieldName
                 id = fieldName
+                if (errors.isNotEmpty()) {
+                    attributes[SettingsHtml.Attr.ARIA_INVALID] = SettingsHtml.Doc.BOOL_TRUE
+                    attributes[SettingsHtml.Attr.ARIA_DESCRIBEDBY] = SettingsHtml.Id.errorFor(fieldName)
+                }
             }
             this.value = value
             placeholder?.let { this.placeholder = it }
@@ -387,6 +445,10 @@ internal fun FlowContent.cardSecretField(
             if (!isTemplate) {
                 name = fieldName
                 id = fieldName
+                if (errors.isNotEmpty()) {
+                    attributes[SettingsHtml.Attr.ARIA_INVALID] = SettingsHtml.Doc.BOOL_TRUE
+                    attributes[SettingsHtml.Attr.ARIA_DESCRIBEDBY] = SettingsHtml.Id.errorFor(fieldName)
+                }
             }
             placeholder = if (hasSaved) SECRET_SET_PLACEHOLDER else SECRET_UNSET_PLACEHOLDER
         }
@@ -459,7 +521,8 @@ internal fun FlowContent.fieldErrorSpan(
     elementId: String? = null,
 ) {
     span(SettingsHtml.Css.FIELD_ERROR) {
-        elementId?.let { id = it }
+        val resolvedId = elementId ?: fieldName?.let(SettingsHtml.Id::errorFor)
+        resolvedId?.let { id = it }
         part?.let { attributes[SettingsHtml.Attr.DATA_ERROR_PART] = it }
         fieldName?.let { attributes[SettingsHtml.Attr.DATA_ERROR_FOR] = it }
         if (errors.isEmpty()) attributes[SettingsHtml.Attr.HIDDEN] = ""
@@ -482,10 +545,15 @@ internal fun FlowContent.healthCheckButton(label: String) {
     }
 }
 
-private fun fieldGroupClasses(
+internal fun fieldGroupClasses(
     columns: Int,
     errors: List<String>,
 ): String = buildString {
     append("${SettingsHtml.Css.FIELD_GROUP} ${SettingsHtml.Css.span(columns)}")
     if (errors.isNotEmpty()) append(" ${SettingsHtml.Css.FIELD_INVALID}")
 }
+
+internal fun formatCount(
+    count: Long,
+    singular: String,
+): String = if (count == 1L) "1 $singular" else "$count ${singular}s"

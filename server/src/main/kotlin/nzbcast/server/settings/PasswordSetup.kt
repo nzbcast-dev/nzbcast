@@ -13,15 +13,13 @@ import kotlinx.html.FormMethod
 import kotlinx.html.HTML
 import kotlinx.html.body
 import kotlinx.html.div
-import kotlinx.html.footer
 import kotlinx.html.form
 import kotlinx.html.h1
-import kotlinx.html.h2
 import kotlinx.html.head
-import kotlinx.html.header
 import kotlinx.html.id
 import kotlinx.html.label
 import kotlinx.html.lang
+import kotlinx.html.main
 import kotlinx.html.meta
 import kotlinx.html.p
 import kotlinx.html.passwordInput
@@ -106,24 +104,38 @@ private fun HTML.passwordSetupPage(
         style { unsafe { raw(SETTINGS_STYLE) } }
     }
     body {
-        header {
-            h1 { +"NzbCast settings" }
-            p(SettingsHtml.Css.MUTED) {
-                +"Set a password first. This page, the logs and apps signing in ask for it, with any user name. "
-                +"Until it is set, nothing else on the server works."
+        main(SettingsHtml.Css.SIGNIN_SHELL) {
+            if (saved) {
+                section(SettingsHtml.Css.SETTINGS_CARD) {
+                    div(SettingsHtml.Css.SECTION_HEAD) {
+                        div {
+                            h1 { +"NzbCast settings" }
+                        }
+                    }
+                    p(SettingsHtml.Css.SAVED) {
+                        attributes[SettingsHtml.Attr.ROLE] = SettingsHtml.Role.STATUS
+                        +"Saved. The server is restarting; reload this page in a few seconds and sign in with it."
+                    }
+                }
+                return@main
             }
-        }
-        if (saved) {
-            p(SettingsHtml.Css.SAVED) {
-                +"Saved. The server is restarting; reload this page in a few seconds and sign in with it."
-            }
-            return@body
-        }
-        form(method = FormMethod.post) {
-            div(SettingsHtml.Css.SECTIONS) {
-                section {
-                    h2 { +"Password" }
-                    problem?.let { p(SettingsHtml.Css.STATUS_FAILED) { +it } }
+            form(method = FormMethod.post) {
+                section(SettingsHtml.Css.SETTINGS_CARD) {
+                    div(SettingsHtml.Css.SECTION_HEAD) {
+                        div {
+                            h1 { +"NzbCast settings" }
+                            p(SettingsHtml.Css.MUTED) {
+                                +"Set a password first. This page, the logs and apps signing in ask for it, "
+                                +"with any user name. Until it is set, nothing else on the server works."
+                            }
+                        }
+                    }
+                    problem?.let {
+                        div(SettingsHtml.Css.ERROR_BANNER) {
+                            attributes[SettingsHtml.Attr.ROLE] = SettingsHtml.Role.ALERT
+                            +it
+                        }
+                    }
                     div(SettingsHtml.Css.FIELDS) {
                         // Not read: it's there so a password manager saves a whole login for the sign-in page.
                         label {
@@ -138,15 +150,19 @@ private fun HTML.passwordSetupPage(
                         passwordField(
                             name = KEY_NZBCAST_PASSWORD,
                             label = "Password",
+                            invalid = problem != null,
                         )
                         passwordField(
                             name = CONFIRMATION,
                             label = "Password again",
+                            invalid = problem != null,
                         )
+                    }
+                    div(SettingsHtml.Css.SIGNIN_ACTIONS) {
+                        submitInput { value = "Save and restart" }
                     }
                 }
             }
-            footer { submitInput { value = "Save and restart" } }
         }
     }
 }
@@ -154,13 +170,15 @@ private fun HTML.passwordSetupPage(
 private fun FlowContent.passwordField(
     name: String,
     label: String,
+    invalid: Boolean,
 ) {
-    label {
+    label(classes = if (invalid) SettingsHtml.Css.FIELD_INVALID else null) {
         htmlFor = name
         span(SettingsHtml.Css.LABEL) { +label }
         passwordInput(name = name) {
             id = name
             attributes[SettingsHtml.Attr.AUTOCOMPLETE] = SettingsHtml.Attr.AUTOCOMPLETE_NEW_PASSWORD
+            if (invalid) attributes[SettingsHtml.Attr.ARIA_INVALID] = SettingsHtml.Doc.BOOL_TRUE
             required = true
         }
     }

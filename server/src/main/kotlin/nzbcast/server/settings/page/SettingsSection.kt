@@ -1,6 +1,6 @@
 package nzbcast.server.settings.page
 
-/** A top-level tab on the settings page. */
+/** A top-level section on the settings page. */
 internal enum class SettingsSection(
     val id: String,
     val label: String,
@@ -24,5 +24,13 @@ internal enum class SettingsSection(
     ACCESS(
         id = "access",
         label = "Access & Network",
+    ),
+    MAINTENANCE(
+        id = "maintenance",
+        label = "Maintenance",
+    ),
+    LOGS(
+        id = "logs",
+        label = "Logs",
     ),
 }

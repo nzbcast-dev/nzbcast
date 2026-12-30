@@ -8,12 +8,11 @@ import kotlinx.html.attributesMapOf
 import kotlinx.html.button
 import kotlinx.html.checkBoxInput
 import kotlinx.html.div
-import kotlinx.html.h2
+import kotlinx.html.h3
 import kotlinx.html.hiddenInput
 import kotlinx.html.id
 import kotlinx.html.label
 import kotlinx.html.p
-import kotlinx.html.section
 import kotlinx.html.span
 import kotlinx.html.visit
 import nzbcast.server.parseTls
@@ -52,7 +51,6 @@ internal fun FlowContent.usenetPanel(
     blocks: List<BlockFormRow>,
     blockArticleCounts: Map<Int, Long>,
     validation: SettingsValidationResult?,
-    active: Boolean,
 ) {
     val savedPassword = !savedValues[KEY_USENET_PASS].isNullOrBlank()
     val savedPort = savedValues[KEY_USENET_PORT]?.trim()?.toIntOrNull() ?: DEFAULT_USENET_PORT
@@ -60,90 +58,85 @@ internal fun FlowContent.usenetPanel(
         ?: savedValues[KEY_USENET_TLS].parseTls(port = savedPort)
     val clearUsenetPass = KEY_USENET_PASS.clearKey()
 
-    div(SettingsHtml.Css.TAB_PANEL) {
-        id = SettingsHtml.Id.panel(SettingsSection.USENET)
-        attributes[SettingsHtml.Attr.ROLE] = SettingsHtml.Role.TABPANEL
-        attributes[SettingsHtml.Attr.DATA_TAB_PANEL] = SettingsSection.USENET.id
-        if (!active) attributes[SettingsHtml.Attr.HIDDEN] = ""
-
-        section {
-            h2 { +"Primary Usenet Provider" }
-            p(SettingsHtml.Css.MUTED) { +"Where releases stream from first." }
-            div(SettingsHtml.Css.FIELDS) {
-                textField(
-                    name = KEY_USENET_HOST,
-                    label = "Host",
-                    value = scalar(KEY_USENET_HOST),
-                    placeholder = "news.example.com",
-                    columns = 4,
-                    required = true,
-                    errors = validation?.errorsForField(KEY_USENET_HOST).orEmpty(),
-                )
-                textField(
-                    name = KEY_USENET_PORT,
-                    label = "Port",
-                    value = scalar(KEY_USENET_PORT),
-                    placeholder = DEFAULT_USENET_PORT.toString(),
-                    columns = 2,
-                    numeric = true,
-                    errors = validation?.errorsForField(KEY_USENET_PORT).orEmpty(),
-                )
-                textField(
-                    name = KEY_USENET_USER,
-                    label = "User",
-                    value = scalar(KEY_USENET_USER),
-                    placeholder = "Optional",
-                    columns = 3,
-                    errors = validation?.errorsForField(KEY_USENET_USER).orEmpty(),
-                )
-                secretField(
-                    name = KEY_USENET_PASS,
-                    label = "Password",
-                    hasSaved = savedPassword,
-                    required = false,
-                    columns = 3,
-                    errors = validation?.errorsForField(KEY_USENET_PASS).orEmpty(),
-                    clearName = if (savedPassword) clearUsenetPass else null,
-                    clearChecked = isChecked(clearUsenetPass),
-                )
-                textField(
-                    name = KEY_USENET_CONNECTIONS,
-                    label = "Connections",
-                    value = scalar(KEY_USENET_CONNECTIONS),
-                    placeholder = DEFAULT_USENET_CONNECTIONS.toString(),
-                    hint = "Your plan's limit at most (${MIN_CONNECTIONS} to ${MAX_CONNECTIONS}).",
-                    columns = 3,
-                    numeric = true,
-                    errors = validation?.errorsForField(KEY_USENET_CONNECTIONS).orEmpty(),
-                )
-                val tlsClasses =
-                    "${SettingsHtml.Css.FIELD_GROUP} ${SettingsHtml.Css.span(3)} ${SettingsHtml.Css.CHECKBOX_FIELD}"
-                div(tlsClasses) {
-                    hiddenInput(name = KEY_USENET_TLS) { value = SettingsHtml.Doc.BOOL_FALSE }
-                    label(SettingsHtml.Css.CHECKBOX_ROW) {
-                        htmlFor = KEY_USENET_TLS
-                        checkBoxInput(name = KEY_USENET_TLS) {
-                            id = KEY_USENET_TLS
-                            value = SettingsHtml.Doc.BOOL_TRUE
-                            checked = primaryTls
-                        }
-                        span { +"Use TLS (recommended)" }
+    settingsCard(
+        section = SettingsSection.USENET,
+        title = "Primary Usenet Provider",
+        description = "Where releases stream from first.",
+    ) {
+        div(SettingsHtml.Css.FIELDS) {
+            textField(
+                name = KEY_USENET_HOST,
+                label = "Host",
+                value = scalar(KEY_USENET_HOST),
+                placeholder = "news.example.com",
+                columns = 4,
+                required = true,
+                errors = validation?.errorsForField(KEY_USENET_HOST).orEmpty(),
+            )
+            textField(
+                name = KEY_USENET_PORT,
+                label = "Port",
+                value = scalar(KEY_USENET_PORT),
+                placeholder = DEFAULT_USENET_PORT.toString(),
+                columns = 2,
+                numeric = true,
+                errors = validation?.errorsForField(KEY_USENET_PORT).orEmpty(),
+            )
+            textField(
+                name = KEY_USENET_USER,
+                label = "User",
+                value = scalar(KEY_USENET_USER),
+                placeholder = "Optional",
+                columns = 3,
+                errors = validation?.errorsForField(KEY_USENET_USER).orEmpty(),
+            )
+            secretField(
+                name = KEY_USENET_PASS,
+                label = "Password",
+                hasSaved = savedPassword,
+                required = false,
+                columns = 3,
+                errors = validation?.errorsForField(KEY_USENET_PASS).orEmpty(),
+                clearName = if (savedPassword) clearUsenetPass else null,
+                clearChecked = isChecked(clearUsenetPass),
+            )
+            textField(
+                name = KEY_USENET_CONNECTIONS,
+                label = "Connections",
+                value = scalar(KEY_USENET_CONNECTIONS),
+                placeholder = DEFAULT_USENET_CONNECTIONS.toString(),
+                hint = "Your plan's limit at most (${MIN_CONNECTIONS} to ${MAX_CONNECTIONS}).",
+                columns = 3,
+                numeric = true,
+                errors = validation?.errorsForField(KEY_USENET_CONNECTIONS).orEmpty(),
+            )
+            val tlsClasses =
+                "${SettingsHtml.Css.FIELD_GROUP} ${SettingsHtml.Css.span(3)} ${SettingsHtml.Css.CHECKBOX_FIELD}"
+            div(tlsClasses) {
+                hiddenInput(name = KEY_USENET_TLS) { value = SettingsHtml.Doc.BOOL_FALSE }
+                label(SettingsHtml.Css.CHECKBOX_ROW) {
+                    htmlFor = KEY_USENET_TLS
+                    checkBoxInput(name = KEY_USENET_TLS) {
+                        id = KEY_USENET_TLS
+                        value = SettingsHtml.Doc.BOOL_TRUE
+                        checked = primaryTls
                     }
-                    span(SettingsHtml.Css.HINT) {
-                        +"Port ${DEFAULT_USENET_PORT} uses TLS; port ${PLAIN_NNTP_PORT} uses plain NNTP."
-                    }
+                    span { +"Use TLS (recommended)" }
+                }
+                span(SettingsHtml.Css.HINT) {
+                    +"Port ${DEFAULT_USENET_PORT} uses TLS; port ${PLAIN_NNTP_PORT} uses plain NNTP."
                 }
             }
-            cardFooter(
-                testAttributeName = SettingsHtml.Attr.DATA_TEST_USENET,
-                testAttributeValue = SettingsHtml.Doc.TEST_KIND_PRIMARY_USENET,
-                buttonId = SettingsHtml.Id.TEST_USENET_PRIMARY,
-                resultId = SettingsHtml.Id.TEST_RESULT_USENET_PRIMARY,
-            )
         }
+        cardFooter(
+            testAttributeName = SettingsHtml.Attr.DATA_TEST_USENET,
+            testAttributeValue = SettingsHtml.Doc.TEST_KIND_PRIMARY_USENET,
+            buttonId = SettingsHtml.Id.TEST_USENET_PRIMARY,
+            resultId = SettingsHtml.Id.TEST_RESULT_USENET_PRIMARY,
+        )
 
-        section {
-            h2 { +"Block Accounts" }
+        div(SettingsHtml.Css.SUBSECTION) {
+            h3 { +"Block Accounts" }
             p(SettingsHtml.Css.MUTED) {
                 +"Optional. Asked in order for articles the primary provider has lost. Pick ones on other "
                 +"backbones, or one provider's servers in other regions."

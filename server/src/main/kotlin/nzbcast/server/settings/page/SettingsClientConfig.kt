@@ -5,7 +5,6 @@ import kotlinx.serialization.Serializable
 /** Serialized configuration passed to settings.js so the script stays free of Kotlin string interpolation. */
 @Serializable
 internal data class SettingsClientConfig(
-    val defaultSection: String,
     val indexersErrorField: String,
     val plainNntpPort: String,
     val flagTrue: String,

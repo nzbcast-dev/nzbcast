@@ -12,15 +12,14 @@ import kotlinx.html.FormMethod
 import kotlinx.html.HTML
 import kotlinx.html.body
 import kotlinx.html.div
-import kotlinx.html.footer
 import kotlinx.html.form
 import kotlinx.html.h1
 import kotlinx.html.head
-import kotlinx.html.header
 import kotlinx.html.hiddenInput
 import kotlinx.html.id
 import kotlinx.html.label
 import kotlinx.html.lang
+import kotlinx.html.main
 import kotlinx.html.meta
 import kotlinx.html.p
 import kotlinx.html.passwordInput
@@ -110,18 +109,19 @@ private fun HTML.signInPage(
         style { unsafe { raw(SETTINGS_STYLE) } }
     }
     body {
-        header {
-            h1 { +"Sign in to NzbCast" }
-            p(SettingsHtml.Css.MUTED) { +"Any user name works; only the password is checked." }
-        }
-        form(
-            action = ROUTE_SIGNIN,
-            method = FormMethod.post,
-        ) {
-            hiddenInput(name = THEN) { value = then }
-            div(SettingsHtml.Css.SECTIONS) {
-                section {
-                    if (wrong) p(SettingsHtml.Css.STATUS_FAILED) { +"Wrong password." }
+        main(SettingsHtml.Css.SIGNIN_SHELL) {
+            form(
+                action = ROUTE_SIGNIN,
+                method = FormMethod.post,
+            ) {
+                hiddenInput(name = THEN) { value = then }
+                section(SettingsHtml.Css.SETTINGS_CARD) {
+                    div(SettingsHtml.Css.SECTION_HEAD) {
+                        div {
+                            h1 { +"Sign in to NzbCast" }
+                            p(SettingsHtml.Css.MUTED) { +"Any user name works; only the password is checked." }
+                        }
+                    }
                     div(SettingsHtml.Css.FIELDS) {
                         label {
                             htmlFor = SettingsHtml.Doc.FIELD_USERNAME
@@ -132,7 +132,7 @@ private fun HTML.signInPage(
                                 attributes[SettingsHtml.Attr.AUTOCOMPLETE] = SettingsHtml.Attr.AUTOCOMPLETE_USERNAME
                             }
                         }
-                        label {
+                        label(classes = if (wrong) SettingsHtml.Css.FIELD_INVALID else null) {
                             htmlFor = PASSWORD
                             span(SettingsHtml.Css.LABEL) { +"Password" }
                             passwordInput(name = PASSWORD) {
@@ -140,13 +140,25 @@ private fun HTML.signInPage(
                                 attributes[SettingsHtml.Attr.AUTOCOMPLETE] =
                                     SettingsHtml.Attr.AUTOCOMPLETE_CURRENT_PASSWORD
                                 attributes[SettingsHtml.Attr.AUTOFOCUS] = SettingsHtml.Attr.AUTOFOCUS
+                                if (wrong) {
+                                    attributes[SettingsHtml.Attr.ARIA_INVALID] = SettingsHtml.Doc.BOOL_TRUE
+                                    attributes[SettingsHtml.Attr.ARIA_DESCRIBEDBY] = SettingsHtml.Id.errorFor(PASSWORD)
+                                }
                                 required = true
+                            }
+                            if (wrong) {
+                                span(SettingsHtml.Css.FIELD_ERROR) {
+                                    id = SettingsHtml.Id.errorFor(PASSWORD)
+                                    +"Wrong password."
+                                }
                             }
                         }
                     }
+                    div(SettingsHtml.Css.SIGNIN_ACTIONS) {
+                        submitInput { value = "Sign in" }
+                    }
                 }
             }
-            footer { submitInput { value = "Sign in" } }
         }
     }
 }

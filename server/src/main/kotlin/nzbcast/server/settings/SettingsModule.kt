@@ -35,6 +35,8 @@ internal fun settingsRoutesModule(
             libraryChanges = getOrNull(),
             releaseGroups = getOrNull(),
             database = getOrNull(),
+            logs = getOrNull(),
+            requestTrace = getOrNull(),
             blockArticles = {
                 val counts = getOrNull<UsenetClient>()?.articlesFromFallbacks().orEmpty()
                 settings.usenetBlocks

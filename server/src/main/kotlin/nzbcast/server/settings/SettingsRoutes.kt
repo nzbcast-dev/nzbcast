@@ -32,11 +32,14 @@ import nzbcast.server.library.PlayabilityStore
 import nzbcast.server.library.SeriesReleaseGroup
 import nzbcast.server.library.SeriesReleaseGroupStore
 import nzbcast.server.library.UnavailableStore
+import nzbcast.server.logs.LogBuffer
+import nzbcast.server.logs.RequestTraceToggle
 import nzbcast.server.parseTimeoutSeconds
 import nzbcast.server.settings.form.BlockFormRow
 import nzbcast.server.settings.form.IndexerFormRow
 import nzbcast.server.settings.form.SettingsValidator
 import nzbcast.server.settings.page.FLAG_TRUE
+import nzbcast.server.settings.page.LogsPanelState
 import nzbcast.server.settings.page.MaintenanceState
 import nzbcast.server.settings.page.settingsPage
 import nzbcast.server.sources.IndexerStatus
@@ -74,6 +77,8 @@ class SettingsRoutes(
     private val libraryChanges: LibraryChanges? = null,
     private val releaseGroups: SeriesReleaseGroupStore? = null,
     private val database: Database? = null,
+    private val logs: LogBuffer? = null,
+    private val requestTrace: RequestTraceToggle? = null,
     private val blockArticles: () -> Map<Int, Long> = { emptyMap() },
     clock: () -> Long = System::currentTimeMillis,
     private val restart: () -> Unit = ::restartSoon,
@@ -122,6 +127,7 @@ class SettingsRoutes(
                     configDir = resolvedParent(settings.environmentFile),
                     dataDir = resolvedParent(settings.libraryFile),
                     maintenance = maintenance,
+                    logs = logsPanelState(),
                 )
             }
         }
@@ -225,6 +231,7 @@ class SettingsRoutes(
                         configDir = resolvedParent(settings.environmentFile),
                         dataDir = resolvedParent(settings.libraryFile),
                         maintenance = maintenance,
+                        logs = logsPanelState(),
                     )
                 }
             }
@@ -241,6 +248,14 @@ class SettingsRoutes(
             restart()
             call.respondRedirect(ROUTE_SETTINGS_SAVED)
         }
+    }
+
+    private fun logsPanelState(): LogsPanelState? = logs?.let { buffer ->
+        LogsPanelState(
+            lines = buffer.after(-1),
+            maxLines = buffer.capacity,
+            requestLoggingEnabled = requestTrace?.enabled == true,
+        )
     }
 
     private suspend fun maintenanceState(): MaintenanceState = MaintenanceState(

@@ -10,45 +10,94 @@
   var endpoints = config.endpoints;
   var fields = config.fields;
 
-  var tabs = Array.prototype.slice.call(document.querySelectorAll('[data-tab]'));
-  var panels = Array.prototype.slice.call(document.querySelectorAll('[data-tab-panel]'));
-  var validTabs = tabs.map(function (tab) { return tab.dataset.tab; });
+  var railLinks = Array.prototype.slice.call(document.querySelectorAll('[data-rail-link]'));
+  var sectionCards = Array.prototype.slice.call(document.querySelectorAll('section.settings-card[id]'));
+  var activeSectionId = null;
 
-  function activateTab(tabId, updateHash) {
-    if (validTabs.indexOf(tabId) === -1) tabId = config.defaultSection;
-    tabs.forEach(function (tab) {
-      var active = tab.dataset.tab === tabId;
-      tab.classList.toggle('active', active);
-      tab.setAttribute('aria-selected', active ? 'true' : 'false');
+  function setActiveRail(sectionId) {
+    if (sectionId === activeSectionId) return;
+    activeSectionId = sectionId;
+    railLinks.forEach(function (link) {
+      var active = link.dataset.railLink === sectionId;
+      link.classList.toggle('active', active);
+      if (active) {
+        link.setAttribute('aria-current', 'true');
+        var rail = link.parentElement;
+        if (rail && rail.scrollWidth > rail.clientWidth) {
+          rail.scrollLeft = link.offsetLeft - (rail.clientWidth - link.offsetWidth) / 2;
+        }
+      } else {
+        link.removeAttribute('aria-current');
+      }
     });
-    panels.forEach(function (panel) {
-      panel.hidden = panel.dataset.tabPanel !== tabId;
+  }
+
+  railLinks.forEach(function (link) {
+    link.addEventListener('click', function () {
+      setActiveRail(link.dataset.railLink);
     });
-    if (updateHash && window.history && window.history.replaceState) {
-      window.history.replaceState(null, '', '#' + tabId);
+  });
+
+  if (typeof IntersectionObserver !== 'undefined' && sectionCards.length > 0) {
+    var visibleSections = {};
+
+    function updateRailFromVisible() {
+      var atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+      if (atBottom) {
+        var lastSection = sectionCards[sectionCards.length - 1];
+        if (lastSection && lastSection.id) setActiveRail(lastSection.id);
+        return;
+      }
+      for (var i = 0; i < sectionCards.length; i++) {
+        var sectionId = sectionCards[i].id;
+        if (sectionId && visibleSections[sectionId]) {
+          setActiveRail(sectionId);
+          return;
+        }
+      }
+    }
+
+    var railObserver = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (!entry.target.id) return;
+        if (entry.isIntersecting) {
+          visibleSections[entry.target.id] = true;
+        } else {
+          delete visibleSections[entry.target.id];
+        }
+      });
+      updateRailFromVisible();
+    }, { rootMargin: '-20% 0px -65% 0px' });
+
+    sectionCards.forEach(function (section) {
+      railObserver.observe(section);
+    });
+
+    window.addEventListener('scroll', updateRailFromVisible, { passive: true });
+  }
+
+  function revealAndScrollToError(errorElement) {
+    if (!errorElement) return;
+    var container = errorElement.closest('.field-group') || errorElement;
+    var detailsParent = container.closest('details');
+    if (detailsParent) detailsParent.open = true;
+    var section = container.closest('section.settings-card[id]');
+    if (section && section.id) setActiveRail(section.id);
+    if (typeof container.scrollIntoView === 'function') {
+      container.scrollIntoView({ block: 'center' });
+    }
+    var focusTarget = container.querySelector('input:not([type="hidden"]), select');
+    if (focusTarget && typeof focusTarget.focus === 'function') {
+      focusTarget.focus({ preventScroll: true });
     }
   }
 
-  tabs.forEach(function (tab) {
-    tab.addEventListener('click', function () {
-      activateTab(tab.dataset.tab, true);
+  if (document.getElementById('server-error-banner')) {
+    var firstError = Array.prototype.slice.call(form.querySelectorAll('[data-error-for]')).find(function (el) {
+      return !el.hidden && el.textContent.trim().length > 0;
     });
-  });
-
-  var initialTab = form.dataset.initialTab || '';
-  var hashTab = (window.location.hash || '').replace(/^#/, '');
-  if (initialTab && validTabs.indexOf(initialTab) !== -1) {
-    activateTab(initialTab, false);
-  } else if (hashTab && validTabs.indexOf(hashTab) !== -1) {
-    activateTab(hashTab, false);
-  } else {
-    activateTab(config.defaultSection, false);
+    revealAndScrollToError(firstError);
   }
-
-  window.addEventListener('hashchange', function () {
-    var nextHash = (window.location.hash || '').replace(/^#/, '');
-    if (nextHash && validTabs.indexOf(nextHash) !== -1) activateTab(nextHash, false);
-  });
 
   var indexerList = document.getElementById('indexer-list');
   var indexerTemplate = document.getElementById('indexer-template');
@@ -66,31 +115,55 @@
     return prefixes.block + slot + '_';
   }
 
+  function setFieldAriaError(group, errorId, isInvalid) {
+    if (!group) return;
+    var controls = group.matches('fieldset')
+      ? [group]
+      : group.querySelectorAll('input:not([type="hidden"]), select');
+    controls.forEach(function (control) {
+      if (isInvalid) {
+        control.setAttribute('aria-invalid', 'true');
+        if (errorId) control.setAttribute('aria-describedby', errorId);
+      } else {
+        control.removeAttribute('aria-invalid');
+        if (errorId && control.getAttribute('aria-describedby') === errorId) {
+          control.removeAttribute('aria-describedby');
+        }
+      }
+    });
+  }
+
   function clearFieldError(fieldName) {
     var errorElement = form.querySelector('[data-error-for="' + fieldName + '"]');
     if (!errorElement) return;
     errorElement.textContent = '';
     errorElement.hidden = true;
     var group = errorElement.closest('.field-group') || errorElement.closest('label');
-    if (group) group.classList.remove('field-invalid');
+    if (group) {
+      group.classList.remove('field-invalid');
+      setFieldAriaError(group, errorElement.id, false);
+    }
   }
 
   function setFieldError(fieldName, message) {
     var errorElement = form.querySelector('[data-error-for="' + fieldName + '"]');
     if (!errorElement) return;
+    if (!errorElement.id) errorElement.id = 'error-' + fieldName;
     errorElement.textContent = message;
     errorElement.hidden = false;
     var group = errorElement.closest('.field-group') || errorElement.closest('label');
-    if (group) group.classList.add('field-invalid');
+    if (group) {
+      group.classList.add('field-invalid');
+      setFieldAriaError(group, errorElement.id, true);
+    }
   }
 
   function refreshSectionBadges() {
-    validTabs.forEach(function (tabId) {
-      var panel = document.querySelector('[data-tab-panel="' + tabId + '"]');
-      var badge = document.querySelector('[data-tab-badge="' + tabId + '"]');
-      if (!panel || !badge) return;
+    sectionCards.forEach(function (section) {
+      var badge = document.querySelector('[data-rail-error="' + section.id + '"]');
+      if (!badge) return;
       var count = 0;
-      panel.querySelectorAll('[data-error-for]').forEach(function (element) {
+      section.querySelectorAll('[data-error-for]').forEach(function (element) {
         if (!element.hidden && element.textContent.trim().length > 0) count++;
       });
       badge.hidden = count === 0;
@@ -159,7 +232,13 @@
         var labelElement = card.querySelector('[data-for-part="' + part + '"]');
         if (labelElement) labelElement.htmlFor = prefix + part;
         var errorElement = card.querySelector('[data-error-part="' + part + '"]');
-        if (errorElement) errorElement.dataset.errorFor = prefix + part;
+        if (errorElement) {
+          errorElement.dataset.errorFor = prefix + part;
+          errorElement.id = 'error-' + prefix + part;
+          if (element && !errorElement.hidden && errorElement.textContent.trim().length > 0) {
+            element.setAttribute('aria-describedby', errorElement.id);
+          }
+        }
       });
 
       var clearCheckbox = card.querySelector('[data-part="' + options.clearPart + '"]');
@@ -210,6 +289,7 @@
       indexerList.appendChild(clone);
       renumberIndexers();
       clearFieldError(config.indexersErrorField);
+      refreshSectionBadges();
       var urlInput = clone.querySelector('[data-part="' + suffixes.url + '"]');
       if (urlInput) urlInput.focus();
     });
@@ -514,6 +594,11 @@
       }
       return;
     }
+    if (target.type === 'checkbox' && target.name && target.closest('.checkbox-group')) {
+      clearFieldError(target.name);
+      refreshSectionBadges();
+      return;
+    }
     if (target.type !== 'checkbox' || !target.dataset.clearTarget || !target.checked) return;
     var group = target.closest('.field-group');
     var secretInput = (group && group.querySelector('input[type="password"]')) ||
@@ -563,9 +648,10 @@
       if (clearCheckbox && clearCheckbox.checked) clearCheckbox.checked = false;
     }
 
-    if (target.id) {
-      clearFieldError(target.id);
-      if (target.id === fields.nzbcastPassword) clearFieldError(fields.nzbcastPasswordConfirm);
+    var fieldKey = target.id || target.name;
+    if (fieldKey) {
+      clearFieldError(fieldKey);
+      if (fieldKey === fields.nzbcastPassword) clearFieldError(fields.nzbcastPasswordConfirm);
       refreshSectionBadges();
     }
   });
@@ -640,11 +726,23 @@
           return response.json();
         })
         .then(function (data) {
+          var failedCount = data.failedCount || 0;
+          var unavailableCount = data.unavailableCount || 0;
+          var hiddenCount = data.hiddenPlayabilityCount || 0;
           if (counts) {
             counts.textContent =
-              formatCount(data.failedCount || 0, 'failed release') + ', ' +
-              formatCount(data.unavailableCount || 0, 'unavailable title') + ', ' +
-              formatCount(data.hiddenPlayabilityCount || 0, 'hidden title');
+              formatCount(failedCount, 'failed release') + ', ' +
+              formatCount(unavailableCount, 'unavailable title') + ', ' +
+              formatCount(hiddenCount, 'hidden title');
+          }
+          var telemetryValue = document.getElementById('telemetry-failed-value');
+          if (telemetryValue) {
+            telemetryValue.textContent = (failedCount + unavailableCount + hiddenCount) + ' marked';
+          }
+          var telemetrySub = document.getElementById('telemetry-failed-sub');
+          if (telemetrySub) {
+            telemetrySub.textContent =
+              failedCount + ' failed, ' + unavailableCount + ' unavailable, ' + hiddenCount + ' hidden';
           }
           if (status) {
             status.className = 'test-result ok';

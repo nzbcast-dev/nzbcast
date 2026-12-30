@@ -34,6 +34,8 @@ import nzbcast.server.library.LibraryDatabase
 import nzbcast.server.library.PlayabilityStore
 import nzbcast.server.library.SeriesReleaseGroupStore
 import nzbcast.server.library.UnavailableStore
+import nzbcast.server.logs.LogBuffer
+import nzbcast.server.logs.LogLevel
 import nzbcast.server.configureServer
 import nzbcast.server.settings.form.SettingsValidator
 import nzbcast.shared.catalog.MediaType
@@ -65,6 +67,7 @@ class SettingsPageTest {
             )
         }.bodyAsText()
         assertTrue("Set. Leave blank to keep it." in page)
+        assertTrue("--ground: #101418;" in page)
         listOf("hunter2", "wxyz", "qrst").forEach { secret ->
             assertFalse(
                 actual = secret in page,
@@ -188,7 +191,7 @@ class SettingsPageTest {
     }
 
     @Test
-    fun `GET settings renders all 5 section tabs, indexers, block servers, clear toggles, and test buttons`() =
+    fun `GET settings renders telemetry strip, jump rail, all 6 sections, indexers, block servers, and test buttons`() =
         testSettingsApplication(
             environmentContent = """
                 NZBCAST_PASSWORD=hunter2
@@ -231,6 +234,12 @@ class SettingsPageTest {
                 "Indexers",
                 "Usenet Servers",
                 "Access &amp; Network",
+                "Maintenance",
+                "telemetry-strip",
+                "jump-rail",
+                "href=\"#maintenance\"",
+                "Instant",
+                "sticky-save",
                 "MainGeek",
                 "BackupSlug",
                 "https://one.example/api",
@@ -249,7 +258,15 @@ class SettingsPageTest {
                 "/settings/test/usenet",
                 "/logs",
                 "data-health-check=\"/health\"",
+                "Release Ranking",
                 "NZBCAST_MAX_QUALITY",
+                "NZBCAST_HDR_PREFERENCE",
+                "NZBCAST_REMUX_PREFERENCE",
+                "NZBCAST_CODEC_PREFERENCE",
+                "NZBCAST_MAX_SIZE_GB",
+                "NZBCAST_MAX_AGE_DAYS",
+                "NZBCAST_PREFERRED_GROUPS",
+                "NZBCAST_BLOCKED_GROUPS",
                 "NZBCAST_REGION",
                 "NZBCAST_TRENDING_SOURCES",
                 "NZBCAST_PREWARM_NEXT_EPISODE",
@@ -277,6 +294,10 @@ class SettingsPageTest {
             assertFalse(
                 actual = "href=\"/health\"" in page,
                 message = "Health should be an inline check button rather than a direct page link",
+            )
+            assertTrue(
+                actual = page.indexOf("id=\"maintenance\"") > page.indexOf("</form>"),
+                message = "Live Maintenance section should sit after </form> so the sticky save footer stops above it",
             )
 
             listOf(
@@ -368,7 +389,10 @@ class SettingsPageTest {
             )
 
             val body = response.bodyAsText()
-            assertTrue("data-initial-tab=\"indexers\"" in body)
+            val activeIndexersRail =
+                "href=\"#indexers\" class=\"rail-link active\" data-rail-link=\"indexers\" aria-current=\"true\""
+            assertTrue(activeIndexersRail in body)
+            assertTrue("data-rail-error=\"indexers\">3</span>" in body)
             assertTrue("PrimaryEdited" in body)
             assertTrue("ftp://bad.example/api" in body)
             assertTrue("SecondRow" in body)
@@ -569,6 +593,8 @@ class SettingsPageTest {
                 )
             }.bodyAsText()
             assertTrue("Saved. The server is restarting" in savedPage)
+            assertTrue("Restarting" in savedPage)
+            assertFalse("Setup needed" in savedPage)
         }
     }
 
@@ -1065,9 +1091,66 @@ class SettingsPageTest {
             }
             val body = response.bodyAsText()
             assertEquals(HttpStatusCode.BadRequest, response.status)
-            assertTrue("<details open=\"open\">" in body)
+            assertTrue(
+                actual = Regex(
+                    """<details class="sub-group" open="open">\s*<summary>\s*<h3>Advanced tuning</h3>\s*</summary>""",
+                ).containsMatchIn(body),
+                message = "Expected Advanced tuning sub-group to be expanded on tuning validation error",
+            )
             assertTrue("Probe timeout must be a whole number from 30 to 300." in body)
         }
+
+    @Test
+    fun `settings page integrates live logs section and jump-rail entry`() {
+        val logBuffer = LogBuffer()
+        logBuffer.add("Server ready")
+        logBuffer.add(
+            text = "Connection reset",
+            level = LogLevel.ERROR,
+        )
+        testSettingsApplication(
+            environmentContent = "NZBCAST_PASSWORD=hunter2\n",
+            logs = logBuffer,
+        ) { _ ->
+            val page = client.get("/settings") {
+                basicAuth(
+                    username = "me",
+                    password = "hunter2",
+                )
+            }.bodyAsText()
+            assertTrue("""href="#logs" class="rail-link" data-rail-link="logs"""" in page)
+            assertTrue("""<span class="rail-badge">Live</span>""" in page)
+            assertTrue("""<section class="settings-card" id="logs">""" in page)
+            assertTrue("Live Logs" in page)
+            assertTrue("""id="stream-badge"""" in page)
+            assertTrue("""id="log-panel"""" in page)
+            assertTrue("""href="/logs" class="button-secondary button-link">Full screen</a>""" in page)
+            assertTrue("Server ready" in page)
+            assertTrue("""class="log-row is-error" data-level="ERROR"""" in page)
+
+            val invalidPost = client.submitForm(
+                url = "/settings",
+                formParameters = formParameters(listOf("NZBCAST_PROBE_TIMEOUT_SECONDS" to "999")),
+            ) {
+                basicAuth(
+                    username = "me",
+                    password = "hunter2",
+                )
+                header(
+                    key = HttpHeaders.Host,
+                    value = "localhost",
+                )
+                header(
+                    key = HttpHeaders.Origin,
+                    value = "http://localhost",
+                )
+            }
+            assertEquals(HttpStatusCode.BadRequest, invalidPost.status)
+            val invalidBody = invalidPost.bodyAsText()
+            assertTrue("""href="#logs" class="rail-link" data-rail-link="logs"""" in invalidBody)
+            assertTrue("""<section class="settings-card" id="logs">""" in invalidBody)
+        }
+    }
 
     private fun testSettingsApplication(
         environmentContent: String,
@@ -1078,6 +1161,7 @@ class SettingsPageTest {
         libraryChanges: LibraryChanges? = null,
         releaseGroups: SeriesReleaseGroupStore? = null,
         database: Database? = null,
+        logs: LogBuffer? = null,
         wireUsenetClient: Boolean = false,
         restart: () -> Unit = {},
         block: suspend ApplicationTestBuilder.(environmentFile: Path) -> Unit,
@@ -1111,6 +1195,7 @@ class SettingsPageTest {
                         if (libraryChanges != null) single { libraryChanges }
                         if (releaseGroups != null) single { releaseGroups }
                         if (database != null) single { database }
+                        if (logs != null) single { logs }
                         if (usenetClient != null) {
                             single { usenetClient }
                             single { StreamRegistry() }

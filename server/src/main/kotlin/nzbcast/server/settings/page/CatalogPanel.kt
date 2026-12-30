@@ -3,10 +3,8 @@ package nzbcast.server.settings.page
 import io.ktor.http.Parameters
 import kotlinx.html.FlowContent
 import kotlinx.html.div
-import kotlinx.html.h2
-import kotlinx.html.id
+import kotlinx.html.h3
 import kotlinx.html.p
-import kotlinx.html.section
 import nzbcast.server.catalog.Region
 import nzbcast.server.catalog.TrendingSource
 import nzbcast.server.parseEnabled
@@ -30,7 +28,6 @@ internal fun FlowContent.catalogPanel(
     scalar: (String) -> String,
     isChecked: (String) -> Boolean,
     validation: SettingsValidationResult?,
-    active: Boolean,
 ) {
     val hasSavedTmdbToken = !savedValues[KEY_TMDB_READ_TOKEN].isNullOrBlank()
     val hasSavedOmdbKey = !savedValues[KEY_OMDB_API_KEY].isNullOrBlank()
@@ -43,60 +40,55 @@ internal fun FlowContent.catalogPanel(
     val trendingSources = submittedForm?.trendingSourcesOrNull()
         ?: TrendingSource.fromSetting(savedValues[KEY_NZBCAST_TRENDING_SOURCES])
 
-    div(SettingsHtml.Css.TAB_PANEL) {
-        id = SettingsHtml.Id.panel(SettingsSection.CATALOG)
-        attributes[SettingsHtml.Attr.ROLE] = SettingsHtml.Role.TABPANEL
-        attributes[SettingsHtml.Attr.DATA_TAB_PANEL] = SettingsSection.CATALOG.id
-        if (!active) attributes[SettingsHtml.Attr.HIDDEN] = ""
-
-        section {
-            h2 { +"Catalog & Metadata" }
-            p(SettingsHtml.Css.MUTED) { +"Titles, artwork, and ratings from TMDB and OMDb." }
-            div(SettingsHtml.Css.FIELDS) {
-                secretField(
-                    name = KEY_TMDB_READ_TOKEN,
-                    label = "TMDB read access token",
-                    hasSaved = hasSavedTmdbToken,
-                    required = true,
-                    hint = "From themoviedb.org: Settings, API, \"API Read Access Token\".",
-                    errors = validation?.errorsForField(KEY_TMDB_READ_TOKEN).orEmpty(),
-                    testAction = {
-                        inlineTestAction(
-                            buttonId = SettingsHtml.Id.TEST_TMDB,
-                            testKind = SettingsHtml.Doc.TEST_KIND_TMDB,
-                            resultId = SettingsHtml.Id.TEST_RESULT_TMDB,
-                        )
-                    },
-                )
-                secretField(
-                    name = KEY_OMDB_API_KEY,
-                    label = "OMDb API key",
-                    hasSaved = hasSavedOmdbKey,
-                    required = false,
-                    hint = "Optional. Adds Rotten Tomatoes ratings.",
-                    errors = validation?.errorsForField(KEY_OMDB_API_KEY).orEmpty(),
-                    clearName = if (hasSavedOmdbKey) clearOmdbKey else null,
-                    clearChecked = isChecked(clearOmdbKey),
-                    testAction = {
-                        inlineTestAction(
-                            buttonId = SettingsHtml.Id.TEST_OMDB,
-                            testKind = SettingsHtml.Doc.TEST_KIND_OMDB,
-                            resultId = SettingsHtml.Id.TEST_RESULT_OMDB,
-                        )
-                    },
-                )
-                checkboxField(
-                    name = KEY_NZBCAST_MATCH_ARTWORK_LANGUAGE,
-                    label = "Match TMDB title logos to audio language",
-                    checked = matchArtworkLanguage,
-                    hint = "Prefer title logos in your chosen audio language before falling back to English " +
-                        "(no effect when Audio is Original language).",
-                )
-            }
+    settingsCard(
+        section = SettingsSection.CATALOG,
+        title = "Catalog & Metadata",
+        description = "Titles, artwork, and ratings from TMDB and OMDb.",
+    ) {
+        div(SettingsHtml.Css.FIELDS) {
+            secretField(
+                name = KEY_TMDB_READ_TOKEN,
+                label = "TMDB read access token",
+                hasSaved = hasSavedTmdbToken,
+                required = true,
+                hint = "From themoviedb.org: Settings, API, \"API Read Access Token\".",
+                errors = validation?.errorsForField(KEY_TMDB_READ_TOKEN).orEmpty(),
+                testAction = {
+                    inlineTestAction(
+                        buttonId = SettingsHtml.Id.TEST_TMDB,
+                        testKind = SettingsHtml.Doc.TEST_KIND_TMDB,
+                        resultId = SettingsHtml.Id.TEST_RESULT_TMDB,
+                    )
+                },
+            )
+            secretField(
+                name = KEY_OMDB_API_KEY,
+                label = "OMDb API key",
+                hasSaved = hasSavedOmdbKey,
+                required = false,
+                hint = "Optional. Adds Rotten Tomatoes ratings.",
+                errors = validation?.errorsForField(KEY_OMDB_API_KEY).orEmpty(),
+                clearName = if (hasSavedOmdbKey) clearOmdbKey else null,
+                clearChecked = isChecked(clearOmdbKey),
+                testAction = {
+                    inlineTestAction(
+                        buttonId = SettingsHtml.Id.TEST_OMDB,
+                        testKind = SettingsHtml.Doc.TEST_KIND_OMDB,
+                        resultId = SettingsHtml.Id.TEST_RESULT_OMDB,
+                    )
+                },
+            )
+            checkboxField(
+                name = KEY_NZBCAST_MATCH_ARTWORK_LANGUAGE,
+                label = "Match TMDB title logos to audio language",
+                checked = matchArtworkLanguage,
+                hint = "Prefer title logos in your chosen audio language before falling back to English " +
+                    "(no effect when Audio is Original language).",
+            )
         }
 
-        section {
-            h2 { +"Trending & Libraries" }
+        div(SettingsHtml.Css.SUBSECTION) {
+            h3 { +"Trending & Libraries" }
             p(SettingsHtml.Css.MUTED) {
                 +"What is popular now, from the services you pick, as offered in your region."
             }

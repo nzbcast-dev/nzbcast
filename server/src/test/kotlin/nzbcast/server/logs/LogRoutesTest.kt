@@ -26,6 +26,10 @@ class LogRoutesTest {
         val buffer = LogBuffer()
         buffer.add("Server started")
         buffer.add("Playing <Episode 1>")
+        buffer.add(
+            text = "Stream failed",
+            level = LogLevel.ERROR,
+        )
 
         application {
             install(ContentNegotiation) { json() }
@@ -55,7 +59,13 @@ class LogRoutesTest {
         assertTrue("id=\"level-filters\"" in html)
         assertTrue("id=\"pause-tail\"" in html)
         assertTrue("id=\"toggle-request-logging\"" in html)
+        assertTrue("id=\"stream-badge\"" in html)
+        assertTrue("id=\"visible-count\"" in html)
+        assertTrue("Showing 3 entries" in html)
         assertTrue("data-level=\"INFO\"" in html)
+        assertTrue("class=\"log-row is-error\" data-level=\"ERROR\"" in html)
+        assertTrue("--ground:" in html)
+        assertTrue(".log-console {" in html)
 
         val jsonResponse = client.get("/logs") {
             header(

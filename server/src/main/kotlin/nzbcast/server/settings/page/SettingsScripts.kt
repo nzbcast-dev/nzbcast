@@ -39,12 +39,13 @@ import nzbcast.server.settings.testing.PATH_TEST_INDEXER
 import nzbcast.server.settings.testing.PATH_TEST_OMDB
 import nzbcast.server.settings.testing.PATH_TEST_TMDB
 import nzbcast.server.settings.testing.PATH_TEST_USENET
+import nzbcast.server.ui.loadTextResource
 
 private const val SETTINGS_SCRIPT_RESOURCE = "settings/settings.js"
 
-/** Vanilla JavaScript for sectioned tabs, dynamic indexer/block lists, and live connection tests. */
+/** Vanilla JavaScript for jump-rail navigation, dynamic indexer/block lists, and live connection tests. */
 internal val SETTINGS_SCRIPT: String by lazy {
-    loadSettingsResource(SETTINGS_SCRIPT_RESOURCE)
+    loadTextResource(SETTINGS_SCRIPT_RESOURCE)
 }
 
 /** JSON configuration consumed by [SETTINGS_SCRIPT]. */
@@ -52,7 +53,6 @@ internal val SETTINGS_CLIENT_CONFIG_JSON: String by lazy {
     Json.encodeToString(
         serializer = SettingsClientConfig.serializer(),
         value = SettingsClientConfig(
-            defaultSection = SettingsSection.CATALOG.id,
             indexersErrorField = INDEXERS_ERROR_FIELD,
             plainNntpPort = PLAIN_NNTP_PORT.toString(),
             flagTrue = FLAG_TRUE,

@@ -48,8 +48,11 @@ class PasswordSetupTest {
         }
         val page = client.get("/settings")
         assertEquals(HttpStatusCode.OK, page.status)
-        assertTrue("Set a password first" in page.bodyAsText())
-        assertFalse("TMDB_READ_TOKEN" in page.bodyAsText())
+        val body = page.bodyAsText()
+        assertTrue("signin-shell" in body)
+        assertTrue("settings-card" in body)
+        assertTrue("Set a password first" in body)
+        assertFalse("TMDB_READ_TOKEN" in body)
         assertEquals(HttpStatusCode.Forbidden, client.get("/logs.txt").status)
     }
 
