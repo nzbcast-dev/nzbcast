@@ -53,9 +53,251 @@ class AnimeIdIndexTest {
             "episode_offset": {"tvdb": 12, "tmdb": 12}
           },
           {"mal_id": 301, "type": "TV", "themoviedb_id": {"tv": 3000}},
-          {"mal_id": 302, "type": "TV", "themoviedb_id": {"tv": 3000}}
+          {"mal_id": 302, "type": "TV", "themoviedb_id": {"tv": 3000}},
+          {
+            "mal_id": 401,
+            "type": "TV",
+            "themoviedb_id": {"tv": 4000},
+            "season": {"tvdb": 2, "tmdb": 1},
+            "episode_offset": {"tvdb": 12, "tmdb": 24}
+          }
         ]
     """.trimIndent()
+
+    private val unmappableEntriesJson = """
+        [
+          {"mal_id": 501, "type": "TV", "themoviedb_id": {"tv": 5000}, "season": {"tvdb": 1, "tmdb": 1}},
+          {
+            "mal_id": 502,
+            "type": "TV",
+            "themoviedb_id": {"tv": 5000},
+            "season": {"tvdb": 1, "tmdb": 1},
+            "episode_offset": {"tvdb": 12}
+          },
+          {
+            "mal_id": 512,
+            "type": "TV",
+            "themoviedb_id": {"tv": 5100},
+            "season": {"tvdb": 1, "tmdb": 1},
+            "episode_offset": {"tvdb": 12}
+          },
+          {"mal_id": 511, "type": "TV", "themoviedb_id": {"tv": 5100}, "season": {"tvdb": 1, "tmdb": 1}},
+          {
+            "mal_id": 601,
+            "type": "TV",
+            "themoviedb_id": {"tv": 6000},
+            "season": {"tvdb": 1, "tmdb": 1},
+            "episode_offset": {"tmdb": 12}
+          },
+          {"mal_id": 701, "type": "TV", "themoviedb_id": {"tv": 7000}, "season": {"tvdb": 0, "tmdb": 1}},
+          {"mal_id": 702, "type": "TV", "themoviedb_id": {"tv": 7100}, "season": {"tmdb": 1}},
+          {
+            "mal_id": 703,
+            "type": "TV",
+            "themoviedb_id": {"tv": 7200},
+            "season": {"tvdb": 2, "tmdb": 1},
+            "episode_offset": {"tvdb": -5}
+          }
+        ]
+    """.trimIndent()
+
+    private fun indexFrom(json: String) = AnimeIdIndex(
+        http = HttpClient(
+            MockEngine {
+                respond(
+                    content = json,
+                    status = HttpStatusCode.OK,
+                    headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                )
+            },
+        ),
+    )
+
+    private fun episode(
+        tmdbId: Int,
+        season: Int,
+        episode: Int,
+    ) = PlayTarget.Episode(
+        tmdbId = tmdbId,
+        season = season,
+        episode = episode,
+    )
+
+    @Test
+    fun `maps flat TMDB offsets and split-cour offsets to TVDB episode numbers`() = runTest {
+        val index = indexFrom(sampleJson)
+
+        // Flat TMDB S01E47 -> TVDB S03E11 (tmdb offset 36, tvdb offset 0).
+        assertEquals(
+            expected = episode(
+                tmdbId = 1000,
+                season = 3,
+                episode = 11,
+            ),
+            actual = index.resolveTvdbEpisode(
+                episode(
+                    tmdbId = 1000,
+                    season = 1,
+                    episode = 47,
+                ),
+            ),
+        )
+
+        // Offset boundary: offset 24 keeps episode 24 in the first entry and maps 25 to S02E01.
+        assertNull(
+            index.resolveTvdbEpisode(
+                episode(
+                    tmdbId = 1000,
+                    season = 1,
+                    episode = 24,
+                ),
+            ),
+        )
+        assertEquals(
+            expected = episode(
+                tmdbId = 1000,
+                season = 2,
+                episode = 1,
+            ),
+            actual = index.resolveTvdbEpisode(
+                episode(
+                    tmdbId = 1000,
+                    season = 1,
+                    episode = 25,
+                ),
+            ),
+        )
+
+        // Both TMDB and TVDB offsets apply: S01E26 -> local ep 2 -> TVDB S02E14.
+        assertEquals(
+            expected = episode(
+                tmdbId = 4000,
+                season = 2,
+                episode = 14,
+            ),
+            actual = index.resolveTvdbEpisode(
+                episode(
+                    tmdbId = 4000,
+                    season = 1,
+                    episode = 26,
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun `returns null when TVDB numbering matches TMDB or season metadata is absent`() = runTest {
+        val index = indexFrom(sampleJson)
+
+        assertNull(
+            index.resolveTvdbEpisode(
+                episode(
+                    tmdbId = 1000,
+                    season = 1,
+                    episode = 5,
+                ),
+            ),
+        )
+        assertNull(
+            index.resolveTvdbEpisode(
+                episode(
+                    tmdbId = 2000,
+                    season = 3,
+                    episode = 15,
+                ),
+            ),
+        )
+        assertNull(
+            index.resolveTvdbEpisode(
+                episode(
+                    tmdbId = 3000,
+                    season = 2,
+                    episode = 4,
+                ),
+            ),
+        )
+        assertNull(
+            index.resolveTvdbEpisode(
+                episode(
+                    tmdbId = 1000,
+                    season = 3,
+                    episode = 11,
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun `rejects ambiguous ties in either order`() = runTest {
+        val index = indexFrom(unmappableEntriesJson)
+
+        assertNull(
+            index.resolveTvdbEpisode(
+                episode(
+                    tmdbId = 5000,
+                    season = 1,
+                    episode = 3,
+                ),
+            ),
+        )
+        assertNull(
+            index.resolveTvdbEpisode(
+                episode(
+                    tmdbId = 5100,
+                    season = 1,
+                    episode = 3,
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun `rejects same-season entries with a TMDB offset and no TVDB offset`() = runTest {
+        val index = indexFrom(unmappableEntriesJson)
+
+        assertNull(
+            index.resolveTvdbEpisode(
+                episode(
+                    tmdbId = 6000,
+                    season = 1,
+                    episode = 15,
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun `rejects invalid TVDB season and episode targets`() = runTest {
+        val index = indexFrom(unmappableEntriesJson)
+
+        assertNull(
+            index.resolveTvdbEpisode(
+                episode(
+                    tmdbId = 7000,
+                    season = 1,
+                    episode = 1,
+                ),
+            ),
+        )
+        assertNull(
+            index.resolveTvdbEpisode(
+                episode(
+                    tmdbId = 7100,
+                    season = 1,
+                    episode = 1,
+                ),
+            ),
+        )
+        assertNull(
+            index.resolveTvdbEpisode(
+                episode(
+                    tmdbId = 7200,
+                    season = 1,
+                    episode = 3,
+                ),
+            ),
+        )
+    }
 
     @Test
     fun `resolves TVDB season fallback, flat TMDB offsets, split-cour offsets, and rejects unmapped seasons`() =

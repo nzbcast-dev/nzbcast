@@ -34,9 +34,10 @@ import kotlin.time.Duration.Companion.seconds
 private val SERIES_TYPES = setOf("TV", "ONA")
 
 /**
- * Resolves TMDB anime episodes to MyAnimeList ids and episode numbers using Fribb's `anime-list-mini.json`,
- * handling both TMDB season/offset layouts and TVDB/episode-group season layouts. Cached in memory and optionally
- * on disk at [cacheFile] with a [ttl] refresh window and stale-while-revalidate fallback on network errors.
+ * Resolves TMDB anime episodes to MyAnimeList ids and episode numbers (for AniSkip) and to TVDB season/episode
+ * numbering (for IntroDB fallback) using Fribb's `anime-list-mini.json`, handling both TMDB season/offset layouts and
+ * TVDB/episode-group season layouts. Cached in memory and optionally on disk at [cacheFile] with a [ttl] refresh
+ * window and stale-while-revalidate fallback on network errors.
  */
 internal class AnimeIdIndex(
     private val http: HttpClient,
@@ -65,13 +66,8 @@ internal class AnimeIdIndex(
     private var lastFailedRefreshMillis: Long = 0L
 
     suspend fun resolve(episode: PlayTarget.Episode): MyAnimeListEpisode? {
-        if (episode.season < 1 || episode.episode < 1) return null
+        val candidates = candidatesFor(episode) ?: return null
 
-        val index = loadIndex() ?: return null
-        val entries = index[episode.tmdbId].orEmpty()
-        if (entries.isEmpty()) return null
-
-        val candidates = entries.filter { it.isSeries }.ifEmpty { entries }
         val bySeason = resolveBySeason(
             entries = candidates,
             season = episode.season,
@@ -87,7 +83,9 @@ internal class AnimeIdIndex(
         )
         if (bySeason != null) return bySeason
 
-        val hasSeasonMetadata = candidates.any { it.tmdbSeason != null || it.tvdbSeason != null }
+        val hasSeasonMetadata = candidates.any { (val tmdbSeason, val tvdbSeason) ->
+            tmdbSeason != null || tvdbSeason != null
+        }
         if (hasSeasonMetadata) return null
 
         return resolveByPosition(
@@ -95,6 +93,52 @@ internal class AnimeIdIndex(
             season = episode.season,
             episode = episode.episode,
         )
+    }
+
+    /**
+     * Maps a TMDB-numbered anime [episode] to its TVDB `(season, episode)` when the two schemes differ.
+     * Returns null when the episode is unmapped, ambiguous across entries, invalid, or already uses the same numbering.
+     */
+    suspend fun resolveTvdbEpisode(episode: PlayTarget.Episode): PlayTarget.Episode? {
+        val candidates = candidatesFor(episode) ?: return null
+
+        val matches = matchesAtHighestOffset(
+            entries = candidates,
+            season = episode.season,
+            episode = episode.episode,
+            seasonOf = SeasonEntry::tmdbSeason,
+            offsetOf = SeasonEntry::tmdbOffset,
+        )
+
+        (val tvdbSeason, val tmdbOffset, val tvdbOffset) = matches
+            .distinctBy { (val tvdbSeason, val tvdbOffset) -> tvdbSeason to tvdbOffset }
+            .singleOrNull()
+            ?: return null
+
+        val resolvedTvdbSeason = tvdbSeason?.takeIf { it >= 1 } ?: return null
+        val resolvedTmdbOffset = tmdbOffset ?: 0
+        // Without a TVDB offset on the same season, subtracting a nonzero TMDB offset would shift onto another episode.
+        if (resolvedTvdbSeason == episode.season && resolvedTmdbOffset != 0 && tvdbOffset == null) return null
+
+        val localEpisode = episode.episode - resolvedTmdbOffset
+        val tvdbEpisode = localEpisode + (tvdbOffset ?: 0)
+        if (tvdbEpisode < 1) return null
+        if (resolvedTvdbSeason == episode.season && tvdbEpisode == episode.episode) return null
+
+        return episode.copy(
+            season = resolvedTvdbSeason,
+            episode = tvdbEpisode,
+        )
+    }
+
+    private suspend fun candidatesFor(episode: PlayTarget.Episode): List<SeasonEntry>? {
+        if (episode.season < 1 || episode.episode < 1) return null
+
+        val index = loadIndex() ?: return null
+        val entries = index[episode.tmdbId].orEmpty()
+        if (entries.isEmpty()) return null
+
+        return entries.filter { it.isSeries }.ifEmpty { entries }
     }
 
     private suspend fun loadIndex(): Map<Int, List<SeasonEntry>>? {
@@ -224,7 +268,7 @@ internal class AnimeIdIndex(
             null
         } ?: return null
 
-        val result = buildMap<Int, MutableList<SeasonEntry>> {
+        val result = buildMap {
             for (element in array) {
                 val entry = try {
                     LenientJson.decodeFromJsonElement<AnimeListEntry>(element)
@@ -234,17 +278,35 @@ internal class AnimeIdIndex(
                 val myAnimeListId = entry.myAnimeListId ?: continue
                 val tmdbId = entry.tmdbTvId ?: continue
                 val isSeries = entry.type == null || entry.type.uppercase() in SERIES_TYPES
-                getOrPut(tmdbId) { mutableListOf() } += SeasonEntry(
-                    myAnimeListId = myAnimeListId,
-                    isSeries = isSeries,
-                    tmdbSeason = entry.tmdbSeason,
-                    tvdbSeason = entry.tvdbSeason,
-                    tmdbOffset = entry.tmdbEpisodeOffset,
-                    tvdbOffset = entry.tvdbEpisodeOffset,
+                getOrPut(tmdbId) { mutableListOf() }.add(
+                    SeasonEntry(
+                        myAnimeListId = myAnimeListId,
+                        isSeries = isSeries,
+                        tmdbSeason = entry.tmdbSeason,
+                        tvdbSeason = entry.tvdbSeason,
+                        tmdbOffset = entry.tmdbEpisodeOffset,
+                        tvdbOffset = entry.tvdbEpisodeOffset,
+                    ),
                 )
             }
         }
         return result.takeIf { it.isNotEmpty() }
+    }
+
+    private fun matchesAtHighestOffset(
+        entries: List<SeasonEntry>,
+        season: Int,
+        episode: Int,
+        seasonOf: (SeasonEntry) -> Int?,
+        offsetOf: (SeasonEntry) -> Int?,
+    ): List<SeasonEntry> {
+        val matching = entries
+            .filter { seasonOf(it) == season }
+            .filter { (offsetOf(it) ?: 0) < episode }
+
+        val maxOffset = matching.maxOfOrNull { offsetOf(it) ?: 0 } ?: return emptyList()
+
+        return matching.filter { (offsetOf(it) ?: 0) == maxOffset }
     }
 
     private fun resolveBySeason(
@@ -254,12 +316,16 @@ internal class AnimeIdIndex(
         seasonOf: (SeasonEntry) -> Int?,
         offsetOf: (SeasonEntry) -> Int?,
     ): MyAnimeListEpisode? {
-        val match = entries
-            .filter { seasonOf(it) == season }
-            .filter { (offsetOf(it) ?: 0) < episode }
-            .maxByOrNull { offsetOf(it) ?: 0 }
-            ?: return null
+        val match = matchesAtHighestOffset(
+            entries = entries,
+            season = season,
+            episode = episode,
+            seasonOf = seasonOf,
+            offsetOf = offsetOf,
+        ).firstOrNull() ?: return null
+
         val offset = offsetOf(match) ?: 0
+
         return MyAnimeListEpisode(
             myAnimeListId = match.myAnimeListId,
             episodeNumber = episode - offset,

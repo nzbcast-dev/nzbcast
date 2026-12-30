@@ -10,8 +10,8 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * Fetches community-timed intro, recap, and outro spans from IntroDB by IMDb id. Never fails playback: network errors
- * or timeouts return an empty list.
+ * Fetches community-timed intro, recap, and outro spans from IntroDB by IMDb id. Never fails playback: returns an
+ * empty list when no segments exist, or null on network errors or timeouts so callers can avoid redundant retries.
  */
 internal class IntroDbClient(
     private val http: HttpClient,
@@ -27,7 +27,7 @@ internal class IntroDbClient(
     suspend fun segments(
         imdbId: String,
         target: PlayTarget,
-    ): List<MediaSegment> {
+    ): List<MediaSegment>? {
         val key = CacheKey(
             imdbId = imdbId,
             target = target,
@@ -37,7 +37,7 @@ internal class IntroDbClient(
         val fetched = fetch(
             imdbId = imdbId,
             target = target,
-        ) ?: return emptyList()
+        ) ?: return null
 
         cache[key] = fetched
         return fetched

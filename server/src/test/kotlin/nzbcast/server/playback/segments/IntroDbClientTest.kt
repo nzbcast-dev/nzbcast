@@ -14,6 +14,7 @@ import nzbcast.api.MediaSegmentKind
 import nzbcast.shared.playback.PlayTarget
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class IntroDbClientTest {
     @Test
@@ -68,7 +69,7 @@ class IntroDbClientTest {
     }
 
     @Test
-    fun `sends is_movie for movies and returns empty on failure`() = runTest {
+    fun `sends is_movie for movies and returns null on server failure`() = runTest {
         var sawMovieFlag = false
         val client = IntroDbClient(
             HttpClient(
@@ -84,7 +85,27 @@ class IntroDbClientTest {
             target = PlayTarget.Movie(tmdbId = 99),
         )
 
-        assertEquals(emptyList(), segments)
+        assertNull(segments)
         assertEquals(true, sawMovieFlag)
+    }
+
+    @Test
+    fun `returns empty list on not found`() = runTest {
+        val client = IntroDbClient(
+            HttpClient(
+                MockEngine { respondError(HttpStatusCode.NotFound) },
+            ),
+        )
+
+        val segments = client.segments(
+            imdbId = "tt7654321",
+            target = PlayTarget.Episode(
+                tmdbId = 10,
+                season = 1,
+                episode = 1,
+            ),
+        )
+
+        assertEquals(emptyList(), segments)
     }
 }

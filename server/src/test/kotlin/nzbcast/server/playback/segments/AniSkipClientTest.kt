@@ -20,54 +20,56 @@ class AniSkipClientTest {
     fun `maps TMDB show to MyAnimeList id by season and parses op and ed skip times`() = runTest {
         var listCalls = 0
         var skipCalls = 0
-        val client = AniSkipClient(
-            HttpClient(
-                MockEngine { request ->
-                    when (request.url.host) {
-                        "raw.githubusercontent.com" -> {
-                            listCalls++
-                            respond(
-                                content = """
-                                    [
-                                      {
-                                        "mal_id": 1001,
-                                        "type": "TV",
-                                        "themoviedb_id": {"tv": 500},
-                                        "season": {"tmdb": 1, "tvdb": 1}
-                                      },
-                                      {
-                                        "mal_id": 2002,
-                                        "type": "TV",
-                                        "themoviedb_id": {"tv": 500},
-                                        "season": {"tmdb": 2, "tvdb": 2}
-                                      }
-                                    ]
-                                """.trimIndent(),
-                                status = HttpStatusCode.OK,
-                                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
-                            )
-                        }
-                        "api.aniskip.com" -> {
-                            skipCalls++
-                            assertEquals("/v2/skip-times/2002/3", request.url.encodedPath)
-                            respond(
-                                content = """
-                                    {
-                                      "found": true,
-                                      "results": [
-                                        {"skipType": "op", "interval": {"startTime": 30.0, "endTime": 120.0}},
-                                        {"skipType": "ed", "interval": {"startTime": 1330.0, "endTime": 1420.0}}
-                                      ]
-                                    }
-                                """.trimIndent(),
-                                status = HttpStatusCode.OK,
-                                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
-                            )
-                        }
-                        else -> respondError(HttpStatusCode.NotFound)
+        val http = HttpClient(
+            MockEngine { request ->
+                when (request.url.host) {
+                    "raw.githubusercontent.com" -> {
+                        listCalls++
+                        respond(
+                            content = """
+                                [
+                                  {
+                                    "mal_id": 1001,
+                                    "type": "TV",
+                                    "themoviedb_id": {"tv": 500},
+                                    "season": {"tmdb": 1, "tvdb": 1}
+                                  },
+                                  {
+                                    "mal_id": 2002,
+                                    "type": "TV",
+                                    "themoviedb_id": {"tv": 500},
+                                    "season": {"tmdb": 2, "tvdb": 2}
+                                  }
+                                ]
+                            """.trimIndent(),
+                            status = HttpStatusCode.OK,
+                            headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                        )
                     }
-                },
-            ),
+                    "api.aniskip.com" -> {
+                        skipCalls++
+                        assertEquals("/v2/skip-times/2002/3", request.url.encodedPath)
+                        respond(
+                            content = """
+                                {
+                                  "found": true,
+                                  "results": [
+                                    {"skipType": "op", "interval": {"startTime": 30.0, "endTime": 120.0}},
+                                    {"skipType": "ed", "interval": {"startTime": 1330.0, "endTime": 1420.0}}
+                                  ]
+                                }
+                            """.trimIndent(),
+                            status = HttpStatusCode.OK,
+                            headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                        )
+                    }
+                    else -> respondError(HttpStatusCode.NotFound)
+                }
+            },
+        )
+        val client = AniSkipClient(
+            http = http,
+            animeIdIndex = AnimeIdIndex(http),
         )
         val episode = PlayTarget.Episode(
             tmdbId = 500,
@@ -98,20 +100,22 @@ class AniSkipClientTest {
 
     @Test
     fun `returns empty when season exceeds mapped MyAnimeList entries`() = runTest {
+        val http = HttpClient(
+            MockEngine {
+                respond(
+                    content = """
+                        [
+                          {"mal_id": 1001, "type": "TV", "themoviedb_id": {"tv": 500}, "season": {"tmdb": 1}}
+                        ]
+                    """.trimIndent(),
+                    status = HttpStatusCode.OK,
+                    headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                )
+            },
+        )
         val client = AniSkipClient(
-            HttpClient(
-                MockEngine {
-                    respond(
-                        content = """
-                            [
-                              {"mal_id": 1001, "type": "TV", "themoviedb_id": {"tv": 500}, "season": {"tmdb": 1}}
-                            ]
-                        """.trimIndent(),
-                        status = HttpStatusCode.OK,
-                        headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
-                    )
-                },
-            ),
+            http = http,
+            animeIdIndex = AnimeIdIndex(http),
         )
 
         val segments = client.segments(
