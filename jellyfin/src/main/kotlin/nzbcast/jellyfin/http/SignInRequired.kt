@@ -1,5 +1,6 @@
 package nzbcast.jellyfin.http
 
+import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.http.Headers
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
@@ -16,6 +17,8 @@ import nzbcast.api.NzbCore
 import nzbcast.jellyfin.itemRef
 import nzbcast.jellyfin.playTarget
 import nzbcast.shared.playback.PlayTarget
+
+private val logger = KotlinLogging.logger {}
 
 // What a client needs before it has signed in: finding the server, its users and branding, and signing in. Images
 // too, which clients load without a token, as Jellyfin serves them; and the socket, which carries only keep-alives.
@@ -87,7 +90,9 @@ internal fun Route.signInRequired(
                 }
 
                 val reason = if (token == null) "no token" else "a token from an old sign-in"
-                println("Jellyfin request refused, $reason: ${call.request.httpMethod.value} ${call.request.path()}")
+                logger.warn {
+                    "Jellyfin request refused, $reason: ${call.request.httpMethod.value} ${call.request.path()}"
+                }
                 call.respond(HttpStatusCode.Unauthorized)
             }
         },

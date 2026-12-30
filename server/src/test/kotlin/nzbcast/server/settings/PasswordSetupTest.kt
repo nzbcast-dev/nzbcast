@@ -37,7 +37,7 @@ class PasswordSetupTest {
         application {
             configureServer(
                 dependencies = org.koin.dsl.module {
-                    single { LogBuffer(file = createTempDirectory().resolve("server.log")) }
+                    single { LogBuffer() }
                 },
                 settings = settings,
                 access = Access(

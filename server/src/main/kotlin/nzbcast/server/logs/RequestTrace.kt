@@ -1,5 +1,7 @@
 package nzbcast.server.logs
 
+import io.github.oshai.kotlinlogging.KMarkerFactory
+import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.server.application.Application
 import io.ktor.server.application.createApplicationPlugin
 import io.ktor.server.application.hooks.ResponseSent
@@ -11,6 +13,8 @@ import io.ktor.util.AttributeKey
 import nzbcast.api.redactUri
 import nzbcast.server.settings.ROUTE_LOGS
 
+private val logger = KotlinLogging.logger {}
+private val HTTP_MARKER = KMarkerFactory.getMarker(HTTP_MARKER_NAME)
 private const val PLUGIN_NAME = "RequestTrace"
 private const val NANOS_PER_MILLISECOND = 1_000_000L
 private const val UNKNOWN_STATUS = "-"
@@ -28,7 +32,11 @@ private val IGNORED_TRACE_PATHS = setOf(
  */
 fun Application.traceRequests(
     enabled: () -> Boolean = { true },
-    log: (String) -> Unit = ::println,
+    log: (String) -> Unit = { line ->
+        logger.atInfo(marker = HTTP_MARKER) {
+            message = line
+        }
+    },
 ) {
     install(
         createApplicationPlugin(name = PLUGIN_NAME) {

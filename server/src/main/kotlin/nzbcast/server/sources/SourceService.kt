@@ -4,6 +4,7 @@ import com.github.benmanes.caffeine.cache.Caffeine
 import com.sksamuel.aedile.core.asCache
 import com.sksamuel.aedile.core.expireAfterAccess
 import com.sksamuel.aedile.core.expireAfterWrite
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -23,6 +24,7 @@ import java.time.ZonedDateTime
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 
+private val logger = KotlinLogging.logger {}
 private val SEARCH_CACHE_TTL = 10.minutes
 private const val MAX_SEARCH_CACHE_ENTRIES = 512L
 private val ITEMS_BY_ID_TTL = 24.hours
@@ -150,7 +152,7 @@ class SourceService(
         } catch (exception: CancellationException) {
             throw exception
         } catch (exception: Exception) {
-            println("TMDB episode groups failed for ${show.name}: ${exception.message}")
+            logger.error { "TMDB episode groups failed for ${show.name}: ${exception.message}" }
             null
         }
     }
@@ -256,7 +258,9 @@ class SourceService(
                 emptyList()
             }
             val rounds = (bySeason + byAbsoluteNumber).runTogether()
-            rounds.forEach { round -> round.exceptionOrNull()?.let { println("Episode search failed: ${it.message}") } }
+            rounds.forEach { round ->
+                round.exceptionOrNull()?.let { logger.error { "Episode search failed: ${it.message}" } }
+            }
             mergeResults(rounds)
         }
     }
@@ -283,7 +287,7 @@ class SourceService(
             .map { indexer -> suspend { search(indexer) } }
             .runTogether()
         results.forEachIndexed { index, result ->
-            result.exceptionOrNull()?.let { println("Indexer ${index + 1} failed: ${it.message}") }
+            result.exceptionOrNull()?.let { logger.error { "Indexer ${index + 1} failed: ${it.message}" } }
         }
         return mergeResults(results)
     }

@@ -1,5 +1,6 @@
 package nzbcast.jellyfin.playback
 
+import io.github.oshai.kotlinlogging.KotlinLogging
 import nzbcast.api.MediaChapter
 import nzbcast.api.NzbCore
 import nzbcast.api.Outcome
@@ -22,6 +23,7 @@ import nzbcast.shared.playback.PlayRequest
 import nzbcast.shared.playback.PlayResult
 import nzbcast.shared.playback.PlayTarget
 
+private val logger = KotlinLogging.logger {}
 private const val MAX_REJECTED_RELEASES = 5
 private const val MAX_DETAIL_SOURCES = 5
 private const val MAX_EXPOSED_SOURCES = 15
@@ -233,7 +235,9 @@ internal class PlaybackCoordinator(
 
             if (rejected == MAX_REJECTED_RELEASES) break
             if (media != null) {
-                println("Stream ${active.streamId} lacks the audio or subtitle language wanted; trying another")
+                logger.warn {
+                    "Stream ${active.streamId} lacks the audio or subtitle language wanted; trying another"
+                }
             }
 
             active = replace(

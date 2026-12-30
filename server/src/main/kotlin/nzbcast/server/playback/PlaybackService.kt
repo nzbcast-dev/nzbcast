@@ -18,6 +18,7 @@ import io.github.carterhudson.usenet.OpenResult
 import io.github.carterhudson.usenet.UsenetClient
 import io.github.carterhudson.usenet.UsenetFile
 import io.github.carterhudson.usenet.ktor.StreamRegistry
+import io.github.oshai.kotlinlogging.KotlinLogging
 import nzbcast.shared.playback.PlayRequest
 import nzbcast.server.PlaybackTuning
 import nzbcast.server.UpstreamService
@@ -31,6 +32,7 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
+private val logger = KotlinLogging.logger {}
 private const val MAX_ATTEMPTS = 20
 
 /** Releases [PlaybackService.check] opens at most: each one fetched can count against an indexer's daily limit. */
@@ -68,7 +70,7 @@ class PlaybackService(
         val ranked = when (val outcome = sources.sources(request.target)) {
             is Outcome.Ok -> outcome.value
             is Outcome.Unavailable -> {
-                println("Could not find releases: ${outcome.service}: ${outcome.reason}")
+                logger.error { "Could not find releases: ${outcome.service}: ${outcome.reason}" }
                 return PlayResult.Failed(PlayFailure.Unreachable(outcome.service))
             }
         }
@@ -94,7 +96,7 @@ class PlaybackService(
         if (playing != null) {
             val [source, file] = playing
             val streamUrl = "$streamBaseUrl/stream/${streams.register(file)}"
-            println("Playing ${source.releaseName}")
+            logger.info { "Playing ${source.releaseName}" }
             unavailable.clear(request.target)
             val currentLanguages = languages()
             val audioCodes = currentLanguages.audioCodes(sources.originalLanguage(request.target))
@@ -165,7 +167,7 @@ class PlaybackService(
         val nzb = Nzb.parse(sources.nzb(item))
         // An indexer at its limit answers with an error in place of the NZB, which says nothing about the release.
         if (nzb.files.isEmpty()) {
-            println("Release ${source.releaseName} could not be fetched from the indexer: no files in its NZB")
+            logger.error { "Release ${source.releaseName} could not be fetched from the indexer: no files in its NZB" }
             return Outcome.Unavailable(
                 service = UpstreamService.INDEXER,
                 reason = "No files in the NZB",
@@ -175,7 +177,7 @@ class PlaybackService(
             is OpenResult.Ready -> Outcome.Ok(opened.file)
             is OpenResult.Dead -> {
                 sources.markFailed(source.id)
-                println("Release ${source.releaseName} is dead: ${opened.reason.description(usenetServers)}")
+                logger.error { "Release ${source.releaseName} is dead: ${opened.reason.description(usenetServers)}" }
                 Outcome.Unavailable(
                     service = DEAD_RELEASE,
                     reason = opened.reason.description(usenetServers),
@@ -183,7 +185,7 @@ class PlaybackService(
             }
             is OpenResult.Unavailable -> {
                 val reason = opened.cause.redactedMessage()
-                println("Release ${source.releaseName} could not open: $reason")
+                logger.error { "Release ${source.releaseName} could not open: $reason" }
                 Outcome.Unavailable(
                     service = UpstreamService.USENET,
                     reason = reason,
@@ -194,7 +196,7 @@ class PlaybackService(
         throw exception
     } catch (exception: Exception) {
         val reason = exception.redactedMessage()
-        println("Release ${source.releaseName} could not be fetched from the indexer: $reason")
+        logger.error { "Release ${source.releaseName} could not be fetched from the indexer: $reason" }
         Outcome.Unavailable(
             service = UpstreamService.INDEXER,
             reason = reason,

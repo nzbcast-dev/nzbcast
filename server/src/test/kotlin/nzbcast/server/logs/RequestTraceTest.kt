@@ -1,11 +1,15 @@
 package nzbcast.server.logs
 
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
 import io.ktor.client.request.get
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.response.respond
 import io.ktor.server.routing.get
 import io.ktor.server.testing.testApplication
 import nzbcast.api.redactUri
+import org.slf4j.LoggerFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -83,5 +87,30 @@ class RequestTraceTest {
         toggle.enabled = false
         client.get("/ping")
         assertEquals(2, lines.size)
+    }
+
+    @Test
+    fun `default request trace logs with the HTTP marker`() {
+        val logger = LoggerFactory.getLogger("nzbcast.server.logs.RequestTrace") as Logger
+        val appender = ListAppender<ILoggingEvent>().apply { start() }
+        logger.addAppender(appender)
+        try {
+            testApplication {
+                application {
+                    traceRequests()
+                }
+                routing {
+                    get("/ping") { call.respond(HttpStatusCode.OK) }
+                }
+                client.get("/ping")
+            }
+        } finally {
+            logger.detachAppender(appender)
+            appender.stop()
+        }
+
+        val event = appender.list.single()
+        assertEquals(LogLevel.HTTP, event.toLogLevel())
+        assertTrue(event.formattedMessage.startsWith("HTTP 200 GET /ping ("))
     }
 }

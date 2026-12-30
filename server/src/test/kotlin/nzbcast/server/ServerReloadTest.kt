@@ -24,7 +24,7 @@ class ServerReloadTest {
         val stopping = AtomicBoolean(false)
         val activeReload = AtomicReference<CompletableDeferred<Unit>?>(null)
         val reloaded = CompletableDeferred<Unit>()
-        val logs = LogBuffer(dir.resolve("server.log"))
+        val logs = LogBuffer()
         val env = mapOf(
             "NZBCAST_CONFIG_DIR" to dir.toString(),
             "NZBCAST_DATA_DIR" to dir.toString(),
@@ -46,7 +46,7 @@ class ServerReloadTest {
         thread.start()
 
         try {
-            assertEquals("unconfigured", awaitGet(port, "/health"))
+            assertEquals("unconfigured", awaitHealth(port))
 
             envFile.writeText(
                 listOf(
@@ -59,7 +59,7 @@ class ServerReloadTest {
             activeReload.get()?.complete(Unit)
             reloaded.getBlocking(timeoutMillis = 10_000)
 
-            assertEquals("ok", awaitGet(port, "/health"))
+            assertEquals("ok", awaitHealth(port))
         } finally {
             stopping.set(true)
             activeReload.get()?.complete(Unit)
@@ -68,14 +68,11 @@ class ServerReloadTest {
         assertTrue(!thread.isAlive, "server loop should exit cleanly when stopping is set")
     }
 
-    private fun awaitGet(
-        port: Int,
-        path: String,
-    ): String {
+    private fun awaitHealth(port: Int): String {
         val deadline = System.currentTimeMillis() + 10_000
         while (true) {
             try {
-                val connection = URI("http://127.0.0.1:$port$path").toURL().openConnection() as HttpURLConnection
+                val connection = URI("http://127.0.0.1:$port/health").toURL().openConnection() as HttpURLConnection
                 connection.connectTimeout = 500
                 connection.readTimeout = 500
                 return connection.inputStream.bufferedReader().use { it.readText() }

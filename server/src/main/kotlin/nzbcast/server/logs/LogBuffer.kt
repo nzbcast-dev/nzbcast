@@ -1,38 +1,28 @@
 package nzbcast.server.logs
 
-import nzbcast.server.createOwnerOnlyFile
-import nzbcast.server.restrictToOwner
-import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.StandardCopyOption
-import java.nio.file.StandardOpenOption
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import kotlin.io.path.exists
-import kotlin.io.path.fileSize
 import kotlin.io.path.readLines
 
 /**
- * The server's recent log lines, kept in memory for the Logs page and written to a rolling [file]: past
- * [maxFileBytes] it becomes [file].1, replacing the one before, so at most two files' worth stays on disk. A start
- * reads both back, so a restart (as saving settings does) keeps the lines that led up to it.
+ * The server's recent log lines kept in memory for the `/logs` page. On startup [loadFrom] seeds the buffer from
+ * existing log files so restarts and settings reloads keep recent history; [onClear] lets the caller clear backing
+ * files when `/logs` is cleared.
  */
 class LogBuffer(
-    private val file: Path,
     internal val capacity: Int = 2000,
-    private val maxFileBytes: Long = 1_000_000,
     private val clock: () -> LocalTime = LocalTime::now,
+    private val onClear: () -> Unit = {},
 ) {
     private val lines = ArrayDeque<LogLine>()
     private var nextSeq = 0L
 
-    init {
-        Files.createDirectories(file.parent)
-        // Older servers made these readable by everyone.
-        listOf(rolled(), file)
-            .filter { it.exists() }
-            .forEach(::restrictToOwner)
-        listOf(rolled(), file)
+    /** Loads up to [capacity] trailing lines from [files] in order. */
+    @Synchronized
+    fun loadFrom(files: List<Path>) {
+        files
             .filter { it.exists() }
             .flatMap { it.readLines() }
             .takeLast(capacity)
@@ -42,32 +32,24 @@ class LogBuffer(
     @Synchronized
     fun add(
         text: String,
-        level: LogLevel = classifyLogLevel(text),
+        level: LogLevel = LogLevel.INFO,
+        time: String = clock().format(LOG_TIME_FORMAT),
     ) {
-        val time = clock().format(TIME)
-        val safe = text.redacted()
-
         remember(
             time = time,
             level = level,
-            text = safe,
+            text = text.redacted(),
         )
-        if (file.exists() && file.fileSize() > maxFileBytes) {
-            Files.move(file, rolled(), StandardCopyOption.REPLACE_EXISTING)
-        }
-        if (!file.exists()) createOwnerOnlyFile(file)
-        Files.writeString(file, "$time\t${level.name}\t$safe\n", StandardOpenOption.APPEND)
     }
 
     /**
-     * Forgets every line, in memory and on disk. Numbering goes on, so a viewer asking after its last line gets only
-     * new ones.
+     * Forgets every line in memory and invokes [onClear]. Numbering goes on, so a viewer asking after its last line
+     * gets only new ones.
      */
     @Synchronized
     fun clear() {
         lines.clear()
-        Files.deleteIfExists(file)
-        Files.deleteIfExists(rolled())
+        onClear()
     }
 
     /**
@@ -82,7 +64,7 @@ class LogBuffer(
         if (firstTab < 0) {
             remember(
                 time = "",
-                level = classifyLogLevel(stored),
+                level = LogLevel.INFO,
                 text = stored,
             )
             return
@@ -104,7 +86,7 @@ class LogBuffer(
         } else {
             null
         }
-        val level = parsedLevel ?: classifyLogLevel(rest)
+        val level = parsedLevel ?: LogLevel.INFO
         val text = if (parsedLevel != null) rest.substring(secondTab + 1) else rest
 
         remember(
@@ -129,24 +111,6 @@ class LogBuffer(
         )
         if (lines.size > capacity) lines.removeFirst()
     }
-
-    private fun rolled(): Path = file.resolveSibling("${file.fileName}.1")
 }
 
-private val TIME = DateTimeFormatter.ofPattern("HH:mm:ss")
-
-private const val SECRET_NAME = "api_?key|token|pass(?:word)?|pw"
-
-/** A quoted secret, as in a client's `Token="..."` header or a JSON body's `"Pw":"..."`. */
-private val QUOTED_SECRET = Regex("""(?i)($SECRET_NAME)(="|"\s*:\s*")[^"]*""")
-
-/** A secret in a URL or a message, such as an indexer's ?apikey=... or USENET_PASS=... */
-private val PLAIN_SECRET = Regex("""(?i)($SECRET_NAME)=[^"&\s]+""")
-
-/** The line with its keys, tokens and passwords hidden. */
-internal fun String.redacted(): String = this
-    .replace(QUOTED_SECRET) { "${it.groupValues[1]}${it.groupValues[2]}***" }
-    .replace(PLAIN_SECRET) { "${it.groupValues[1]}=***" }
-
-/** The error's message (or class name if missing) with keys, tokens and passwords hidden. */
-internal fun Throwable.redactedMessage(): String = (message ?: this::class.simpleName.orEmpty()).redacted()
+internal val LOG_TIME_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm:ss")

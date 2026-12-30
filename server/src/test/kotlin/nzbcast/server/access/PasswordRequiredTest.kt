@@ -14,7 +14,6 @@ import nzbcast.server.configureServer
 import nzbcast.server.logs.LogBuffer
 import org.koin.dsl.module
 import java.util.Base64
-import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -25,7 +24,7 @@ class PasswordRequiredTest {
         application {
             configureServer(
                 dependencies = module {
-                    single { LogBuffer(file = createTempDirectory().resolve("server.log")) }
+                    single { LogBuffer() }
                 },
                 settings = settings,
                 access = Access(
@@ -58,7 +57,7 @@ class PasswordRequiredTest {
         application {
             configureServer(
                 dependencies = module {
-                    single { LogBuffer(file = createTempDirectory().resolve("server.log")) }
+                    single { LogBuffer() }
                 },
                 settings = settings,
                 access = Access(

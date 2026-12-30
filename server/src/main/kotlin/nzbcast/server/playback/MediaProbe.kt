@@ -4,6 +4,7 @@ import com.github.benmanes.caffeine.cache.Caffeine
 import com.sksamuel.aedile.core.asCache
 import com.sksamuel.aedile.core.expireAfterAccess
 import io.github.carterhudson.usenet.ktor.StreamRegistry
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -22,6 +23,7 @@ import java.io.IOException
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 
+private val logger = KotlinLogging.logger {}
 private const val MAX_PROBED_STREAMS = 256L
 private val PROBE_CACHE_TTL = 2.hours
 
@@ -71,7 +73,7 @@ class MediaProbe internal constructor(
                 } catch (exception: CancellationException) {
                     throw exception
                 } catch (exception: IOException) {
-                    println("ffprobe failed: ${exception.message}")
+                    logger.error { "ffprobe failed: ${exception.message}" }
                     null
                 }
             }.await()

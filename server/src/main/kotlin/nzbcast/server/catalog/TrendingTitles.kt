@@ -1,5 +1,6 @@
 package nzbcast.server.catalog
 
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -17,6 +18,7 @@ import java.time.Duration
 import java.time.Instant
 import kotlin.time.toKotlinDuration
 
+private val logger = KotlinLogging.logger {}
 private const val MAX_TITLES = 20
 
 /** TMDB pages of 20 read, at most, to find [MAX_TITLES] in the region. Few trending shows are anime. */
@@ -103,7 +105,7 @@ class TrendingTitles(
                 } catch (exception: CancellationException) {
                     throw exception
                 } catch (exception: Exception) {
-                    println("Trending refresh failed ($list): ${exception.redactedMessage()}")
+                    logger.error { "Trending refresh failed ($list): ${exception.redactedMessage()}" }
                 }
             }
         }
@@ -207,7 +209,7 @@ class TrendingTitles(
     } catch (exception: CancellationException) {
         throw exception
     } catch (exception: Exception) {
-        println("TMDB watch providers failed for ${title.name}: ${exception.message}")
+        logger.error { "TMDB watch providers failed for ${title.name}: ${exception.message}" }
         null
     }
 }

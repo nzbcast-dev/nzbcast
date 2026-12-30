@@ -23,6 +23,7 @@ dependencies {
     implementation(libs.ktor.server.websockets)
     implementation(libs.serialization.json)
     implementation(libs.caffeine)
+    implementation(libs.kotlin.logging)
     testImplementation(kotlin("test"))
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.ktor.server.test.host)

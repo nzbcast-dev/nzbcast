@@ -1,5 +1,6 @@
 package nzbcast.jellyfin.browse.images
 
+import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
@@ -22,6 +23,7 @@ import nzbcast.jellyfin.http.query
 import nzbcast.jellyfin.items.images.ImageType
 import nzbcast.jellyfin.items.images.sizedFor
 
+private val logger = KotlinLogging.logger {}
 private const val IMAGE_CACHE_CONTROL = "public, max-age=86400"
 
 /** Pictures of items, proxied from TMDB in the size asked for so clients that drop 302 redirects still load them. */
@@ -53,7 +55,7 @@ internal class ImageRoutes(
             signedIn = signedIn,
         ) ?: run {
             val method = request.httpMethod.value
-            println("Jellyfin image missing: $method ${redactUri(request.uri)} (signedIn=$signedIn)")
+            logger.warn { "Jellyfin image missing: $method ${redactUri(request.uri)} (signedIn=$signedIn)" }
             return respond(HttpStatusCode.NotFound)
         }
 

@@ -2,8 +2,11 @@ package nzbcast.server.playback
 
 import io.github.carterhudson.usenet.NntpServer
 import io.github.carterhudson.usenet.UsenetClient
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.minutes
+
+private val logger = KotlinLogging.logger {}
 
 /** Logs, each minute that any were used, how many articles the block accounts supplied, so the Logs page shows it. */
 suspend fun reportBlockUsage(
@@ -16,7 +19,7 @@ suspend fun reportBlockUsage(
         val now = client.articlesFromFallbacks()
         val added = now.zip(reported) { total, before -> total - before }
         reported = now
-        if (added.sum() > 0) println(blockUsageLine(blocks = blocks, added = added))
+        if (added.sum() > 0) logger.info { blockUsageLine(blocks = blocks, added = added) }
     }
 }
 

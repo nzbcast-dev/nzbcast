@@ -1,5 +1,6 @@
 package nzbcast.jellyfin
 
+import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.request.httpMethod
 import io.ktor.server.request.path
@@ -23,6 +24,8 @@ import nzbcast.jellyfin.playback.PlaybackSessions
 import nzbcast.jellyfin.system.SocketRoutes
 import nzbcast.jellyfin.system.SystemRoutes
 import nzbcast.jellyfin.userdata.UserDataRoutes
+
+private val logger = KotlinLogging.logger {}
 
 private val IGNORED_UNANSWERED_PATHS = setOf("/favicon.ico", "/robots.txt")
 
@@ -82,7 +85,7 @@ private fun Route.unansweredFallback() {
         handle {
             if (shouldLogUnanswered(call.request.path())) {
                 val method = call.request.httpMethod.value
-                println("Jellyfin API not answered: $method ${redactUri(call.request.uri)}")
+                logger.warn { "Jellyfin API not answered: $method ${redactUri(call.request.uri)}" }
             }
             call.respond(HttpStatusCode.NotFound)
         }

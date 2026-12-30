@@ -1,5 +1,6 @@
 package nzbcast.server.playback
 
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import nzbcast.server.catalog.tmdb.TmdbClient
@@ -12,6 +13,8 @@ import nzbcast.shared.catalog.TitleSummary
 import nzbcast.shared.catalog.TrendingList
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
+
+private val logger = KotlinLogging.logger {}
 
 /** Leaves the services to viewers opening their apps after a restart. */
 private val START_DELAY = 1.minutes
@@ -49,7 +52,7 @@ class PlayabilityCheck(
             checked += title.tmdbId
 
             val playability = logFailure(title.name) { playability(title) } ?: Playability.UNKNOWN
-            println("Checked that ${title.name} plays: $playability")
+            logger.info { "Checked that ${title.name} plays: $playability" }
 
             // Unknown keeps the last answer.
             if (playability != Playability.UNKNOWN) {
@@ -108,7 +111,7 @@ class PlayabilityCheck(
     } catch (exception: CancellationException) {
         throw exception
     } catch (exception: Exception) {
-        println("Could not check that $what plays: ${exception.redactedMessage()}")
+        logger.error { "Could not check that $what plays: ${exception.redactedMessage()}" }
         null
     }
 }

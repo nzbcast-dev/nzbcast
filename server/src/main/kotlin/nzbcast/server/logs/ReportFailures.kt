@@ -1,5 +1,6 @@
 package nzbcast.server.logs
 
+import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.Application
 import io.ktor.server.application.install
@@ -16,7 +17,9 @@ import nzbcast.api.redactUri
 import java.util.Collections
 import java.util.IdentityHashMap
 
-/** Prints each request that fails on the server's side, with its stack trace, so it reaches the log. */
+private val logger = KotlinLogging.logger {}
+
+/** Logs each request that fails on the server's side, with its stack trace. */
 fun Application.reportFailures() {
     install(StatusPages) {
         exception<Throwable> { call, cause ->
@@ -27,8 +30,7 @@ fun Application.reportFailures() {
             // Ktor's own answers stay, such as 400 for a body that does not parse; only server faults are logged.
             val status = defaultExceptionStatusCode(cause) ?: HttpStatusCode.InternalServerError
             if (status == HttpStatusCode.InternalServerError) {
-                System.err.println("${call.request.httpMethod.value} ${redactUri(call.request.uri)} failed")
-                cause.printStackTrace()
+                logger.error(cause) { "${call.request.httpMethod.value} ${redactUri(call.request.uri)} failed" }
             }
             // A stream may already be under way, with its status sent.
             if (!call.response.isCommitted) call.respond(status, status.description)

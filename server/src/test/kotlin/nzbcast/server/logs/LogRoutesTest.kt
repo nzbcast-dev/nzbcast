@@ -15,7 +15,6 @@ import io.ktor.server.application.install
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.routing.routing
 import io.ktor.server.testing.testApplication
-import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -24,7 +23,7 @@ import kotlin.test.assertTrue
 class LogRoutesTest {
     @Test
     fun `GET logs renders HTML viewer for browsers and JSON for API and polling callers`() = testApplication {
-        val buffer = LogBuffer(file = createTempDirectory().resolve("server.log"))
+        val buffer = LogBuffer()
         buffer.add("Server started")
         buffer.add("Playing <Episode 1>")
 
@@ -84,7 +83,7 @@ class LogRoutesTest {
 
     @Test
     fun `GET logs txt serves downloadable plain text and DELETE clears the buffer`() = testApplication {
-        val buffer = LogBuffer(file = createTempDirectory().resolve("server.log"))
+        val buffer = LogBuffer()
         buffer.add("Line one")
 
         application {
@@ -119,7 +118,7 @@ class LogRoutesTest {
 
     @Test
     fun `POST logs request-logging toggles runtime request tracing and blocks cross-site calls`() = testApplication {
-        val buffer = LogBuffer(file = createTempDirectory().resolve("server.log"))
+        val buffer = LogBuffer()
         val toggle = RequestTraceToggle(initial = false)
 
         application {

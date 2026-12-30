@@ -1,5 +1,6 @@
 package nzbcast.server
 
+import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.server.cio.CIO
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.routing.Route
@@ -13,7 +14,7 @@ import nzbcast.api.NzbCore
 import nzbcast.server.access.Access
 import nzbcast.server.access.readOrCreateSecret
 import nzbcast.server.logs.LogBuffer
-import nzbcast.server.logs.captureOutput
+import nzbcast.server.logs.configureLogging
 import org.koin.core.module.Module
 import org.koin.dsl.module
 import java.io.Closeable
@@ -25,8 +26,7 @@ import java.util.concurrent.atomic.AtomicReference
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-private const val SLF4J_VERBOSITY_PROP = "slf4j.internal.verbosity"
-private const val SLF4J_ERROR_LEVEL = "ERROR"
+private val logger = KotlinLogging.logger {}
 private const val SHUTDOWN_THREAD_NAME = "nzbcast-shutdown"
 
 /** The server's own probes reach its streams on loopback, so the port is fixed here rather than by the frontend. */
@@ -47,12 +47,11 @@ fun runNzbcast(
     frontendModules: List<Module> = emptyList(),
     frontend: Route.(NzbCore) -> Unit,
 ) {
-    // Ktor and Exposed write to SLF4J, which has no backend here; failed requests reach the log through
-    // StatusPages instead. This hides SLF4J's warning that it drops everything.
-    System.setProperty(SLF4J_VERBOSITY_PROP, SLF4J_ERROR_LEVEL)
     val firstSettings = Settings.fromEnvironment()
-    val logs = LogBuffer(firstSettings.libraryFile.resolveSibling(LOG_FILE_NAME))
-    captureOutput(logs)
+    val logging = configureLogging(firstSettings.libraryFile.resolveSibling(LOG_FILE_NAME))
+    Thread.setDefaultUncaughtExceptionHandler { thread, failure ->
+        logger.error(failure) { "Uncaught exception on ${thread.name}" }
+    }
     val stopping = AtomicBoolean(false)
     val stopped = CountDownLatch(1)
     val activeReload = AtomicReference<CompletableDeferred<Unit>?>(null)
@@ -68,14 +67,18 @@ fun runNzbcast(
     try {
         runServerLoop(
             initialSettings = firstSettings,
-            logs = logs,
+            logs = logging.logs,
             stopping = stopping,
             activeReload = activeReload,
             port = SERVER_PORT,
             frontendModules = frontendModules,
             frontend = frontend,
         )
+    } catch (failure: Throwable) {
+        logger.error(failure) { "Server stopped unexpectedly" }
+        throw failure
     } finally {
+        logging.close()
         stopped.countDown()
         try {
             Runtime.getRuntime().removeShutdownHook(shutdownHook)
@@ -146,7 +149,7 @@ internal fun runServerLoop(
             }
         }
         if (!stopping.get()) {
-            println("Reloading settings")
+            logger.info { "Reloading settings" }
             settings = reloadSettings()
         }
     }

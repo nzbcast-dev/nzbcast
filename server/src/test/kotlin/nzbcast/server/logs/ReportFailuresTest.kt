@@ -1,5 +1,8 @@
 package nzbcast.server.logs
 
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
 import io.ktor.client.request.get
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.plugins.BadRequestException
@@ -12,9 +15,8 @@ import io.ktor.utils.io.ClosedByteChannelException
 import io.ktor.utils.io.ClosedWriteChannelException
 import io.ktor.utils.io.writeFully
 import kotlinx.coroutines.CancellationException
-import java.io.ByteArrayOutputStream
+import org.slf4j.LoggerFactory
 import java.io.IOException
-import java.io.PrintStream
 import java.net.SocketException
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -24,9 +26,9 @@ import kotlin.test.assertTrue
 class ReportFailuresTest {
     @Test
     fun `server faults log and answer 500 while bad requests, cancellations, and committed disconnects stay quiet`() {
-        val printed = ByteArrayOutputStream()
-        val original = System.err
-        System.setErr(PrintStream(printed, true))
+        val logger = LoggerFactory.getLogger("nzbcast.server.logs.ReportFailures") as Logger
+        val appender = ListAppender<ILoggingEvent>().apply { start() }
+        logger.addAppender(appender)
         try {
             testApplication {
                 application {
@@ -70,9 +72,15 @@ class ReportFailuresTest {
                 val _ = runCatching { client.get("/committed-reset") }
             }
         } finally {
-            System.setErr(original)
+            logger.detachAppender(appender)
+            appender.stop()
         }
-        val log = printed.toString()
+        val log = appender.list.joinToString("\n") { event ->
+            buildString {
+                append(event.formattedMessage)
+                event.throwableProxy?.let { append('\n').append(it.message) }
+            }
+        }
         assertTrue("GET /broken failed" in log)
         assertTrue("the database is gone" in log)
         assertTrue("GET /upstream-reset failed" in log)

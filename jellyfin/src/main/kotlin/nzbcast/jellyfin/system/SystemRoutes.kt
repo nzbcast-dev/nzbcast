@@ -1,5 +1,6 @@
 package nzbcast.jellyfin.system
 
+import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
@@ -25,6 +26,7 @@ import nzbcast.jellyfin.system.user.UserDto
 import nzbcast.jellyfin.system.user.toPlaybackPreferences
 import nzbcast.jellyfin.system.user.withPlaybackPreferences
 
+private val logger = KotlinLogging.logger {}
 private const val DEFAULT_DEVICE_ID = "nzbcast"
 
 /**
@@ -65,7 +67,7 @@ internal class SystemRoutes(private val core: NzbCore) {
 
             if (token == null) {
                 // The length only, never the password, so a client sending something else shows in the log.
-                println("Jellyfin sign-in refused: wrong password, ${password.length} characters")
+                logger.warn { "Jellyfin sign-in refused: wrong password, ${password.length} characters" }
                 return@jellyfinPost call.respond(HttpStatusCode.Unauthorized)
             }
 
