@@ -46,6 +46,7 @@ internal fun HTML.settingsPage(
     dataDir: String,
     maintenance: MaintenanceState,
     logs: LogsPanelState?,
+    phoneSettingsUrl: String?,
 ) {
     fun scalar(key: String): String =
         submittedForm?.get(key) ?: savedValues[key].orEmpty()
@@ -109,6 +110,9 @@ internal fun HTML.settingsPage(
                         blockUsage = blockUsage,
                         maintenance = maintenance,
                     )
+                    if (phoneSettingsUrl != null) {
+                        qrCodeCard(settingsUrl = phoneSettingsUrl)
+                    }
                 }
                 main(SettingsHtml.Css.SETTINGS_CONTENT) {
                     form(

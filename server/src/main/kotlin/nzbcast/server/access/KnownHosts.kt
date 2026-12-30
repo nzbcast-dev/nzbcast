@@ -6,11 +6,11 @@ import io.ktor.server.application.Application
 import io.ktor.server.application.createApplicationPlugin
 import io.ktor.server.application.install
 import io.ktor.server.response.respondText
+import nzbcast.server.settings.LOCAL_DOMAIN_SUFFIX
+import nzbcast.server.settings.LOOPBACK_NAME
 import nzbcast.server.settings.form.isIpv6Address
+import nzbcast.server.settings.machineHostName
 import org.apache.commons.validator.routines.InetAddressValidator
-import java.net.InetAddress
-import kotlin.io.path.Path
-import kotlin.io.path.readText
 
 /**
  * Refuses requests whose Host header names something other than this server: an IP address, localhost, the
@@ -18,7 +18,7 @@ import kotlin.io.path.readText
  * server (DNS rebinding) would otherwise reach it from a browser on the LAN, and pass the same-origin checks.
  */
 internal fun Application.knownHostsOnly(extraNames: List<String>) {
-    val names = machineNames() + "localhost" + extraNames
+    val names = machineNames() + LOOPBACK_NAME + extraNames
     install(
         createApplicationPlugin("KnownHostsOnly") {
             onCall { call ->
@@ -52,16 +52,10 @@ private fun isBracketedIpv6Host(host: String): Boolean =
 
 /** The machine's name, as Avahi publishes it with .local; none when it cannot be read. */
 private fun machineNames(): Set<String> {
-    // Linux has it without a DNS lookup; elsewhere, as on a Mac while developing, Java looks it up.
-    val name = runCatching { Path("/proc/sys/kernel/hostname").readText() }
-        .recoverCatching { InetAddress.getLocalHost().hostName }
-        .getOrNull()
-        ?.trim()
-        ?.lowercase()
-        ?.takeIf { it.isNotEmpty() }
-        ?: return emptySet()
-    val short = name.substringBefore('.')
-    return setOf(name, short, "$short.local")
+    val name = machineHostName() ?: return emptySet()
+    val shortName = name.substringBefore('.')
+
+    return setOf(name, shortName, "$shortName$LOCAL_DOMAIN_SUFFIX")
 }
 
 /** A bracketed address, as a Host header has it, with an optional port. */

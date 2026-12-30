@@ -39,6 +39,9 @@ internal object SettingsHtml {
         const val TELEMETRY_SUB = "telemetry-sub"
         const val STATUS_DOT = "status-dot"
         const val STATUS_DOT_ERROR = "$STATUS_DOT is-error"
+        const val QR_CARD = "$TELEMETRY_CARD qr-card"
+        const val QR_FRAME = "qr-frame"
+        const val QR_URL = "qr-url"
         const val SETTINGS_LAYOUT = "settings-layout"
         const val SETTINGS_SIDEBAR = "settings-sidebar"
         const val SETTINGS_CONTENT = "settings-content"
@@ -110,6 +113,7 @@ internal object SettingsHtml {
         const val STATUS = "status"
         const val ALERT = "alert"
         const val GROUP = "group"
+        const val IMG = "img"
     }
 
     object Attr {

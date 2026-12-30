@@ -27,6 +27,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.html.html
+import kotlinx.html.stream.appendHTML
 import nzbcast.server.Settings
 import nzbcast.server.access.Access
 import nzbcast.server.configureServer
@@ -41,6 +43,8 @@ import nzbcast.server.logs.LogBuffer
 import nzbcast.server.logs.LogLevel
 import nzbcast.server.playback.BlockUsageTracker
 import nzbcast.server.settings.form.SettingsValidator
+import nzbcast.server.settings.page.MaintenanceState
+import nzbcast.server.settings.page.settingsPage
 import nzbcast.server.sources.testDatabase
 import nzbcast.shared.catalog.MediaType
 import nzbcast.shared.playback.PlayTarget
@@ -1303,6 +1307,103 @@ class SettingsPageTest {
             assertTrue("""href="#logs" class="rail-link" data-rail-link="logs"""" in invalidBody)
             assertTrue("""<section class="settings-card" id="logs">""" in invalidBody)
         }
+    }
+
+    @Test
+    fun `renders a phone QR code card for a LAN host in the settings sidebar`() = testSettingsApplication(
+        environmentContent = "NZBCAST_PASSWORD=hunter2\n",
+    ) { _ ->
+        val page = client.get("/settings") {
+            basicAuth(
+                username = "me",
+                password = "hunter2",
+            )
+            header(
+                key = HttpHeaders.Host,
+                value = "192.168.1.42:8700",
+            )
+        }.bodyAsText()
+        assertTrue("""class="telemetry-card qr-card"""" in page)
+        assertTrue("Open on phone" in page)
+        assertTrue("""<div class="qr-url">http://192.168.1.42:8700/settings</div>""" in page)
+        assertTrue("""role="img" aria-label="QR code for http://192.168.1.42:8700/settings"""" in page)
+    }
+
+    @Test
+    fun `renders a phone QR code card for a bracketed IPv6 host without a port`() = testSettingsApplication(
+        environmentContent = "NZBCAST_PASSWORD=hunter2\n",
+    ) { _ ->
+        val page = client.get("/settings") {
+            basicAuth(
+                username = "me",
+                password = "hunter2",
+            )
+            header(
+                key = HttpHeaders.Host,
+                value = "[fd00::10]",
+            )
+        }.bodyAsText()
+        assertTrue("""<div class="qr-url">http://[fd00::10]/settings</div>""" in page)
+    }
+
+    @Test
+    fun `keeps the phone QR code card when re-rendering invalid settings`() = testSettingsApplication(
+        environmentContent = "NZBCAST_PASSWORD=hunter2\n",
+    ) { _ ->
+        val invalidPost = client.submitForm(
+            url = "/settings",
+            formParameters = formParameters(listOf("NZBCAST_PROBE_TIMEOUT_SECONDS" to "999")),
+        ) {
+            basicAuth(
+                username = "me",
+                password = "hunter2",
+            )
+            header(
+                key = HttpHeaders.Host,
+                value = "192.168.1.42:8700",
+            )
+            header(
+                key = HttpHeaders.Origin,
+                value = "http://192.168.1.42:8700",
+            )
+        }
+        assertEquals(HttpStatusCode.BadRequest, invalidPost.status)
+        val invalidBody = invalidPost.bodyAsText()
+        assertTrue("""<div class="qr-url">http://192.168.1.42:8700/settings</div>""" in invalidBody)
+    }
+
+    @Test
+    fun `omits the phone QR code card when no reachable URL is provided`() {
+        val html = buildString {
+            appendHTML().html {
+                settingsPage(
+                    savedValues = emptyMap(),
+                    submittedForm = null,
+                    indexers = emptyList(),
+                    blocks = emptyList(),
+                    validation = null,
+                    savedBanner = false,
+                    indexerStatuses = emptyMap(),
+                    blockUsage = emptyMap(),
+                    missing = emptyList(),
+                    hasPassword = true,
+                    configDir = "/config",
+                    dataDir = "/data",
+                    maintenance = MaintenanceState(
+                        failedReleaseCount = 0L,
+                        unavailableTitleCount = 0L,
+                        hiddenPlayabilityCount = 0L,
+                        releaseGroups = emptyList(),
+                        clampReleaseGroups = true,
+                        canDownloadBackup = false,
+                        failureTtlDays = 7,
+                    ),
+                    logs = null,
+                    phoneSettingsUrl = null,
+                )
+            }
+        }
+        assertFalse("""class="telemetry-card qr-card"""" in html)
     }
 
     private fun testSettingsApplication(

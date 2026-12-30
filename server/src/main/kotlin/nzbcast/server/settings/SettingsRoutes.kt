@@ -5,6 +5,7 @@ import io.ktor.http.ContentDisposition
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.ApplicationCall
 import io.ktor.server.html.respondHtml
 import io.ktor.server.request.receiveParameters
 import io.ktor.server.response.header
@@ -123,6 +124,7 @@ class SettingsRoutes(
                 )
             }
             val maintenance = maintenanceState()
+            val phoneSettingsUrl = call.resolvePhoneSettingsUrl()
 
             call.respondHtml {
                 settingsPage(
@@ -140,6 +142,7 @@ class SettingsRoutes(
                     dataDir = resolvedParent(settings.libraryFile),
                     maintenance = maintenance,
                     logs = logsPanelState(),
+                    phoneSettingsUrl = phoneSettingsUrl,
                 )
             }
         }
@@ -258,6 +261,7 @@ class SettingsRoutes(
             )
             if (!validation.isValid) {
                 val maintenance = maintenanceState()
+                val phoneSettingsUrl = call.resolvePhoneSettingsUrl()
                 val blockUsageBySlot = blockUsageForRows(
                     blocks = validation.blocks,
                     savedValues = savedValues,
@@ -278,6 +282,7 @@ class SettingsRoutes(
                         dataDir = resolvedParent(settings.libraryFile),
                         maintenance = maintenance,
                         logs = logsPanelState(),
+                        phoneSettingsUrl = phoneSettingsUrl,
                     )
                 }
             }
@@ -293,6 +298,23 @@ class SettingsRoutes(
             )
             restart()
             call.respondRedirect(ROUTE_SETTINGS_SAVED)
+        }
+    }
+
+    private suspend fun ApplicationCall.resolvePhoneSettingsUrl(): String? {
+        val requestHost = request.headers[HttpHeaders.Host]
+        val scheme = resolveRequestScheme(
+            forwardedProto = request.headers[HttpHeaders.XForwardedProto],
+            localScheme = request.local.scheme,
+        )
+
+        return withContext(Dispatchers.IO) {
+            resolvePhoneSettingsUrl(
+                requestHost = requestHost,
+                scheme = scheme,
+                configuredHostNames = settings.hostNames,
+                inContainer = isRunningInContainer(),
+            )
         }
     }
 
