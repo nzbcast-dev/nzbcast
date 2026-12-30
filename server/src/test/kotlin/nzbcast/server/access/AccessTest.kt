@@ -1,5 +1,6 @@
 package nzbcast.server.access
 
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.currentTime
@@ -66,6 +67,7 @@ class AccessTest {
     }
 
     @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
     fun `wrong guesses made at once are answered one a second`() = runTest {
         val answers = List(3) { async { access.signIn("guess") } }.awaitAll()
         assertEquals(listOf(null, null, null), answers)
