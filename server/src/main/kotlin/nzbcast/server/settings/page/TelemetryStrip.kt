@@ -1,11 +1,14 @@
 package nzbcast.server.settings.page
 
+import kotlinx.html.ButtonType
 import kotlinx.html.FlowContent
+import kotlinx.html.button
 import kotlinx.html.div
 import kotlinx.html.id
 import kotlinx.html.span
 import nzbcast.server.playback.BlockUsageSnapshot
 import nzbcast.server.playback.formatBlockBytes
+import nzbcast.server.settings.ROUTE_RESET_FAILED
 import nzbcast.server.settings.form.BlockFormRow
 import nzbcast.server.settings.form.IndexerFormRow
 import nzbcast.server.sources.IndexerStatus
@@ -34,6 +37,11 @@ internal fun FlowContent.telemetryStrip(
         SettingsHtml.Css.STATUS_DOT
     } else {
         SettingsHtml.Css.STATUS_DOT_ERROR
+    }
+    val statusValueClass = if (isReady && !savedBanner) {
+        SettingsHtml.Css.TELEMETRY_VALUE_OK
+    } else {
+        SettingsHtml.Css.TELEMETRY_VALUE
     }
     val enabledIndexers = indexers.count { (val enabled, val url) -> enabled && url.isNotBlank() }
     val failedIndexers = indexerStatuses.values.count { it is IndexerStatus.Failed }
@@ -81,6 +89,7 @@ internal fun FlowContent.telemetryStrip(
             value = statusValue,
             sub = statusSub,
             dotClass = statusDot,
+            valueClass = statusValueClass,
         )
         telemetryCard(
             label = "Indexers",
@@ -96,13 +105,41 @@ internal fun FlowContent.telemetryStrip(
             dotId = SettingsHtml.Id.TELEMETRY_BLOCK_DOT,
             subId = SettingsHtml.Id.TELEMETRY_BLOCK_SUB,
         )
-        telemetryCard(
-            label = "Failed / hidden",
-            value = "$totalMarked marked",
-            sub = markedSub,
-            valueId = SettingsHtml.Id.TELEMETRY_FAILED_VALUE,
-            subId = SettingsHtml.Id.TELEMETRY_FAILED_SUB,
+        failedTelemetryCard(
+            totalMarked = totalMarked,
+            markedSub = markedSub,
         )
+    }
+}
+
+private fun FlowContent.failedTelemetryCard(
+    totalMarked: Long,
+    markedSub: String,
+) {
+    div(SettingsHtml.Css.TELEMETRY_CARD_ROW) {
+        div(SettingsHtml.Css.TELEMETRY_CARD_BODY) {
+            div(SettingsHtml.Css.TELEMETRY_LABEL) {
+                span { +"Failed / hidden" }
+            }
+            div(SettingsHtml.Css.TELEMETRY_VALUE) {
+                id = SettingsHtml.Id.TELEMETRY_FAILED_VALUE
+                +"$totalMarked marked"
+            }
+            div(SettingsHtml.Css.TELEMETRY_SUB) {
+                id = SettingsHtml.Id.TELEMETRY_FAILED_SUB
+                +markedSub
+            }
+        }
+        button(
+            classes = SettingsHtml.Css.BUTTON_SECONDARY,
+            type = ButtonType.button,
+        ) {
+            id = SettingsHtml.Id.QUICK_RESET_FAILED
+            attributes[SettingsHtml.Attr.DATA_RESET_FAILED] = ROUTE_RESET_FAILED
+            attributes[SettingsHtml.Attr.ARIA_LABEL] = "Clear failed, unavailable, and hidden titles"
+            disabled = totalMarked == 0L
+            +"Clear"
+        }
     }
 }
 
@@ -112,7 +149,7 @@ private fun FlowContent.telemetryCard(
     sub: String,
     dotClass: String? = null,
     dotId: String? = null,
-    valueId: String? = null,
+    valueClass: String = SettingsHtml.Css.TELEMETRY_VALUE,
     subId: String? = null,
 ) {
     div(SettingsHtml.Css.TELEMETRY_CARD) {
@@ -125,8 +162,7 @@ private fun FlowContent.telemetryCard(
                 }
             }
         }
-        div(SettingsHtml.Css.TELEMETRY_VALUE) {
-            valueId?.let { id = it }
+        div(valueClass) {
             +value
         }
         div(SettingsHtml.Css.TELEMETRY_SUB) {

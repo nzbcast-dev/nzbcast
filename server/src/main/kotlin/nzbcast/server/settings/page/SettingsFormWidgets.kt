@@ -39,6 +39,7 @@ internal fun FlowContent.settingsCard(
     section: SettingsSection,
     title: String,
     description: String,
+    badge: String? = null,
     content: FlowContent.() -> Unit,
 ) {
     section(SettingsHtml.Css.SETTINGS_CARD) {
@@ -48,6 +49,7 @@ internal fun FlowContent.settingsCard(
                 h2 { +title }
                 p(SettingsHtml.Css.MUTED) { +description }
             }
+            badge?.let { span(SettingsHtml.Css.RAIL_BADGE) { +it } }
         }
         content()
     }
@@ -295,6 +297,27 @@ internal fun FlowContent.checkboxField(
             span { +label }
         }
         hint?.let { span(SettingsHtml.Css.HINT) { +it } }
+    }
+}
+
+internal fun FlowContent.checkboxCardField(
+    name: String,
+    label: String,
+    checked: Boolean,
+    hint: String? = null,
+) {
+    label(SettingsHtml.Css.CHECKBOX_CARD) {
+        htmlFor = name
+        hiddenInput(name = name) { value = SettingsHtml.Doc.BOOL_FALSE }
+        checkBoxInput(name = name) {
+            id = name
+            value = SettingsHtml.Doc.BOOL_TRUE
+            this.checked = checked
+        }
+        span(SettingsHtml.Css.CHECKBOX_CARD_BODY) {
+            span { +label }
+            hint?.let { span(SettingsHtml.Css.HINT) { +it } }
+        }
     }
 }
 

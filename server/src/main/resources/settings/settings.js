@@ -817,58 +817,82 @@
     return count === 1 ? ('1 ' + singular) : (count + ' ' + singular + 's');
   }
 
-  function bindResetFailedButton() {
-    const button = document.querySelector('[data-reset-failed]');
-    if (!button) return;
-    button.addEventListener('click', function () {
-      const endpoint = button.dataset.resetFailed || endpoints.resetFailed;
-      const counts = document.getElementById('failed-counts');
-      const status = document.getElementById('reset-failed-status');
-      button.disabled = true;
-      if (status) {
-        status.className = 'test-result';
-        status.textContent = 'Clearing...';
-      }
-      fetch(endpoint, { method: 'POST', cache: 'no-store' })
-        .then(function (response) {
-          if (!response.ok) throw new Error('HTTP ' + response.status);
-          return response.json();
-        })
-        .then(
-          /** @param {ResetFailedResult} data */
-          function (data) {
-          const failedCount = data.failedCount || 0;
-          const unavailableCount = data.unavailableCount || 0;
-          const hiddenCount = data.hiddenPlayabilityCount || 0;
-          if (counts) {
-            counts.textContent =
-              formatCount(failedCount, 'failed release') + ', ' +
-              formatCount(unavailableCount, 'unavailable title') + ', ' +
-              formatCount(hiddenCount, 'hidden title');
-          }
-          const telemetryValue = document.getElementById('telemetry-failed-value');
-          if (telemetryValue) {
-            telemetryValue.textContent = (failedCount + unavailableCount + hiddenCount) + ' marked';
-          }
-          const telemetrySub = document.getElementById('telemetry-failed-sub');
-          if (telemetrySub) {
-            telemetrySub.textContent =
-              failedCount + ' failed, ' + unavailableCount + ' unavailable, ' + hiddenCount + ' hidden';
-          }
-          if (status) {
-            status.className = 'test-result ok';
-            status.textContent = 'Cleared.';
-          }
-        })
-        .catch(function () {
-          if (status) {
-            status.className = 'test-result fail';
-            status.textContent = 'Could not clear failed releases.';
-          }
-        })
-        .finally(function () {
-          button.disabled = false;
-        });
+  /**
+   * @param {ResetFailedResult} data
+   * @returns {number}
+   */
+  function renderResetFailed(data) {
+    const failedCount = data.failedCount || 0;
+    const unavailableCount = data.unavailableCount || 0;
+    const hiddenCount = data.hiddenPlayabilityCount || 0;
+    const totalMarked = failedCount + unavailableCount + hiddenCount;
+
+    const counts = document.getElementById('failed-counts');
+    if (counts) {
+      counts.textContent =
+        formatCount(failedCount, 'failed release') + ', ' +
+        formatCount(unavailableCount, 'unavailable title') + ', ' +
+        formatCount(hiddenCount, 'hidden title');
+    }
+
+    const telemetryValue = document.getElementById('telemetry-failed-value');
+    if (telemetryValue) {
+      telemetryValue.textContent = totalMarked + ' marked';
+    }
+
+    const telemetrySub = document.getElementById('telemetry-failed-sub');
+    if (telemetrySub) {
+      telemetrySub.textContent =
+        failedCount + ' failed, ' + unavailableCount + ' unavailable, ' + hiddenCount + ' hidden';
+    }
+
+    return totalMarked;
+  }
+
+  function bindResetFailedButtons() {
+    const buttons = Array.prototype.slice.call(document.querySelectorAll('[data-reset-failed]'));
+    buttons.forEach(function (button) {
+      button.addEventListener('click', function () {
+        const endpoint = button.dataset.resetFailed || endpoints.resetFailed;
+        const status = document.getElementById('reset-failed-status');
+        const quickButton = document.getElementById('quick-reset-failed');
+        const telemetrySub = document.getElementById('telemetry-failed-sub');
+        const priorDisabled = buttons.map(function (resetButton) { return resetButton.disabled; });
+
+        buttons.forEach(function (resetButton) { resetButton.disabled = true; });
+        if (status) {
+          status.className = 'test-result';
+          status.textContent = 'Clearing...';
+        }
+
+        fetch(endpoint, { method: 'POST', cache: 'no-store' })
+          .then(function (response) {
+            if (!response.ok) throw new Error('HTTP ' + response.status);
+            return response.json();
+          })
+          .then(function (data) {
+            const totalMarked = renderResetFailed(data);
+            buttons.forEach(function (resetButton) {
+              resetButton.disabled = resetButton === quickButton && totalMarked === 0;
+            });
+            if (status) {
+              status.className = 'test-result ok';
+              status.textContent = 'Cleared.';
+            }
+          })
+          .catch(function () {
+            buttons.forEach(function (resetButton, index) {
+              resetButton.disabled = priorDisabled[index];
+            });
+            if (status) {
+              status.className = 'test-result fail';
+              status.textContent = 'Could not clear failed releases.';
+            }
+            if (button === quickButton && telemetrySub) {
+              telemetrySub.textContent = 'Could not clear failed releases.';
+            }
+          });
+      });
     });
   }
 
@@ -981,7 +1005,7 @@
   }
 
   bindHealthButtons();
-  bindResetFailedButton();
+  bindResetFailedButtons();
   bindReleaseGroupClearButtons();
   bindResetBlockUsageButtons();
 

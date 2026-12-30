@@ -289,6 +289,15 @@ class SettingsPageTest {
                 "NZBCAST_SERVER_NAME",
                 "NZBCAST_LOG_REQUESTS",
                 "data-reset-failed=\"/settings/reset-failed\"",
+                "class=\"rail-group-label\"",
+                "Configuration",
+                "Live Operations",
+                "class=\"settings-sidebar\"",
+                "class=\"telemetry-card telemetry-card-row\"",
+                "id=\"quick-reset-failed\"",
+                "class=\"automation-grid\"",
+                "class=\"checkbox-card\"",
+                "Advanced tuning (5)",
             ).forEach { expected ->
                 assertTrue(
                     actual = expected in page,
@@ -1199,12 +1208,50 @@ class SettingsPageTest {
             assertEquals(HttpStatusCode.BadRequest, response.status)
             assertTrue(
                 actual = Regex(
-                    """<details class="sub-group" open="open">\s*<summary>\s*<h3>Advanced tuning</h3>\s*</summary>""",
+                    """<details class="sub-group" open="open">\s*<summary>\s*""" +
+                        """<h3>Advanced tuning \(\d+\)</h3>\s*</summary>""",
                 ).containsMatchIn(body),
                 message = "Expected Advanced tuning sub-group to be expanded on tuning validation error",
             )
             assertTrue("Probe timeout must be a whole number from 30 to 300." in body)
         }
+
+    @Test
+    fun `telemetry quick clear button is disabled when nothing is marked and enabled when items are marked`() {
+        val database = testDatabase()
+        val failedReleases = FailedReleaseStore(database)
+
+        testSettingsApplication(
+            environmentContent = "NZBCAST_PASSWORD=hunter2\n",
+            failedReleases = failedReleases,
+        ) { _ ->
+            val disabledQuickClear = Regex("""<button[^>]*id="quick-reset-failed"[^>]*disabled="disabled"""")
+            val emptyPage = client.get("/settings") {
+                basicAuth(
+                    username = "me",
+                    password = "hunter2",
+                )
+            }.bodyAsText()
+            assertTrue(
+                actual = disabledQuickClear.containsMatchIn(emptyPage),
+                message = "Expected quick clear button to be disabled when no items are marked",
+            )
+
+            failedReleases.markFailed("dead-release")
+
+            val markedPage = client.get("/settings") {
+                basicAuth(
+                    username = "me",
+                    password = "hunter2",
+                )
+            }.bodyAsText()
+            assertTrue("id=\"quick-reset-failed\"" in markedPage)
+            assertFalse(
+                actual = disabledQuickClear.containsMatchIn(markedPage),
+                message = "Expected quick clear button to be enabled when items are marked",
+            )
+        }
+    }
 
     @Test
     fun `settings page integrates live logs section and jump-rail entry`() {

@@ -3,6 +3,7 @@ package nzbcast.server.settings.page
 import io.ktor.http.Parameters
 import kotlinx.html.FormMethod
 import kotlinx.html.HTML
+import kotlinx.html.aside
 import kotlinx.html.body
 import kotlinx.html.div
 import kotlinx.html.footer
@@ -92,21 +93,23 @@ internal fun HTML.settingsPage(
                     +"Please fix the highlighted settings before saving."
                 }
             }
-            telemetryStrip(
-                missing = missing,
-                savedBanner = savedBanner,
-                indexers = indexers,
-                indexerStatuses = indexerStatuses,
-                blocks = blocks,
-                blockUsage = blockUsage,
-                maintenance = maintenance,
-            )
             div(SettingsHtml.Css.SETTINGS_LAYOUT) {
-                jumpRail(
-                    activeSection = activeSection,
-                    validation = validation,
-                    showLogs = logs != null,
-                )
+                aside(SettingsHtml.Css.SETTINGS_SIDEBAR) {
+                    jumpRail(
+                        activeSection = activeSection,
+                        validation = validation,
+                        showLogs = logs != null,
+                    )
+                    telemetryStrip(
+                        missing = missing,
+                        savedBanner = savedBanner,
+                        indexers = indexers,
+                        indexerStatuses = indexerStatuses,
+                        blocks = blocks,
+                        blockUsage = blockUsage,
+                        maintenance = maintenance,
+                    )
+                }
                 main(SettingsHtml.Css.SETTINGS_CONTENT) {
                     form(
                         action = ROUTE_SETTINGS,

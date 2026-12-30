@@ -3,6 +3,8 @@ package nzbcast.server.settings.page
 import io.ktor.http.Parameters
 import kotlinx.html.FlowContent
 import kotlinx.html.div
+import kotlinx.html.h3
+import kotlinx.html.p
 import nzbcast.server.parseEnabled
 import nzbcast.server.settings.AUDIO_LANGUAGE_CHOICES
 import nzbcast.server.settings.CODEC_PREFERENCE_CHOICES
@@ -43,6 +45,8 @@ import nzbcast.server.sources.HdrPreference
 import nzbcast.server.sources.MaxQuality
 import nzbcast.server.sources.RemuxPreference
 
+private const val TUNING_FIRST_ROW_FIELDS = 3
+
 internal fun FlowContent.playbackPanel(
     savedValues: Map<String, String>,
     submittedForm: Parameters?,
@@ -75,53 +79,46 @@ internal fun FlowContent.playbackPanel(
         title = "Playback & Ranking",
         description = "Audio and subtitle defaults, release selection order, automation helpers, and tuning.",
     ) {
-        subGroup(
-            title = "Languages",
-            description = "Audio preference also picks releases dubbed in that language. Subtitles show whenever " +
-                "the audio is in another language.",
-            open = true,
-        ) {
-            div(SettingsHtml.Css.FIELDS) {
-                selectField(
-                    name = KEY_NZBCAST_LANGUAGE,
-                    label = "Audio",
-                    selectedValue = scalar(KEY_NZBCAST_LANGUAGE),
-                    choices = AUDIO_LANGUAGE_CHOICES,
-                    columns = 3,
-                    errors = validation?.errorsForField(KEY_NZBCAST_LANGUAGE).orEmpty(),
-                )
-                selectField(
-                    name = KEY_NZBCAST_SUBTITLE_LANGUAGE,
-                    label = "Subtitles in",
-                    selectedValue = scalar(KEY_NZBCAST_SUBTITLE_LANGUAGE),
-                    choices = SUBTITLE_LANGUAGE_CHOICES,
-                    columns = 3,
-                    errors = validation?.errorsForField(KEY_NZBCAST_SUBTITLE_LANGUAGE).orEmpty(),
-                )
-                selectField(
-                    name = KEY_NZBCAST_SUBTITLES,
-                    label = "Show subtitles",
-                    selectedValue = scalar(KEY_NZBCAST_SUBTITLES),
-                    choices = SUBTITLE_MODE_CHOICES,
-                    columns = 3,
-                    errors = validation?.errorsForField(KEY_NZBCAST_SUBTITLES).orEmpty(),
-                )
-                checkboxField(
-                    name = KEY_NZBCAST_PREFER_HEARING_IMPAIRED,
-                    label = "Prefer hearing-impaired (SDH/CC) subtitles",
-                    checked = preferHearingImpaired,
-                    hint = "Pick SDH or closed-caption tracks ahead of standard dialogue subtitles when available.",
-                )
-            }
+        div(SettingsHtml.Css.FIELDS) {
+            selectField(
+                name = KEY_NZBCAST_LANGUAGE,
+                label = "Audio",
+                selectedValue = scalar(KEY_NZBCAST_LANGUAGE),
+                choices = AUDIO_LANGUAGE_CHOICES,
+                columns = 2,
+                errors = validation?.errorsForField(KEY_NZBCAST_LANGUAGE).orEmpty(),
+            )
+            selectField(
+                name = KEY_NZBCAST_SUBTITLE_LANGUAGE,
+                label = "Subtitles in",
+                selectedValue = scalar(KEY_NZBCAST_SUBTITLE_LANGUAGE),
+                choices = SUBTITLE_LANGUAGE_CHOICES,
+                columns = 2,
+                errors = validation?.errorsForField(KEY_NZBCAST_SUBTITLE_LANGUAGE).orEmpty(),
+            )
+            selectField(
+                name = KEY_NZBCAST_SUBTITLES,
+                label = "Show subtitles",
+                selectedValue = scalar(KEY_NZBCAST_SUBTITLES),
+                choices = SUBTITLE_MODE_CHOICES,
+                columns = 2,
+                errors = validation?.errorsForField(KEY_NZBCAST_SUBTITLES).orEmpty(),
+            )
+            checkboxField(
+                name = KEY_NZBCAST_PREFER_HEARING_IMPAIRED,
+                label = "Prefer hearing-impaired (SDH/CC) subtitles",
+                checked = preferHearingImpaired,
+                hint = "Pick SDH or closed-caption tracks ahead of standard dialogue subtitles when available.",
+            )
         }
 
-        subGroup(
-            title = "Release Ranking",
-            description = "Releases are ordered by resolution, then size and age caps, HDR, REMUX, codec, and " +
-                "preferred groups. Releases over a cap rank below others of the same resolution. Blocked groups are " +
-                "skipped.",
-            open = true,
-        ) {
+        div(SettingsHtml.Css.SUBSECTION) {
+            h3 { +"Release Ranking" }
+            p(SettingsHtml.Css.MUTED) {
+                +"Releases are ordered by resolution, then size and age caps, HDR, REMUX, codec, and "
+                +"preferred groups. Releases over a cap rank below others of the same resolution. Blocked groups are "
+                +"skipped."
+            }
             div(SettingsHtml.Css.FIELDS) {
                 selectField(
                     name = KEY_NZBCAST_MAX_QUALITY,
@@ -198,49 +195,50 @@ internal fun FlowContent.playbackPanel(
             }
         }
 
-        subGroup(
-            title = "Automation & Skipping",
-            description = "Background helpers and intro/outro skip detection during playback.",
-        ) {
-            div(SettingsHtml.Css.FIELDS) {
-                checkboxField(
+        div(SettingsHtml.Css.SUBSECTION) {
+            h3 { +"Automation & Skipping" }
+            p(SettingsHtml.Css.MUTED) {
+                +"Background helpers and intro/outro skip detection during playback."
+            }
+            div(SettingsHtml.Css.AUTOMATION_GRID) {
+                checkboxCardField(
                     name = KEY_NZBCAST_NEXT_EPISODE_AUTO_PLAY,
                     label = "Auto-play next episode",
                     checked = nextEpisodeAutoPlay,
                     hint = "Queue and start the next episode automatically in Jellyfin apps. " +
                         "Synced with client settings.",
                 )
-                checkboxField(
+                checkboxCardField(
                     name = KEY_NZBCAST_HIDE_PLAYED_IN_LATEST,
                     label = "Hide played titles in Latest",
                     checked = hidePlayedInLatest,
                     hint = "Filter already-watched titles out of the Latest row. Synced with client settings.",
                 )
-                checkboxField(
+                checkboxCardField(
                     name = KEY_NZBCAST_PREWARM_NEXT_EPISODE,
                     label = "Pre-warm next episode search",
                     checked = prewarmNextEpisode,
                     hint = "Search indexers for the next episode near the end of playback so auto-play starts faster.",
                 )
-                checkboxField(
+                checkboxCardField(
                     name = KEY_NZBCAST_CLAMP_RELEASE_GROUPS,
                     label = "Keep series on the same release group",
                     checked = clampReleaseGroups,
                     hint = "Prefer releases from the group that played the last finished episode of a show.",
                 )
-                checkboxField(
+                checkboxCardField(
                     name = KEY_NZBCAST_PLAYABILITY_CHECK,
                     label = "Check trending titles for playability in the background",
                     checked = playabilityCheck,
                     hint = "Runs daily to hide dead trending titles. Disable to save indexer API and NZB hits.",
                 )
-                checkboxField(
+                checkboxCardField(
                     name = KEY_NZBCAST_EXTERNAL_SEGMENTS,
                     label = "Look up intro and outro timestamps online",
                     checked = externalSegments,
                     hint = "Query IntroDB and AniSkip when a release lacks named chapter markers.",
                 )
-                checkboxField(
+                checkboxCardField(
                     name = KEY_NZBCAST_FALLBACK_OUTRO,
                     label = "Fall back to last 10% for skip credits",
                     checked = fallbackOutro,
@@ -250,19 +248,20 @@ internal fun FlowContent.playbackPanel(
         }
 
         subGroup(
-            title = "Advanced tuning",
+            title = "Advanced tuning (${TuningSetting.entries.size})",
             description = "Defaults work for most setups. Leave a field blank to use its default.",
             open = hasTuningErrors,
         ) {
             div(SettingsHtml.Css.FIELDS) {
-                for (setting in TuningSetting.entries) {
+                for ([index, setting] in TuningSetting.entries.withIndex()) {
+                    val columns = if (index < TUNING_FIRST_ROW_FIELDS) 2 else 3
                     textField(
                         name = setting.key,
                         label = setting.fieldLabel,
                         value = scalar(setting.key),
                         placeholder = setting.default.toString(),
                         hint = setting.hint,
-                        columns = 3,
+                        columns = columns,
                         numeric = true,
                         errors = validation?.errorsForField(setting.key).orEmpty(),
                     )

@@ -14,10 +14,12 @@ internal fun FlowContent.jumpRail(
 ) {
     nav(SettingsHtml.Css.JUMP_RAIL) {
         attributes[SettingsHtml.Attr.ARIA_LABEL] = "Settings sections"
+        span(SettingsHtml.Css.RAIL_GROUP_LABEL) { +"Configuration" }
         for (section in SettingsSection.entries) {
             if (section == SettingsSection.LOGS && !showLogs) continue
             if (section == SettingsSection.MAINTENANCE) {
                 div(SettingsHtml.Css.RAIL_DIVIDER) {}
+                span(SettingsHtml.Css.RAIL_GROUP_LABEL) { +"Live Operations" }
             }
             val isActive = section == activeSection
             val errorCount = validation?.errorCountForSection(section) ?: 0
@@ -31,7 +33,7 @@ internal fun FlowContent.jumpRail(
                 }
                 span { +section.label }
                 when (section) {
-                    SettingsSection.MAINTENANCE -> span(SettingsHtml.Css.RAIL_BADGE) { +"Instant" }
+                    SettingsSection.MAINTENANCE -> span(SettingsHtml.Css.RAIL_BADGE) { +SettingsHtml.Doc.BADGE_INSTANT }
                     SettingsSection.LOGS -> span(SettingsHtml.Css.RAIL_BADGE) { +"Live" }
                     else -> span(SettingsHtml.Css.RAIL_BADGE_ERROR) {
                         attributes[SettingsHtml.Attr.DATA_RAIL_ERROR] = section.id

@@ -37,6 +37,7 @@ internal fun FlowContent.maintenancePanel(maintenance: MaintenanceState) {
         section = SettingsSection.MAINTENANCE,
         title = "Live Maintenance",
         description = "Instant server actions that run immediately without saving or restarting.",
+        badge = SettingsHtml.Doc.BADGE_INSTANT,
     ) {
         div(SettingsHtml.Css.SUBSECTION) {
             h3 { +"Failed & hidden titles" }
@@ -44,25 +45,25 @@ internal fun FlowContent.maintenancePanel(maintenance: MaintenanceState) {
                 +"Dead releases and unavailable titles expire automatically after $expiryPeriod or when settings "
                 +"are saved. Clear them now to retry newer posts and show hidden trending titles again."
             }
-            div(SettingsHtml.Css.INFO_BOX) {
-                span {
+            div(SettingsHtml.Css.MAINTENANCE_ROW) {
+                span(SettingsHtml.Css.MUTED) {
                     id = SettingsHtml.Id.FAILED_COUNTS
                     +"$failedText, $unavailableText, $hiddenText"
                 }
-            }
-            div(SettingsHtml.Css.TEST_ACTION) {
-                button(
-                    classes = SettingsHtml.Css.BUTTON_SECONDARY,
-                    type = ButtonType.button,
-                ) {
-                    id = SettingsHtml.Id.RESET_FAILED
-                    attributes[SettingsHtml.Attr.DATA_RESET_FAILED] = ROUTE_RESET_FAILED
-                    +"Clear failed, unavailable & hidden"
-                }
-                span(SettingsHtml.Css.TEST_RESULT) {
-                    id = SettingsHtml.Id.RESET_FAILED_STATUS
-                    attributes[SettingsHtml.Attr.ROLE] = SettingsHtml.Role.STATUS
-                    attributes[SettingsHtml.Attr.ARIA_LIVE] = SettingsHtml.Attr.ARIA_LIVE_POLITE
+                div(SettingsHtml.Css.TEST_ROW) {
+                    button(
+                        classes = SettingsHtml.Css.BUTTON_SECONDARY,
+                        type = ButtonType.button,
+                    ) {
+                        id = SettingsHtml.Id.RESET_FAILED
+                        attributes[SettingsHtml.Attr.DATA_RESET_FAILED] = ROUTE_RESET_FAILED
+                        +"Clear failed, unavailable & hidden"
+                    }
+                    span(SettingsHtml.Css.TEST_RESULT) {
+                        id = SettingsHtml.Id.RESET_FAILED_STATUS
+                        attributes[SettingsHtml.Attr.ROLE] = SettingsHtml.Role.STATUS
+                        attributes[SettingsHtml.Attr.ARIA_LIVE] = SettingsHtml.Attr.ARIA_LIVE_POLITE
+                    }
                 }
             }
         }
@@ -119,7 +120,7 @@ private fun FlowContent.releaseGroupLocks(
         }
         div(SettingsHtml.Css.TEST_ACTION) {
             button(
-                classes = SettingsHtml.Css.BUTTON_SECONDARY,
+                classes = SettingsHtml.Css.BUTTON_DANGER,
                 type = ButtonType.button,
             ) {
                 id = SettingsHtml.Id.CLEAR_ALL_RELEASE_GROUPS
@@ -139,10 +140,10 @@ private fun FlowContent.releaseGroupLocks(
 private fun FlowContent.libraryBackup() {
     div(SettingsHtml.Css.SUBSECTION) {
         h3 { +"Library backup" }
-        p(SettingsHtml.Css.MUTED) {
-            +"Download a consistent snapshot of library.db (My List, watch progress, preferences, and locks)."
-        }
-        div(SettingsHtml.Css.TEST_ACTION) {
+        div(SettingsHtml.Css.MAINTENANCE_ROW) {
+            p(SettingsHtml.Css.MUTED) {
+                +"Download a consistent snapshot of library.db (My List, watch progress, preferences, and locks)."
+            }
             a(
                 href = ROUTE_BACKUP,
                 classes = "${SettingsHtml.Css.BUTTON_SECONDARY} ${SettingsHtml.Css.BUTTON_LINK}",
