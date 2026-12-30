@@ -20,12 +20,14 @@ class SignInRequiredTest {
             "/Items/2100000001000000000000000000000/Images/Primary",
             "/Users/6e7a62636173740000000000000000b2/Images/Primary",
             "/UserImage",
+            "/Branding/Splashscreen",
             "/socket",
             "/jellyfin/System/Info/Public",
             "/jellyfin/users/authenticatebyname",
             "/jellyfin/Items/2100000001000000000000000000000/Images/Primary",
             "/jellyfin/Users/6e7a62636173740000000000000000b2/Images/Primary",
             "/jellyfin/UserImage",
+            "/jellyfin/Branding/Splashscreen",
             "/jellyfin/socket",
         ).forEach { assertTrue(isPublicPath(it), it) }
         listOf(

@@ -80,6 +80,10 @@ internal class ClientRoutes(
             )
         }
 
+        // Known and deliberately absent: answered here so they are not logged as unanswered.
+        jellyfinGet(ClientPath.BRANDING_SPLASHSCREEN) { call.respond(HttpStatusCode.NotFound) }
+        jellyfinGet(ClientPath.USER_IMAGE) { call.respond(HttpStatusCode.NotFound) }
+
         jellyfinGet(ClientPath.QUICK_CONNECT_ENABLED) { call.respondText(QUICK_CONNECT_DISABLED) }
 
         jellyfinPost(ClientPath.CAPABILITIES) {

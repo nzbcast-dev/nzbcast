@@ -1,10 +1,17 @@
 package nzbcast.jellyfin.client
 
+import io.ktor.client.request.get
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.response.respond
+import io.ktor.server.routing.route
+import io.ktor.server.routing.routing
+import io.ktor.server.testing.testApplication
 import kotlinx.coroutines.test.runTest
 import nzbcast.jellyfin.FakeCore
 import nzbcast.jellyfin.browse.query.ItemSortBy
 import nzbcast.jellyfin.browse.query.SortOrder
 import nzbcast.jellyfin.http.JellyfinJson
+import nzbcast.jellyfin.http.JellyfinPath
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -180,4 +187,41 @@ class ClientRoutesTest {
                 actual = loaded.customPrefs,
             )
         }
+
+    @Test
+    fun `user image and splashscreen answer 404 instead of reaching the fallback`() = testApplication {
+        val routes = ClientRoutes(
+            core = FakeCore(),
+            capabilities = ClientCapabilitiesStore(),
+        )
+
+        application {
+            routing {
+                routes.mount(this)
+                route(JellyfinPath.CATCH_ALL) {
+                    handle { call.respond(HttpStatusCode.NotImplemented) }
+                }
+            }
+        }
+
+        val paths = listOf(
+            "/UserImage",
+            "/UserImage?userId=abc",
+            "/userimage",
+            "/Branding/Splashscreen",
+            "/branding/splashscreen",
+        )
+        for (path in paths) {
+            assertEquals(
+                expected = HttpStatusCode.NotFound,
+                actual = client.get(path).status,
+                message = "Expected 404 for $path",
+            )
+        }
+
+        assertEquals(
+            expected = HttpStatusCode.NotImplemented,
+            actual = client.get("/DoesNotExist").status,
+        )
+    }
 }

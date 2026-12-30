@@ -1,6 +1,6 @@
 package nzbcast.jellyfin.client
 
-/** Paths clients call that are answered with fixed or empty results. */
+/** Paths clients call that are answered with fixed or empty results, or a deliberate 404. */
 internal object ClientPath {
     const val VIEWS = "/Views"
     const val LOCAL_TRAILERS = "/Items/{itemId}/LocalTrailers"
@@ -27,6 +27,8 @@ internal object ClientPath {
     const val BRANDING_CONFIGURATION = "/Branding/Configuration"
     const val BRANDING_CSS = "/Branding/Css"
     const val BRANDING_CSS_FILE = "/Branding/Css.css"
+    const val BRANDING_SPLASHSCREEN = "/Branding/Splashscreen"
+    const val USER_IMAGE = "/UserImage"
     const val QUICK_CONNECT_ENABLED = "/QuickConnect/Enabled"
     const val CAPABILITIES = "/Sessions/Capabilities"
     const val FULL_CAPABILITIES = "/Sessions/Capabilities/Full"
