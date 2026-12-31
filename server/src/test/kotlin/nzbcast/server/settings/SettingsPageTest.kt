@@ -1359,9 +1359,13 @@ class SettingsPageTest {
         assertTrue("""href="#stats" class="rail-link" data-rail-link="stats"""" in page)
         assertTrue("""<section class="settings-card" id="stats">""" in page)
         assertTrue("""data-stats-url="/settings/stats"""" in page)
-        assertTrue("""id="stats-chart-usenet-line"""" in page)
-        assertTrue("""id="stats-chart-stream-line"""" in page)
-        assertFalse("stats-bar-fill" in page)
+        assertTrue("""id="stats-chart"""" in page)
+        val libraryIndex = page.indexOf("var uPlot=")
+        val firstUseIndex = page.indexOf("new uPlot(")
+        assertTrue(
+            actual = libraryIndex in 0..<firstUseIndex,
+            message = "Expected the chart library to load before the stats script",
+        )
         assertEquals(
             expected = 1,
             actual = "Live Operations".toRegex().findAll(page).count(),
@@ -1383,11 +1387,11 @@ class SettingsPageTest {
             actual = snapshot.playback.openedCount,
         )
         assertEquals(
-            expected = 60,
+            expected = 120,
             actual = snapshot.activity.usenetBytesPerSecond.size,
         )
         assertEquals(
-            expected = 60,
+            expected = 120,
             actual = snapshot.activity.streamBytesPerSecond.size,
         )
 

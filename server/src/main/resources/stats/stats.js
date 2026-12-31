@@ -100,10 +100,29 @@
  * @property {LibraryStats} library
  */
 
+/**
+ * The parts of a uPlot chart used here; the library is in vendor/uplot.
+ * @typedef {object} UPlotChart
+ * @property {number[][]} data
+ * @property {{ idx?: number | null }} cursor
+ * @property {(data: number[][]) => void} setData
+ * @property {(size: { width: number, height: number }) => void} setSize
+ */
+
+/**
+ * @typedef {object} UPlotLibrary
+ * @property {(min: number, max: number, padding: number, extra: boolean) => number[]} rangeNum
+ */
+
+/**
+ * @typedef {object} Sparkline
+ * @property {HTMLElement} element
+ * @property {(history: number[], quotaReached: boolean) => void} update
+ */
+
 (() => {
-  const POLL_MS = 2000;
+  const POLL_MS = 1000;
   const REQUEST_TIMEOUT_MS = 10000;
-  const SVG_NS = 'http://www.w3.org/2000/svg';
   const META_SEPARATOR = ' \u00B7 ';
 
   const SECONDS_PER_MINUTE = 60;
@@ -111,24 +130,26 @@
   const SECONDS_PER_DAY = 86400;
   const MILLIS_PER_SECOND = 1000;
 
-  // Chart geometry and scale must match StatsChartSvg.kt.
-  const MAIN_CHART_WIDTH = 600;
-  const MAIN_CHART_HEIGHT = 128;
-  const MAIN_CHART_PAD_TOP = 6;
-  const MAIN_CHART_PAD_BOTTOM = 4;
-
-  const SPARKLINE_WIDTH = 240;
-  const SPARKLINE_HEIGHT = 36;
-  const SPARKLINE_PAD_TOP = 4;
-  const SPARKLINE_PAD_BOTTOM = 3;
-
-  const IDLE_SCALE_BYTES_PER_SECOND = 1000000;
-  const MIN_ACTIVE_SCALE_BYTES_PER_SECOND = 10000;
+  // The wider step is for phones, where labels every 30 seconds do not fit.
+  const TIME_LABEL_STEPS_SECONDS = [30, 60];
+  const TIME_AXIS_HEIGHT = 24;
+  const SPEED_AXIS_WIDTH = 72;
+  // The last 30 seconds, at one sample a second.
+  const SCALE_SAMPLES = 30;
+  // Keeps a trickle of traffic from filling the whole chart.
+  const MIN_CHART_BYTES_PER_SECOND = 10000;
+  const CHART_HEADROOM = 0.1;
+  // Appended to a six-digit hex color to set its opacity.
+  const AREA_ALPHA_HEX = '2e'; // 18%
+  const GRID_ALPHA_HEX = '73'; // 45%
 
   // Decimal units, matching formatBlockBytes in BlockUsage.kt.
   const KB = 1000;
   const MB = KB * 1000;
   const GB = MB * 1000;
+
+  /** @type {UPlotLibrary & (new (options: object, data: number[][], container: HTMLElement) => UPlotChart)} */
+  const uPlot = window['uPlot'];
 
   const panel = document.getElementById('stats-panel');
   if (!panel) return;
@@ -151,14 +172,25 @@
   const summarySearchSub = document.getElementById('stats-summary-search-sub');
   const chartUsenetRate = document.getElementById('stats-chart-usenet-rate');
   const chartStreamRate = document.getElementById('stats-chart-stream-rate');
-  const chartScale = document.getElementById('stats-chart-scale');
-  const chartUsenetArea = document.getElementById('stats-chart-usenet-area');
-  const chartUsenetLine = document.getElementById('stats-chart-usenet-line');
-  const chartStreamLine = document.getElementById('stats-chart-stream-line');
+  const chartElement = document.getElementById('stats-chart');
   const poolsElement = document.getElementById('stats-pools');
   const streamsElement = document.getElementById('stats-streams');
   const indexersElement = document.getElementById('stats-indexers');
   const libraryElement = document.getElementById('stats-library');
+
+  // A canvas cannot use CSS variables, so read their values.
+  const pageStyle = getComputedStyle(document.documentElement);
+  const colors = {
+    accent: pageStyle.getPropertyValue('--accent').trim(),
+    accentWarm: pageStyle.getPropertyValue('--accent-warm').trim(),
+    error: pageStyle.getPropertyValue('--error').trim(),
+    line: pageStyle.getPropertyValue('--line').trim(),
+    placeholder: pageStyle.getPropertyValue('--placeholder').trim(),
+  };
+
+  const activityChart = chartElement ? createActivityChart(chartElement) : null;
+  /** @type {Sparkline[]} One per Usenet server, reused by every poll. */
+  const sparklines = [];
 
   let paused = false;
   let disconnected = false;
@@ -252,79 +284,6 @@
   }
 
   /**
-   * @param {number} peak
-   * @returns {number}
-   */
-  function niceChartCeiling(peak) {
-    if (!Number.isFinite(peak) || peak <= 0) return IDLE_SCALE_BYTES_PER_SECOND;
-    const target = Math.max(peak, MIN_ACTIVE_SCALE_BYTES_PER_SECOND);
-    let magnitude = 1;
-    while (magnitude * 10 < target) {
-      magnitude *= 10;
-    }
-    const normalized = target / magnitude;
-    let factor = 10;
-    if (normalized <= 1) factor = 1;
-    else if (normalized <= 2) factor = 2;
-    else if (normalized <= 5) factor = 5;
-    return magnitude * factor;
-  }
-
-  /**
-   * @param {number[]} values
-   * @param {number} ceiling
-   * @param {number} width
-   * @param {number} height
-   * @param {number} padTop
-   * @param {number} padBottom
-   * @returns {string}
-   */
-  function polylinePoints(values, ceiling, width, height, padTop, padBottom) {
-    const bottomY = height - padBottom;
-    const plotHeight = height - padTop - padBottom;
-    const safeCeiling = Math.max(1, ceiling);
-
-    /**
-     * @param {number} value
-     * @returns {string}
-     */
-    function yFor(value) {
-      const safeValue = Math.max(0, value || 0);
-      const ratio = Math.min(1, safeValue / safeCeiling);
-      return (bottomY - ratio * plotHeight).toFixed(1);
-    }
-
-    if (!Array.isArray(values) || values.length === 0) {
-      const y = bottomY.toFixed(1);
-      return '0.0,' + y + ' ' + width.toFixed(1) + ',' + y;
-    }
-    if (values.length === 1) {
-      const y = yFor(values[0]);
-      return '0.0,' + y + ' ' + width.toFixed(1) + ',' + y;
-    }
-
-    const lastIndex = values.length - 1;
-    const parts = [];
-    for (let index = 0; index < values.length; index++) {
-      const x = (index * width) / lastIndex;
-      parts.push(x.toFixed(1) + ',' + yFor(values[index]));
-    }
-    return parts.join(' ');
-  }
-
-  /**
-   * @param {string} polyline
-   * @param {number} width
-   * @param {number} height
-   * @param {number} padBottom
-   * @returns {string}
-   */
-  function areaPoints(polyline, width, height, padBottom) {
-    const bottomY = (height - padBottom).toFixed(1);
-    return '0.0,' + bottomY + ' ' + polyline + ' ' + width.toFixed(1) + ',' + bottomY;
-  }
-
-  /**
    * @param {string} tag
    * @param {string} [className]
    * @param {string} [text]
@@ -334,19 +293,6 @@
     const node = document.createElement(tag);
     if (className) node.className = className;
     if (text !== undefined) node.textContent = text;
-    return node;
-  }
-
-  /**
-   * @param {string} tag
-   * @param {Record<string, string>} attributes
-   * @returns {SVGElement}
-   */
-  function createSvgElement(tag, attributes) {
-    const node = document.createElementNS(SVG_NS, tag);
-    for (const [key, value] of Object.entries(attributes)) {
-      node.setAttribute(key, value);
-    }
     return node;
   }
 
@@ -372,6 +318,145 @@
     row.appendChild(main);
     row.appendChild(right);
     return row;
+  }
+
+  /**
+   * The highest speed any line reached lately, or 0 without traffic.
+   * @param {UPlotChart} chart
+   * @returns {number}
+   */
+  function recentPeak(chart) {
+    return Math.max(0, ...chart.data.slice(1).flatMap((series) => series.slice(-SCALE_SAMPLES)));
+  }
+
+  /**
+   * Fits the speed axis to recent traffic, so an old burst runs off the top instead of flattening what followed it.
+   * @param {UPlotChart} chart
+   * @returns {number[]}
+   */
+  function speedRange(chart) {
+    const peak = Math.max(MIN_CHART_BYTES_PER_SECOND, recentPeak(chart));
+    return uPlot.rangeNum(0, peak, CHART_HEADROOM, true);
+  }
+
+  /**
+   * Draws an empty chart that fills the container and follows its size.
+   * @param {HTMLElement} container
+   * @param {object} options
+   * @returns {UPlotChart}
+   */
+  function createChart(container, options) {
+    const containerSize = () => ({
+      width: container.clientWidth,
+      height: container.clientHeight,
+    });
+    const chart = new uPlot(
+      {
+        ...containerSize(),
+        legend: { show: false },
+        scales: {
+          x: { time: false },
+          y: { range: speedRange },
+        },
+        ...options,
+      },
+      [[]],
+      container,
+    );
+    new ResizeObserver(() => chart.setSize(containerSize())).observe(container);
+    return chart;
+  }
+
+  /**
+   * @param {HTMLElement} container
+   * @returns {UPlotChart}
+   */
+  function createActivityChart(container) {
+    const axis = {
+      stroke: colors.placeholder,
+      font: '11px system-ui',
+      grid: { stroke: colors.line + GRID_ALPHA_HEX, width: 1, dash: [3, 4] },
+      ticks: { show: false },
+    };
+    return createChart(container, {
+      // Top, right, bottom, left, in CSS pixels.
+      padding: [8, 16, 0, 0],
+      cursor: {
+        // A tap never leaves the chart, which would hold the speeds at the tapped moment.
+        show: window.matchMedia('(hover: hover)').matches,
+        y: false,
+        drag: { x: false, y: false },
+      },
+      series: [
+        {},
+        { stroke: colors.accent, width: 2, fill: colors.accent + AREA_ALPHA_HEX, points: { show: false } },
+        { stroke: colors.accentWarm, width: 2, points: { show: false } },
+      ],
+      axes: [
+        {
+          ...axis,
+          size: TIME_AXIS_HEIGHT,
+          incrs: TIME_LABEL_STEPS_SECONDS,
+          values: (_, seconds) => seconds.map((second) => (second === 0 ? 'Now' : second + 's')),
+        },
+        {
+          ...axis,
+          size: SPEED_AXIS_WIDTH,
+          values: (_, speeds) => speeds.map(formatSpeed),
+        },
+      ],
+      hooks: { setCursor: [showActivityRates] },
+    });
+  }
+
+  /**
+   * Shows the speeds under the pointer, or the latest ones when it is elsewhere.
+   * @param {UPlotChart} chart
+   */
+  function showActivityRates(chart) {
+    const [, usenetSeries, streamSeries] = chart.data;
+    // uPlot also calls this on creation, before any data has arrived.
+    if (!usenetSeries || !streamSeries) return;
+
+    const index = chart.cursor.idx ?? usenetSeries.length - 1;
+    if (chartUsenetRate) chartUsenetRate.textContent = formatSpeed(usenetSeries[index] || 0);
+    if (chartStreamRate) chartStreamRate.textContent = formatSpeed(streamSeries[index] || 0);
+  }
+
+  /**
+   * @returns {Sparkline}
+   */
+  function createSparkline() {
+    const element = createElement('div', 'stats-sparkline');
+    const peakLabel = createElement('span', 'stats-sparkline-peak');
+    let color = colors.accent;
+
+    const chart = createChart(element, {
+      padding: [4, 0, 3, 0],
+      cursor: { show: false },
+      series: [
+        {},
+        { stroke: () => color, width: 1.5, fill: () => color + AREA_ALPHA_HEX, points: { show: false } },
+      ],
+      axes: [{ show: false }, { show: false }],
+      hooks: {
+        draw: [
+          (self) => {
+            const peak = recentPeak(self);
+            peakLabel.textContent = peak > 0 ? '30s peak ' + formatSpeed(peak) : '';
+          },
+        ],
+      },
+    });
+    element.appendChild(peakLabel);
+
+    return {
+      element,
+      update(history, quotaReached) {
+        color = quotaReached ? colors.error : colors.accent;
+        chart.setData([history.map((_, index) => index), history]);
+      },
+    };
   }
 
   function updateBadge() {
@@ -415,94 +500,13 @@
    * @param {ActivityHistory | undefined} activity
    */
   function renderActivity(activity) {
-    if (!activity) return;
-    const usenetSeries = Array.isArray(activity.usenetBytesPerSecond) ? activity.usenetBytesPerSecond : [];
-    const streamSeries = Array.isArray(activity.streamBytesPerSecond) ? activity.streamBytesPerSecond : [];
-    const ceiling = niceChartCeiling(Math.max(0, ...usenetSeries, ...streamSeries));
+    if (!activity || !activityChart) return;
 
-    const usenetLine = polylinePoints(
-      usenetSeries,
-      ceiling,
-      MAIN_CHART_WIDTH,
-      MAIN_CHART_HEIGHT,
-      MAIN_CHART_PAD_TOP,
-      MAIN_CHART_PAD_BOTTOM,
-    );
-    const usenetArea = areaPoints(
-      usenetLine,
-      MAIN_CHART_WIDTH,
-      MAIN_CHART_HEIGHT,
-      MAIN_CHART_PAD_BOTTOM,
-    );
-    const streamLine = polylinePoints(
-      streamSeries,
-      ceiling,
-      MAIN_CHART_WIDTH,
-      MAIN_CHART_HEIGHT,
-      MAIN_CHART_PAD_TOP,
-      MAIN_CHART_PAD_BOTTOM,
-    );
+    const usenetSeries = activity.usenetBytesPerSecond;
+    const secondsFromNow = usenetSeries.map((_, index) => (index - usenetSeries.length + 1) * activity.intervalSeconds);
 
-    if (chartUsenetArea) chartUsenetArea.setAttribute('points', usenetArea);
-    if (chartUsenetLine) chartUsenetLine.setAttribute('points', usenetLine);
-    if (chartStreamLine) chartStreamLine.setAttribute('points', streamLine);
-
-    const currentUsenet = usenetSeries.length > 0 ? usenetSeries[usenetSeries.length - 1] : 0;
-    const currentStream = streamSeries.length > 0 ? streamSeries[streamSeries.length - 1] : 0;
-    if (chartUsenetRate) chartUsenetRate.textContent = formatSpeed(currentUsenet);
-    if (chartStreamRate) chartStreamRate.textContent = formatSpeed(currentStream);
-    if (chartScale) chartScale.textContent = 'Scale ' + formatSpeed(ceiling);
-  }
-
-  /**
-   * @param {number[]} series
-   * @param {number} ceiling
-   * @param {boolean} quotaReached
-   * @returns {HTMLElement}
-   */
-  function createSparkline(series, ceiling, quotaReached) {
-    const line = polylinePoints(
-      series,
-      ceiling,
-      SPARKLINE_WIDTH,
-      SPARKLINE_HEIGHT,
-      SPARKLINE_PAD_TOP,
-      SPARKLINE_PAD_BOTTOM,
-    );
-    const area = areaPoints(
-      line,
-      SPARKLINE_WIDTH,
-      SPARKLINE_HEIGHT,
-      SPARKLINE_PAD_BOTTOM,
-    );
-    const midY = (SPARKLINE_PAD_TOP + (SPARKLINE_HEIGHT - SPARKLINE_PAD_TOP - SPARKLINE_PAD_BOTTOM) * 0.5).toFixed(1);
-    const errorSuffix = quotaReached ? ' is-error' : '';
-
-    const wrap = createElement('div', 'stats-sparkline');
-    const svg = createSvgElement('svg', {
-      class: 'stats-sparkline-svg',
-      viewBox: '0 0 ' + SPARKLINE_WIDTH + ' ' + SPARKLINE_HEIGHT,
-      preserveAspectRatio: 'none',
-      'aria-hidden': 'true',
-    });
-    svg.appendChild(createSvgElement('line', {
-      class: 'stats-chart-grid',
-      x1: '0',
-      y1: midY,
-      x2: String(SPARKLINE_WIDTH),
-      y2: midY,
-    }));
-    svg.appendChild(createSvgElement('polygon', {
-      class: 'stats-sparkline-area' + errorSuffix,
-      points: area,
-    }));
-    svg.appendChild(createSvgElement('polyline', {
-      class: 'stats-sparkline-line' + errorSuffix,
-      points: line,
-    }));
-    wrap.appendChild(svg);
-    wrap.appendChild(createElement('span', 'stats-sparkline-scale', formatSpeed(ceiling)));
-    return wrap;
+    activityChart.setData([secondsFromNow, usenetSeries, activity.streamBytesPerSecond]);
+    showActivityRates(activityChart);
   }
 
   /**
@@ -517,9 +521,10 @@
     }
 
     const fragment = document.createDocumentFragment();
-    for (const pool of pools) {
-      const history = Array.isArray(pool.bytesPerSecondHistory) ? pool.bytesPerSecondHistory : [];
-      const ceiling = niceChartCeiling(Math.max(0, ...history));
+    for (const [index, pool] of pools.entries()) {
+      sparklines[index] ??= createSparkline();
+      sparklines[index].update(pool.bytesPerSecondHistory, pool.quotaReached);
+
       const quotaText = typeof pool.quotaGb === 'number' ? ' / ' + pool.quotaGb + ' GB' : '';
       const usageText = formatSpeed(pool.bytesPerSecond || 0) + META_SEPARATOR +
         formatBytes(pool.bytes) + quotaText + ' (' + formatCount(pool.articles, 'article') + ')';
@@ -535,7 +540,7 @@
           createElement('span', 'stats-pill', pool.openConnections + ' / ' + pool.maxConnections + ' open'),
           createElement('span', 'stats-row-meta', pool.activeConnections + ' in use'),
         ],
-        createSparkline(history, ceiling, pool.quotaReached),
+        sparklines[index].element,
       ));
     }
     poolsElement.appendChild(fragment);
@@ -703,5 +708,6 @@
     if (!document.hidden && !paused) poll();
   });
 
+  poll();
   window.setInterval(poll, POLL_MS);
 })();

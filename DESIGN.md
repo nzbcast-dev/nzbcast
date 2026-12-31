@@ -9,7 +9,7 @@ NzbCast is a self-hosted living-room media streamer. Its admin UI (`/settings`, 
 
 ## Colors
 
-The palette is strictly dark-mode, anchored on a midnight obsidian ground (`#101418`), raised slate surfaces (`#1D2025`), and recessed field surfaces (`#0B0E13`). Broadcast teal (`#5ADACE`) serves as the primary accent for focus rings, active jump-rail links, required markers, and the `Save and restart` CTA.
+The palette is strictly dark-mode, anchored on a midnight obsidian ground (`#101418`), raised slate surfaces (`#1D2025`), and recessed field surfaces (`#0B0E13`). Broadcast teal (`#5ADACE`) serves as the primary accent for focus rings, active jump-rail links, required markers, and the `Save and restart` CTA. Warm orange (`#FF7A4D`) marks a second chart series beside teal, and nothing else.
 
 ```yaml
 colors:
@@ -20,6 +20,7 @@ colors:
   accent: "#5ADACE"
   accent-hover: "rgba(90, 218, 206, 0.14)"
   on-accent: "#003733"
+  accent-warm: "#FF7A4D"
   text: "#E1E2E9"
   muted: "#BBC9C7"
   placeholder: "#75837F"

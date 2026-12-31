@@ -203,9 +203,9 @@ class StatsCollectorTest {
 
         var totalBytes = 14_000L
         repeat(ACTIVITY_HISTORY_POINTS) { index ->
-            now = now.plusSeconds(2L)
-            timeSource += 2.seconds
-            totalBytes += (index + 1) * 2_000L
+            now = now.plusSeconds(ACTIVITY_SAMPLE_INTERVAL_SECONDS.toLong())
+            timeSource += ACTIVITY_SAMPLE_INTERVAL_SECONDS.seconds
+            totalBytes += (index + 1) * ACTIVITY_SAMPLE_INTERVAL_SECONDS * 1_000L
             collector.recordActivitySample(listOf(totalBytes, 2_000L))
         }
 

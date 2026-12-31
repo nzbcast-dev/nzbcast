@@ -11,7 +11,6 @@ import kotlinx.html.p
 import kotlinx.html.section
 import kotlinx.html.span
 import kotlinx.html.strong
-import kotlinx.html.unsafe
 import nzbcast.server.logs.liveStatusRow
 import nzbcast.server.playback.formatBlockBytes
 import nzbcast.server.stats.ActivityHistory
@@ -28,6 +27,8 @@ import nzbcast.server.ui.loadTextResource
 import java.util.Locale
 
 private const val STATS_SCRIPT_RESOURCE = "stats/stats.js"
+private const val UPLOT_SCRIPT_RESOURCE = "vendor/uplot/uPlot.iife.min.js"
+private const val UPLOT_STYLE_RESOURCE = "vendor/uplot/uPlot.min.css"
 private const val META_SEPARATOR = " \u00B7 "
 private const val SECONDS_PER_MINUTE = 60L
 private const val SECONDS_PER_HOUR = 3_600L
@@ -50,7 +51,7 @@ private const val ID_STATS_SUMMARY_SEARCH_VALUE = "stats-summary-search-value"
 private const val ID_STATS_SUMMARY_SEARCH_SUB = "stats-summary-search-sub"
 private const val ID_STATS_CHART_USENET_RATE = "stats-chart-usenet-rate"
 private const val ID_STATS_CHART_STREAM_RATE = "stats-chart-stream-rate"
-private const val ID_STATS_CHART_SCALE = "stats-chart-scale"
+private const val ID_STATS_CHART = "stats-chart"
 private const val ID_STATS_POOLS = "stats-pools"
 private const val ID_STATS_STREAMS = "stats-streams"
 private const val ID_STATS_INDEXERS = "stats-indexers"
@@ -61,15 +62,12 @@ private const val ATTR_DATA_STATS_URL = "data-stats-url"
 private const val CSS_STATS_CARD = "stats-card"
 private const val CSS_STATS_SUMMARY_GRID = "stats-summary-grid"
 private const val CSS_STATS_CHART_BOX = "stats-chart-box"
-private const val CSS_STATS_CHART_META = "stats-chart-meta"
 private const val CSS_STATS_CHART_LEGEND = "stats-chart-legend"
 private const val CSS_STATS_LEGEND_ITEM = "stats-legend-item"
 private const val CSS_STATS_LEGEND_SWATCH_USENET = "stats-legend-swatch is-usenet"
 private const val CSS_STATS_LEGEND_SWATCH_STREAM = "stats-legend-swatch is-stream"
-private const val CSS_STATS_CHART_SCALE = "stats-chart-scale"
-private const val CSS_STATS_CHART_AXIS = "stats-chart-axis"
+private const val CSS_STATS_CHART = "stats-chart"
 private const val CSS_STATS_SPARKLINE = "stats-sparkline"
-private const val CSS_STATS_SPARKLINE_SCALE = "stats-sparkline-scale"
 private const val CSS_STATS_ROW_MAIN = "stats-row-main"
 private const val CSS_STATS_ROW_TITLE = "stats-row-title"
 private const val CSS_STATS_ROW_META = "stats-row-meta"
@@ -83,9 +81,18 @@ private const val CSS_STATS_CHIP_LABEL = "stats-chip-label"
 private const val CSS_STATS_CHIP_VALUE = "stats-chip-value"
 private const val CSS_STATS_EMPTY = "stats-empty"
 
-/** Vanilla JavaScript for live 2s polling of the integrated `/settings#stats` dashboard card. */
+/** Vanilla JavaScript for live 1s polling of the integrated `/settings#stats` dashboard card. */
 internal val STATS_SCRIPT: String by lazy {
     loadTextResource(STATS_SCRIPT_RESOURCE)
+}
+
+/** The chart library that [STATS_SCRIPT] draws with, which must load before it. */
+internal val UPLOT_SCRIPT: String by lazy {
+    loadTextResource(UPLOT_SCRIPT_RESOURCE)
+}
+
+internal val UPLOT_STYLE: String by lazy {
+    loadTextResource(UPLOT_STYLE_RESOURCE)
 }
 
 internal fun FlowContent.statsPanel(snapshot: ServerStatsSnapshot) {
@@ -227,49 +234,32 @@ private fun FlowContent.summaryCard(
 }
 
 private fun FlowContent.renderActivityChart(activity: ActivityHistory) {
-    val peak = maxOf(
-        activity.usenetBytesPerSecond.maxOrNull() ?: 0L,
-        activity.streamBytesPerSecond.maxOrNull() ?: 0L,
-    )
-    val ceiling = niceChartCeiling(peak)
     val currentUsenet = activity.usenetBytesPerSecond.lastOrNull() ?: 0L
     val currentStream = activity.streamBytesPerSecond.lastOrNull() ?: 0L
-    val svg = networkActivityChartSvg(
-        usenetSeries = activity.usenetBytesPerSecond,
-        streamSeries = activity.streamBytesPerSecond,
-        ceiling = ceiling,
-    )
 
     div(CSS_STATS_CHART_BOX) {
-        div(CSS_STATS_CHART_META) {
-            div(CSS_STATS_CHART_LEGEND) {
-                span(CSS_STATS_LEGEND_ITEM) {
-                    span(CSS_STATS_LEGEND_SWATCH_USENET)
-                    +"Usenet download "
-                    strong {
-                        id = ID_STATS_CHART_USENET_RATE
-                        +formatSpeed(currentUsenet)
-                    }
-                }
-                span(CSS_STATS_LEGEND_ITEM) {
-                    span(CSS_STATS_LEGEND_SWATCH_STREAM)
-                    +"Stream output "
-                    strong {
-                        id = ID_STATS_CHART_STREAM_RATE
-                        +formatSpeed(currentStream)
-                    }
+        div(CSS_STATS_CHART_LEGEND) {
+            span(CSS_STATS_LEGEND_ITEM) {
+                span(CSS_STATS_LEGEND_SWATCH_USENET)
+                +"Usenet download "
+                strong {
+                    id = ID_STATS_CHART_USENET_RATE
+                    +formatSpeed(currentUsenet)
                 }
             }
-            span(CSS_STATS_CHART_SCALE) {
-                id = ID_STATS_CHART_SCALE
-                +"Scale ${formatSpeed(ceiling)}"
+            span(CSS_STATS_LEGEND_ITEM) {
+                span(CSS_STATS_LEGEND_SWATCH_STREAM)
+                +"Stream output "
+                strong {
+                    id = ID_STATS_CHART_STREAM_RATE
+                    +formatSpeed(currentStream)
+                }
             }
         }
-        unsafe { raw(svg) }
-        div(CSS_STATS_CHART_AXIS) {
-            span { +"-2m" }
-            span { +"-1m" }
-            span { +"Now" }
+        div(CSS_STATS_CHART) {
+            id = ID_STATS_CHART
+            attributes[SettingsHtml.Attr.ROLE] = SettingsHtml.Role.IMG
+            attributes[SettingsHtml.Attr.ARIA_LABEL] = "Network activity over the last 2 minutes"
         }
     }
 }
@@ -288,12 +278,6 @@ private fun FlowContent.renderUsenetPools(pools: List<UsenetPoolStats>) {
         val quotaText = pool.quotaGb?.let { " / $it GB" }.orEmpty()
         val usageText = "${formatSpeed(pool.bytesPerSecond)}$META_SEPARATOR" +
             "${formatBlockBytes(pool.bytes)}$quotaText ($articlesText)"
-        val ceiling = niceChartCeiling(pool.bytesPerSecondHistory.maxOrNull() ?: 0L)
-        val sparklineSvg = poolSparklineSvg(
-            series = pool.bytesPerSecondHistory,
-            ceiling = ceiling,
-            quotaReached = pool.quotaReached,
-        )
 
         div(SettingsHtml.Css.LOCK_ROW) {
             div(CSS_STATS_ROW_MAIN) {
@@ -304,10 +288,7 @@ private fun FlowContent.renderUsenetPools(pools: List<UsenetPoolStats>) {
                     span { +pool.host }
                 }
                 div(CSS_STATS_ROW_META) { +usageText }
-                div(CSS_STATS_SPARKLINE) {
-                    unsafe { raw(sparklineSvg) }
-                    span(CSS_STATS_SPARKLINE_SCALE) { +formatSpeed(ceiling) }
-                }
+                div(CSS_STATS_SPARKLINE)
             }
             div(CSS_STATS_ROW_RIGHT) {
                 span(CSS_STATS_PILL) {

@@ -12,8 +12,8 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
-internal const val ACTIVITY_SAMPLE_INTERVAL_SECONDS = 2
-internal const val ACTIVITY_HISTORY_POINTS = 60
+internal const val ACTIVITY_SAMPLE_INTERVAL_SECONDS = 1
+internal const val ACTIVITY_HISTORY_POINTS = 120
 
 private const val MAX_LISTED_STREAMS = 10
 

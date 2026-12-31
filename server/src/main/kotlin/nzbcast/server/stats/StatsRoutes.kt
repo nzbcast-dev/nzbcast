@@ -53,7 +53,7 @@ class StatsRoutes(
     private val myList: MyListStore? = null,
     private val progress: ProgressStore? = null,
 ) {
-    // Counting reads whole tables, so open pages polling every two seconds share one count.
+    // Counting reads whole tables, so open pages polling every second share one count.
     private val libraryStats = Caffeine.newBuilder()
         .expireAfterWrite(LIBRARY_STATS_TTL)
         .asCache<Unit, LibraryStats>()

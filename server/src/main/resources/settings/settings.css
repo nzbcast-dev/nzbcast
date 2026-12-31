@@ -1409,22 +1409,14 @@ input[type="submit"]:focus-visible {
   background: var(--field);
 }
 
-.stats-chart-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
-  margin-bottom: 0.55rem;
-  font-size: 0.8rem;
-  color: var(--muted);
-}
-
 .stats-chart-legend {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 1.15rem;
+  margin-bottom: 0.55rem;
+  font-size: 0.8rem;
+  color: var(--muted);
 }
 
 .stats-legend-item {
@@ -1451,57 +1443,27 @@ input[type="submit"]:focus-visible {
 }
 
 .stats-legend-swatch.is-stream {
-  background: var(--muted);
+  background: var(--accent-warm);
 }
 
-.stats-chart-scale {
-  font-size: 0.76rem;
-  color: var(--placeholder);
-  font-variant-numeric: tabular-nums;
+.stats-chart,
+.stats-sparkline {
+  position: relative;
 }
 
-.stats-chart-svg {
-  display: block;
-  width: 100%;
-  height: 8rem;
+/* stats.js sizes each chart to its box, so the chart must not hold the box open when the page narrows. */
+.stats-chart .uplot,
+.stats-sparkline .uplot {
+  position: absolute;
+  inset: 0;
 }
 
-.stats-chart-grid {
-  stroke: var(--line);
-  stroke-opacity: 0.45;
-  stroke-width: 1;
-  stroke-dasharray: 3 4;
-  vector-effect: non-scaling-stroke;
-}
-
-.stats-chart-line {
-  fill: none;
-  stroke-linejoin: round;
-  stroke-linecap: round;
-  vector-effect: non-scaling-stroke;
-}
-
-.stats-chart-line.is-usenet {
-  stroke: var(--accent);
-  stroke-width: 2;
-}
-
-.stats-chart-line.is-stream {
-  stroke: var(--muted);
-  stroke-width: 1.5;
-}
-
-.stats-chart-axis {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 0.35rem;
-  font-size: 0.72rem;
-  color: var(--placeholder);
-  font-variant-numeric: tabular-nums;
+.stats-chart {
+  height: 10rem;
 }
 
 .stats-sparkline {
-  position: relative;
+  height: 2.25rem;
   margin-top: 0.2rem;
   border: 1px solid rgba(60, 73, 71, 0.6);
   border-radius: var(--radius-xs);
@@ -1509,35 +1471,7 @@ input[type="submit"]:focus-visible {
   overflow: hidden;
 }
 
-.stats-sparkline-svg {
-  display: block;
-  width: 100%;
-  height: 2.25rem;
-}
-
-.stats-sparkline-area {
-  fill: var(--accent);
-  fill-opacity: 0.18;
-}
-
-.stats-sparkline-area.is-error {
-  fill: var(--error);
-}
-
-.stats-sparkline-line {
-  fill: none;
-  stroke: var(--accent);
-  stroke-width: 1.5;
-  stroke-linejoin: round;
-  stroke-linecap: round;
-  vector-effect: non-scaling-stroke;
-}
-
-.stats-sparkline-line.is-error {
-  stroke: var(--error);
-}
-
-.stats-sparkline-scale {
+.stats-sparkline-peak {
   position: absolute;
   top: 0.15rem;
   right: 0.35rem;

@@ -67,6 +67,9 @@ internal fun HTML.settingsPage(
             content = SettingsHtml.Doc.VIEWPORT_CONTENT,
         )
         title("NzbCast settings")
+        if (stats != null) {
+            style { unsafe { raw(UPLOT_STYLE) } }
+        }
         style { unsafe { raw(SETTINGS_STYLE) } }
     }
     body {
@@ -198,6 +201,7 @@ internal fun HTML.settingsPage(
         }
         script { unsafe { raw(SETTINGS_SCRIPT) } }
         if (stats != null) {
+            script { unsafe { raw(UPLOT_SCRIPT) } }
             script { unsafe { raw(STATS_SCRIPT) } }
         }
         if (logs != null) {
