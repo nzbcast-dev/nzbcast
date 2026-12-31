@@ -41,7 +41,7 @@ class IntroDbClientTest {
                 },
             ),
         )
-        val target = PlayTarget.Episode(
+        val episode = PlayTarget.Episode(
             tmdbId = 10,
             season = 2,
             episode = 5,
@@ -49,11 +49,11 @@ class IntroDbClientTest {
 
         val first = client.segments(
             imdbId = "tt1234567",
-            target = target,
+            episode = episode,
         )
         val second = client.segments(
             imdbId = "tt1234567",
-            target = target,
+            episode = episode,
         )
 
         assertEquals(
@@ -69,12 +69,10 @@ class IntroDbClientTest {
     }
 
     @Test
-    fun `sends is_movie for movies and returns null on server failure`() = runTest {
-        var sawMovieFlag = false
+    fun `returns null on server failure`() = runTest {
         val client = IntroDbClient(
             HttpClient(
-                MockEngine { request ->
-                    sawMovieFlag = request.url.parameters["is_movie"] == "true"
+                MockEngine {
                     respondError(HttpStatusCode.ServiceUnavailable)
                 },
             ),
@@ -82,11 +80,14 @@ class IntroDbClientTest {
 
         val segments = client.segments(
             imdbId = "tt7654321",
-            target = PlayTarget.Movie(tmdbId = 99),
+            episode = PlayTarget.Episode(
+                tmdbId = 99,
+                season = 1,
+                episode = 2,
+            ),
         )
 
         assertNull(segments)
-        assertEquals(true, sawMovieFlag)
     }
 
     @Test
@@ -99,7 +100,7 @@ class IntroDbClientTest {
 
         val segments = client.segments(
             imdbId = "tt7654321",
-            target = PlayTarget.Episode(
+            episode = PlayTarget.Episode(
                 tmdbId = 10,
                 season = 1,
                 episode = 1,

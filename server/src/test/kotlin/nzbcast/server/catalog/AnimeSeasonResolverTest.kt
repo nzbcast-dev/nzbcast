@@ -413,7 +413,7 @@ class AnimeSeasonResolverTest {
         )
 
         val segments = lookup.segments(
-            target = PlayTarget.Episode(
+            episode = PlayTarget.Episode(
                 tmdbId = 100,
                 season = 2,
                 episode = 1,

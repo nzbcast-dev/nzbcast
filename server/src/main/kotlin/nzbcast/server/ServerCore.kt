@@ -201,12 +201,12 @@ class ServerCore(
     override suspend fun probe(streamId: String): ProbedMedia? = mediaProbe.media(streamId)
 
     override suspend fun segments(
-        target: PlayTarget,
+        episode: PlayTarget.Episode,
         durationSeconds: Double,
     ): List<MediaSegment> {
         if (!externalSegmentsEnabled) return emptyList()
         return segmentLookup?.segments(
-            target = target,
+            episode = episode,
             durationSeconds = durationSeconds,
         ).orEmpty()
     }

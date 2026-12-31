@@ -53,8 +53,8 @@ internal class FakeCore : NzbCore {
     /** What ffprobe reads from a stream, by its id; a stream not here cannot be read. */
     val probes = mutableMapOf<String, ProbedMedia>()
 
-    /** External segments returned by [segments], by target. */
-    val segmentsByTarget = mutableMapOf<PlayTarget, List<MediaSegment>>()
+    /** External segments returned by [segments], by episode. */
+    val segmentsByEpisode = mutableMapOf<PlayTarget.Episode, List<MediaSegment>>()
 
     /** Ranked releases returned by [sources], by target. */
     val sourcesByTarget = mutableMapOf<PlayTarget, List<Source>>()
@@ -262,9 +262,9 @@ internal class FakeCore : NzbCore {
     override suspend fun probe(streamId: String): ProbedMedia? = probes[streamId]
 
     override suspend fun segments(
-        target: PlayTarget,
+        episode: PlayTarget.Episode,
         durationSeconds: Double,
-    ): List<MediaSegment> = segmentsByTarget[target].orEmpty()
+    ): List<MediaSegment> = segmentsByEpisode[episode].orEmpty()
 
     override suspend fun chooseTracks(
         target: PlayTarget,

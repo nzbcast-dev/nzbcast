@@ -288,7 +288,7 @@ class ServerCoreReleaseGroupTest {
         assertEquals(
             expected = emptyList(),
             actual = core.segments(
-                target = episodeOne,
+                episode = episodeOne,
                 durationSeconds = 1_440.0,
             ),
         )

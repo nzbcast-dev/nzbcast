@@ -22,24 +22,24 @@ internal class IntroDbClient(
 ) {
     private data class CacheKey(
         val imdbId: String,
-        val target: PlayTarget,
+        val episode: PlayTarget.Episode,
     )
 
     private val cache = ConcurrentHashMap<CacheKey, List<MediaSegment>>()
 
     suspend fun segments(
         imdbId: String,
-        target: PlayTarget,
+        episode: PlayTarget.Episode,
     ): List<MediaSegment>? {
         val key = CacheKey(
             imdbId = imdbId,
-            target = target,
+            episode = episode,
         )
         cache[key]?.let { return it }
 
         val fetched = fetch(
             imdbId = imdbId,
-            target = target,
+            episode = episode,
         ) ?: return null
 
         cache[key] = fetched
@@ -48,7 +48,7 @@ internal class IntroDbClient(
 
     private suspend fun fetch(
         imdbId: String,
-        target: PlayTarget,
+        episode: PlayTarget.Episode,
     ): List<MediaSegment>? = http.fetchJsonOrNull<IntroDbResponse, List<MediaSegment>>(
         url = SEGMENTS_URL,
         timeout = timeout,
@@ -59,22 +59,14 @@ internal class IntroDbClient(
                 key = QUERY_IMDB_ID,
                 value = imdbId,
             )
-            when (target) {
-                is PlayTarget.Episode -> {
-                    parameter(
-                        key = QUERY_SEASON,
-                        value = target.season,
-                    )
-                    parameter(
-                        key = QUERY_EPISODE,
-                        value = target.episode,
-                    )
-                }
-                is PlayTarget.Movie -> parameter(
-                    key = QUERY_IS_MOVIE,
-                    value = true,
-                )
-            }
+            parameter(
+                key = QUERY_SEASON,
+                value = episode.season,
+            )
+            parameter(
+                key = QUERY_EPISODE,
+                value = episode.episode,
+            )
         },
         transform = IntroDbResponse::toMediaSegments,
     )
@@ -84,7 +76,6 @@ internal class IntroDbClient(
         private const val QUERY_IMDB_ID = "imdb_id"
         private const val QUERY_SEASON = "season"
         private const val QUERY_EPISODE = "episode"
-        private const val QUERY_IS_MOVIE = "is_movie"
         private val DEFAULT_TIMEOUT: Duration = 5.seconds
     }
 }

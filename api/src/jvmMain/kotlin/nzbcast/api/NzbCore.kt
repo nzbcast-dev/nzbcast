@@ -111,9 +111,9 @@ interface NzbCore {
     /** The tracks and length of a stream, read with ffprobe once per stream; null when it holds no video. */
     suspend fun probe(streamId: String): ProbedMedia?
 
-    /** External intro/outro/recap timestamps for [target], or empty when unavailable. */
+    /** External intro/outro/recap timestamps for [episode], or empty when unavailable. */
     suspend fun segments(
-        target: PlayTarget,
+        episode: PlayTarget.Episode,
         durationSeconds: Double,
     ): List<MediaSegment> = emptyList()
 

@@ -20,7 +20,6 @@ class MediaSegmentsTest {
         val segments = chapters.toMediaSegments(
             itemId = "item-1",
             durationSeconds = 1440.0,
-            isEpisode = true,
         )
 
         assertEquals(
@@ -45,7 +44,6 @@ class MediaSegmentsTest {
         val segments = chapters.toMediaSegments(
             itemId = "item-2",
             durationSeconds = 1440.0,
-            isEpisode = true,
         )
 
         assertEquals(1, segments.size)
@@ -59,7 +57,6 @@ class MediaSegmentsTest {
         val segments = emptyList<MediaChapter>().toMediaSegments(
             itemId = "item-3",
             durationSeconds = 1000.0,
-            isEpisode = true,
         )
 
         assertEquals(1, segments.size)
@@ -73,7 +70,6 @@ class MediaSegmentsTest {
         val segments = emptyList<MediaChapter>().toMediaSegments(
             itemId = "item-3b",
             durationSeconds = 1000.0,
-            isEpisode = true,
             fallbackOutroEnabled = false,
         )
 
@@ -94,7 +90,6 @@ class MediaSegmentsTest {
         val segments = chapters.toMediaSegments(
             itemId = "item-5",
             durationSeconds = 1440.0,
-            isEpisode = true,
             externalSegments = external,
         )
 
@@ -116,7 +111,6 @@ class MediaSegmentsTest {
         val segments = chapters.toMediaSegments(
             itemId = "item-6",
             durationSeconds = 1425.0,
-            isEpisode = true,
             isAnime = true,
         )
 
@@ -132,7 +126,6 @@ class MediaSegmentsTest {
         val segments = emptyList<MediaChapter>().toMediaSegments(
             itemId = "item-4",
             durationSeconds = 30.0,
-            isEpisode = false,
         )
 
         assertEquals(emptyList(), segments)

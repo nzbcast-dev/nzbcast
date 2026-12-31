@@ -63,8 +63,7 @@ internal class PlaybackCoordinator(
             ?: return null
         if (ranked.isEmpty()) return null
 
-        val settings = core.frontendSettings()
-        val alternatesHaveSegments = settings.externalSegmentsEnabled || settings.fallbackOutroEnabled
+        val hasSegments = unprobedMayHaveSegments(target)
         return sessions.registerSources(
             target = target,
             sources = ranked,
@@ -73,7 +72,7 @@ internal class PlaybackCoordinator(
                 itemId = itemId,
                 mediaSourceId = mediaSourceId,
                 runTimeTicks = runTimeTicks,
-                hasSegments = alternatesHaveSegments,
+                hasSegments = hasSegments,
             )
         }
     }
@@ -185,24 +184,23 @@ internal class PlaybackCoordinator(
     /** Probed chapters for the currently active stream of [target], without starting a new probe. */
     fun probedChapters(target: PlayTarget): List<MediaChapter> = sessions.chapters(target)
 
-    /** Intro/outro/recap segments for the active stream of [itemId], empty when nothing is active. */
+    /** Intro/outro/recap segments for the active stream of episode [itemId]; empty for movies or with no active stream. */
     suspend fun mediaSegments(
         itemId: String,
         includeTypes: Set<MediaSegmentType> = emptySet(),
     ): MediaSegmentPage {
-        val target = itemRef(itemId)?.playTarget() ?: return MediaSegmentPage.EMPTY
-        val active = sessions.active(target) ?: return MediaSegmentPage.EMPTY
+        val episode = itemRef(itemId)?.playTarget() as? PlayTarget.Episode ?: return MediaSegmentPage.EMPTY
+        val active = sessions.active(episode) ?: return MediaSegmentPage.EMPTY
         (val durationSeconds, val chapters) = core.probe(active.streamId) ?: return MediaSegmentPage.EMPTY
         val externalSegments = core.segments(
-            target = target,
+            episode = episode,
             durationSeconds = durationSeconds,
         )
-        val isAnime = isAnimeEpisode(target)
+        val isAnime = isAnimeEpisode(episode)
 
         val segments = chapters.toMediaSegments(
             itemId = itemId,
             durationSeconds = durationSeconds,
-            isEpisode = target is PlayTarget.Episode,
             isAnime = isAnime,
             externalSegments = externalSegments,
             fallbackOutroEnabled = core.frontendSettings().fallbackOutroEnabled,
@@ -394,31 +392,38 @@ internal class PlaybackCoordinator(
         target: PlayTarget,
         media: ProbedMedia,
     ): Boolean {
-        val settings = core.frontendSettings()
-        if (settings.externalSegmentsEnabled) return true
+        if (target !is PlayTarget.Episode) return false
 
-        val isEpisode = target is PlayTarget.Episode
+        (val externalSegmentsEnabled, val fallbackOutroEnabled) = core.frontendSettings()
+        if (externalSegmentsEnabled) return true
+
         val localSegments = media.chapters.toMediaSegments(
             itemId = itemId,
             durationSeconds = media.durationSeconds,
-            isEpisode = isEpisode,
             isAnime = false,
-            fallbackOutroEnabled = settings.fallbackOutroEnabled,
+            fallbackOutroEnabled = fallbackOutroEnabled,
         )
         if (localSegments.isNotEmpty()) return true
-        if (!isEpisode || media.chapters.isEmpty() || !isAnimeEpisode(target)) return false
+        if (media.chapters.isEmpty() || !isAnimeEpisode(target)) return false
 
         return media.chapters.toMediaSegments(
             itemId = itemId,
             durationSeconds = media.durationSeconds,
-            isEpisode = true,
             isAnime = true,
-            fallbackOutroEnabled = settings.fallbackOutroEnabled,
+            fallbackOutroEnabled = fallbackOutroEnabled,
         ).isNotEmpty()
     }
 
-    private suspend fun isAnimeEpisode(target: PlayTarget): Boolean =
-        target is PlayTarget.Episode && core.title(target.titleKey())?.anime == true
+    /** Whether an unprobed source of [target] may offer skip segments, judged from settings alone. */
+    private fun unprobedMayHaveSegments(target: PlayTarget): Boolean {
+        if (target !is PlayTarget.Episode) return false
+
+        (val externalSegmentsEnabled, val fallbackOutroEnabled) = core.frontendSettings()
+        return externalSegmentsEnabled || fallbackOutroEnabled
+    }
+
+    private suspend fun isAnimeEpisode(episode: PlayTarget.Episode): Boolean =
+        core.title(episode.titleKey())?.anime == true
 
     /**
      * Returns the already-active stream for [target] when one is open (shared across clients playing the same title),
@@ -517,8 +522,7 @@ internal class PlaybackCoordinator(
             ?.take(MAX_EXPOSED_SOURCES - 1)
             .orEmpty()
 
-        val settings = core.frontendSettings()
-        val alternatesHaveSegments = settings.externalSegmentsEnabled || settings.fallbackOutroEnabled
+        val hasSegments = unprobedMayHaveSegments(target)
         return sessions.registerSources(
             target = target,
             sources = ranked,
@@ -527,7 +531,7 @@ internal class PlaybackCoordinator(
                 itemId = itemId,
                 mediaSourceId = mediaSourceId,
                 runTimeTicks = runTimeTicks,
-                hasSegments = alternatesHaveSegments,
+                hasSegments = hasSegments,
             )
         }
     }

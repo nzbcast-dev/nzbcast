@@ -13,12 +13,12 @@ import nzbcast.shared.playback.PlayTarget
 import java.nio.file.Path
 
 /**
- * Looks up external intro, recap, and outro timestamps for a title from IntroDB (by IMDb id, retrying with TVDB
+ * Looks up external intro, recap, and outro timestamps for an episode from IntroDB (by IMDb id, retrying with TVDB
  * season/episode numbering for anime when TMDB numbering misses) and, for anime episodes, AniSkip (by TMDB ->
  * MyAnimeList id).
  */
 class SegmentLookupService internal constructor(
-    private val titleInfo: suspend (PlayTarget) -> TitleInfo?,
+    private val titleInfo: suspend (PlayTarget.Episode) -> TitleInfo?,
     http: HttpClient,
     userAgent: String = UserAgentSettings.DEFAULT_BROWSER,
     private val animeIdIndex: AnimeIdIndex = AnimeIdIndex(
@@ -50,12 +50,9 @@ class SegmentLookupService internal constructor(
         animeSeasons: AnimeSeasonResolver? = null,
         userAgent: String = UserAgentSettings.DEFAULT_BROWSER,
     ) : this(
-        titleInfo = { target ->
+        titleInfo = { episode ->
             try {
-                val detail = when (target) {
-                    is PlayTarget.Movie -> tmdb.movie(target.tmdbId)
-                    is PlayTarget.Episode -> tmdb.show(target.tmdbId)
-                }
+                val detail = tmdb.show(episode.tmdbId)
                 TitleInfo(
                     anime = detail.isAnime,
                     imdbId = detail.imdbId,
@@ -80,27 +77,23 @@ class SegmentLookupService internal constructor(
     )
 
     suspend fun segments(
-        target: PlayTarget,
+        episode: PlayTarget.Episode,
         durationSeconds: Double,
     ): List<MediaSegment> {
-        val tmdbTarget = when (target) {
-            is PlayTarget.Movie -> target
-            is PlayTarget.Episode -> toTmdbEpisode(target) ?: return emptyList()
-        }
-        val info = titleInfo(tmdbTarget) ?: return emptyList()
+        val tmdbEpisode = toTmdbEpisode(episode) ?: return emptyList()
+        val info = titleInfo(tmdbEpisode) ?: return emptyList()
 
         val introDbSegments = fetchIntroDbSegments(
             info = info,
-            target = tmdbTarget,
+            episode = tmdbEpisode,
         )
 
-        val episode = tmdbTarget as? PlayTarget.Episode ?: return introDbSegments
         val coveredKinds = introDbSegments.mapTo(mutableSetOf()) { it.kind }
         val hasIntroAndOutro = MediaSegmentKind.INTRO in coveredKinds && MediaSegmentKind.OUTRO in coveredKinds
         if (!info.anime || hasIntroAndOutro) return introDbSegments
 
         val aniSkipSegments = aniSkip.segments(
-            episode = episode,
+            episode = tmdbEpisode,
             durationSeconds = durationSeconds,
         )
         return introDbSegments + aniSkipSegments.filter { it.kind !in coveredKinds }
@@ -108,21 +101,20 @@ class SegmentLookupService internal constructor(
 
     private suspend fun fetchIntroDbSegments(
         info: TitleInfo,
-        target: PlayTarget,
+        episode: PlayTarget.Episode,
     ): List<MediaSegment> {
         val imdbId = info.imdbId ?: return emptyList()
 
         val primary = introDb.segments(
             imdbId = imdbId,
-            target = target,
+            episode = episode,
         ) ?: return emptyList()
         if (primary.isNotEmpty() || !info.anime) return primary
 
-        val episode = target as? PlayTarget.Episode ?: return emptyList()
         val tvdbEpisode = animeIdIndex.resolveTvdbEpisode(episode) ?: return emptyList()
         return introDb.segments(
             imdbId = imdbId,
-            target = tvdbEpisode,
+            episode = tvdbEpisode,
         ).orEmpty()
     }
 }

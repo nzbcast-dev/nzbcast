@@ -238,7 +238,7 @@ class UserAgentSettingsTest {
         )
 
         service.segments(
-            target = PlayTarget.Episode(
+            episode = PlayTarget.Episode(
                 tmdbId = 42,
                 season = 1,
                 episode = 1,

@@ -256,13 +256,14 @@ internal fun FlowContent.playbackPanel(
                     name = KEY_NZBCAST_EXTERNAL_SEGMENTS,
                     label = "Look up intro and outro timestamps online",
                     checked = externalSegments,
-                    hint = "Query IntroDB and AniSkip when a release lacks named chapter markers.",
+                    hint = "Query IntroDB and AniSkip when an episode lacks named chapter markers.",
                 )
                 checkboxCardField(
                     name = KEY_NZBCAST_FALLBACK_OUTRO,
                     label = "Fall back to last 10% for skip credits",
                     checked = fallbackOutro,
-                    hint = "Offer a Skip Credits marker near the end when no outro chapter or timestamp is found.",
+                    hint = "Offer a Skip Credits marker near the end of episodes when no outro chapter or " +
+                        "timestamp is found.",
                 )
             }
         }

@@ -86,7 +86,7 @@ class SegmentLookupServiceTest {
         )
 
         val segments = service.segments(
-            target = PlayTarget.Episode(
+            episode = PlayTarget.Episode(
                 tmdbId = 77,
                 season = 1,
                 episode = 4,
@@ -128,7 +128,7 @@ class SegmentLookupServiceTest {
         )
 
         val segments = service.segments(
-            target = PlayTarget.Episode(
+            episode = PlayTarget.Episode(
                 tmdbId = 88,
                 season = 1,
                 episode = 1,
@@ -183,7 +183,7 @@ class SegmentLookupServiceTest {
         )
 
         val okSegments = service.segments(
-            target = PlayTarget.Episode(
+            episode = PlayTarget.Episode(
                 tmdbId = 77,
                 season = 1,
                 episode = 1,
@@ -196,8 +196,12 @@ class SegmentLookupServiceTest {
         )
 
         val failedSegments = service.segments(
-            target = PlayTarget.Movie(tmdbId = 999),
-            durationSeconds = 5400.0,
+            episode = PlayTarget.Episode(
+                tmdbId = 999,
+                season = 1,
+                episode = 1,
+            ),
+            durationSeconds = 2700.0,
         )
         assertEquals(emptyList(), failedSegments)
     }
@@ -294,7 +298,7 @@ class SegmentLookupServiceTest {
         )
 
         val segments = service.segments(
-            target = PlayTarget.Episode(
+            episode = PlayTarget.Episode(
                 tmdbId = 555,
                 season = 1,
                 episode = 52,
@@ -347,7 +351,7 @@ class SegmentLookupServiceTest {
         )
 
         val segments = service.segments(
-            target = mappedEpisode,
+            episode = mappedEpisode,
             durationSeconds = 1420.0,
         )
 
@@ -396,7 +400,7 @@ class SegmentLookupServiceTest {
         )
 
         val segments = service.segments(
-            target = mappedEpisode,
+            episode = mappedEpisode,
             durationSeconds = 1420.0,
         )
 
@@ -443,7 +447,7 @@ class SegmentLookupServiceTest {
         )
 
         val segments = service.segments(
-            target = mappedEpisode,
+            episode = mappedEpisode,
             durationSeconds = 1420.0,
         )
 

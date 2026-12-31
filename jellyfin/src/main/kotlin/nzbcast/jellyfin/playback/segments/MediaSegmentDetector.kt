@@ -22,14 +22,14 @@ private val PREVIEW_TITLE = Regex("""(?i)\b(preview|next\s+(?:time|episode))\b""
 private val COMMERCIAL_TITLE = Regex("""(?i)\b(commercial|ad\s+break|eyecatch)\b""")
 
 /**
- * Turns probed chapters and external timestamps into Jellyfin media segments. Named chapters win, external lookups
- * fill any missing segment types, anime episodes check for unnamed ~90s OP/ED chapters, episodes fall back to a short
- * final chapter, and when [fallbackOutroEnabled], any video still missing an outro falls back to its last 10%.
+ * Turns probed chapters and external timestamps for an episode into Jellyfin media segments. Named chapters win,
+ * external lookups fill any missing segment types, anime episodes check for unnamed ~90s OP/ED chapters, episodes
+ * fall back to a short final chapter, and when [fallbackOutroEnabled], an episode still missing an outro falls back
+ * to its last 10%.
  */
 internal fun List<MediaChapter>.toMediaSegments(
     itemId: String,
     durationSeconds: Double,
-    isEpisode: Boolean,
     isAnime: Boolean = false,
     externalSegments: List<MediaSegment> = emptyList(),
     fallbackOutroEnabled: Boolean = true,
@@ -55,7 +55,7 @@ internal fun List<MediaChapter>.toMediaSegments(
         }
     }
 
-    if (isAnime && isEpisode) {
+    if (isAnime) {
         if (result.none { it.type == MediaSegmentType.INTRO }) {
             animeOpeningChapter(itemId)?.let(result::add)
         }
@@ -71,7 +71,6 @@ internal fun List<MediaChapter>.toMediaSegments(
         val fallbackOutro = shortFinalChapterOutro(
             itemId = itemId,
             durationSeconds = durationSeconds,
-            isEpisode = isEpisode,
         ) ?: if (fallbackOutroEnabled) {
             tailOutro(
                 itemId = itemId,
@@ -134,9 +133,8 @@ private fun MediaSegmentKind.toSegmentType(): MediaSegmentType = when (this) {
 private fun List<MediaChapter>.shortFinalChapterOutro(
     itemId: String,
     durationSeconds: Double,
-    isEpisode: Boolean,
 ): MediaSegmentDto? {
-    if (!isEpisode || size < 2) return null
+    if (size < 2) return null
 
     val last = last()
     if (last.title.toSegmentType() != null) return null
