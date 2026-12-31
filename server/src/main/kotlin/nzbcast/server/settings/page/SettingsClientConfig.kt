@@ -62,6 +62,7 @@ internal data class SettingsClientConfig(
         val health: String,
         val resetFailed: String,
         val clearReleaseGroups: String,
+        val clearTrackSelections: String,
     )
 
     @Serializable

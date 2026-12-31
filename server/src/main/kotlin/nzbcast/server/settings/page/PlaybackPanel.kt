@@ -25,6 +25,8 @@ import nzbcast.server.settings.KEY_NZBCAST_PLAYABILITY_CHECK
 import nzbcast.server.settings.KEY_NZBCAST_PREFERRED_GROUPS
 import nzbcast.server.settings.KEY_NZBCAST_PREFER_HEARING_IMPAIRED
 import nzbcast.server.settings.KEY_NZBCAST_PREWARM_NEXT_EPISODE
+import nzbcast.server.settings.KEY_NZBCAST_REMEMBER_AUDIO_SELECTIONS
+import nzbcast.server.settings.KEY_NZBCAST_REMEMBER_SUBTITLE_SELECTIONS
 import nzbcast.server.settings.KEY_NZBCAST_REMUX_PREFERENCE
 import nzbcast.server.settings.KEY_NZBCAST_SUBTITLES
 import nzbcast.server.settings.KEY_NZBCAST_SUBTITLE_LANGUAGE
@@ -60,6 +62,10 @@ internal fun FlowContent.playbackPanel(
         ?: savedValues[KEY_NZBCAST_NEXT_EPISODE_AUTO_PLAY].parseEnabled()
     val hidePlayedInLatest = submittedForm?.booleanOrNull(KEY_NZBCAST_HIDE_PLAYED_IN_LATEST)
         ?: savedValues[KEY_NZBCAST_HIDE_PLAYED_IN_LATEST].parseEnabled()
+    val rememberAudioSelections = submittedForm?.booleanOrNull(KEY_NZBCAST_REMEMBER_AUDIO_SELECTIONS)
+        ?: savedValues[KEY_NZBCAST_REMEMBER_AUDIO_SELECTIONS].parseEnabled()
+    val rememberSubtitleSelections = submittedForm?.booleanOrNull(KEY_NZBCAST_REMEMBER_SUBTITLE_SELECTIONS)
+        ?: savedValues[KEY_NZBCAST_REMEMBER_SUBTITLE_SELECTIONS].parseEnabled()
     val prewarmNextEpisode = submittedForm?.booleanOrNull(KEY_NZBCAST_PREWARM_NEXT_EPISODE)
         ?: savedValues[KEY_NZBCAST_PREWARM_NEXT_EPISODE].parseEnabled()
     val clampReleaseGroups = submittedForm?.booleanOrNull(KEY_NZBCAST_CLAMP_RELEASE_GROUPS)
@@ -213,6 +219,20 @@ internal fun FlowContent.playbackPanel(
                     label = "Hide played titles in Latest",
                     checked = hidePlayedInLatest,
                     hint = "Filter already-watched titles out of the Latest row. Synced with client settings.",
+                )
+                checkboxCardField(
+                    name = KEY_NZBCAST_REMEMBER_AUDIO_SELECTIONS,
+                    label = "Remember audio track per series",
+                    checked = rememberAudioSelections,
+                    hint = "Keep a show on the audio language you switched to (such as a dub). " +
+                        "Synced with client settings.",
+                )
+                checkboxCardField(
+                    name = KEY_NZBCAST_REMEMBER_SUBTITLE_SELECTIONS,
+                    label = "Remember subtitle track per series",
+                    checked = rememberSubtitleSelections,
+                    hint = "Keep a show on the subtitle track or off setting you switched to. " +
+                        "Synced with client settings.",
                 )
                 checkboxCardField(
                     name = KEY_NZBCAST_PREWARM_NEXT_EPISODE,

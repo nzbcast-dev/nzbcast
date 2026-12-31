@@ -33,6 +33,8 @@ import nzbcast.server.settings.KEY_NZBCAST_PREFERRED_GROUPS
 import nzbcast.server.settings.KEY_NZBCAST_PREFER_HEARING_IMPAIRED
 import nzbcast.server.settings.KEY_NZBCAST_PREWARM_NEXT_EPISODE
 import nzbcast.server.settings.KEY_NZBCAST_REGION
+import nzbcast.server.settings.KEY_NZBCAST_REMEMBER_AUDIO_SELECTIONS
+import nzbcast.server.settings.KEY_NZBCAST_REMEMBER_SUBTITLE_SELECTIONS
 import nzbcast.server.settings.KEY_NZBCAST_REMUX_PREFERENCE
 import nzbcast.server.settings.KEY_NZBCAST_SEASONAL_ANIME
 import nzbcast.server.settings.KEY_NZBCAST_SERVER_NAME
@@ -99,6 +101,8 @@ data class Settings(
     val ranking: RankingPreferences = RankingPreferences.DEFAULT,
     val nextEpisodeAutoPlay: Boolean = true,
     val hidePlayedInLatest: Boolean = true,
+    val rememberAudioSelections: Boolean = true,
+    val rememberSubtitleSelections: Boolean = true,
     val prewarmNextEpisode: Boolean = true,
     val clampReleaseGroups: Boolean = true,
     val playabilityCheckEnabled: Boolean = true,
@@ -224,6 +228,8 @@ data class Settings(
                 ),
                 nextEpisodeAutoPlay = environment[KEY_NZBCAST_NEXT_EPISODE_AUTO_PLAY].parseEnabled(),
                 hidePlayedInLatest = environment[KEY_NZBCAST_HIDE_PLAYED_IN_LATEST].parseEnabled(),
+                rememberAudioSelections = environment[KEY_NZBCAST_REMEMBER_AUDIO_SELECTIONS].parseEnabled(),
+                rememberSubtitleSelections = environment[KEY_NZBCAST_REMEMBER_SUBTITLE_SELECTIONS].parseEnabled(),
                 prewarmNextEpisode = environment[KEY_NZBCAST_PREWARM_NEXT_EPISODE].parseEnabled(),
                 clampReleaseGroups = environment[KEY_NZBCAST_CLAMP_RELEASE_GROUPS].parseEnabled(),
                 playabilityCheckEnabled = environment[KEY_NZBCAST_PLAYABILITY_CHECK].parseEnabled(),

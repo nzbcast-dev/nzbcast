@@ -126,6 +126,12 @@ interface NzbCore {
         media: ProbedMedia,
     ): TrackChoice?
 
+    /** Remembers an explicit audio or subtitle track choice for [target]'s series, when enabled. */
+    suspend fun rememberTrackSelection(
+        target: PlayTarget,
+        selection: TrackSelection,
+    ) {}
+
     /** The server's current playback and language preferences. */
     fun playbackPreferences(): PlaybackPreferences = PlaybackPreferences()
 

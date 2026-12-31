@@ -171,6 +171,7 @@ internal object SettingsHtml {
         const val DATA_HEALTH_ICON = "data-health-icon"
         const val DATA_RESET_FAILED = "data-reset-failed"
         const val DATA_CLEAR_RELEASE_GROUPS = "data-clear-release-groups"
+        const val DATA_CLEAR_TRACK_SELECTIONS = "data-clear-track-selections"
         const val DATA_RESET_BLOCK_USAGE = "data-reset-block-usage"
         const val DATA_BLOCK_USAGE = "data-block-usage"
         const val DATA_BLOCK_USAGE_TEXT = "data-block-usage-text"
@@ -208,6 +209,10 @@ internal object SettingsHtml {
         const val RELEASE_GROUP_EMPTY = "release-group-empty"
         const val CLEAR_ALL_RELEASE_GROUPS = "clear-all-release-groups"
         const val RELEASE_GROUP_STATUS = "release-group-status"
+        const val TRACK_SELECTION_LIST = "track-selection-list"
+        const val TRACK_SELECTION_EMPTY = "track-selection-empty"
+        const val CLEAR_ALL_TRACK_SELECTIONS = "clear-all-track-selections"
+        const val TRACK_SELECTION_STATUS = "track-selection-status"
         const val BACKUP_LIBRARY = "backup-library"
 
         fun errorFor(fieldName: String): String = "error-$fieldName"

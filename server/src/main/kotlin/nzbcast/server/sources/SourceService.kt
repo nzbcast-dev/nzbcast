@@ -21,6 +21,7 @@ import nzbcast.server.catalog.tmdb.releaseOrdering
 import nzbcast.server.instantTicker
 import nzbcast.server.library.FailedReleaseStore
 import nzbcast.server.library.SeriesReleaseGroupStore
+import nzbcast.server.library.SeriesTrackSelectionStore
 import nzbcast.server.logs.redactedMessage
 import nzbcast.shared.playback.ClientCapabilities
 import nzbcast.shared.playback.PlayTarget
@@ -48,6 +49,8 @@ class SourceService(
     private val clampReleaseGroups: Boolean = true,
     private val ranking: RankingPreferences = RankingPreferences.DEFAULT,
     private val animeSeasons: AnimeSeasonResolver? = null,
+    private val seriesTracks: SeriesTrackSelectionStore? = null,
+    private val rememberAudioSelections: () -> Boolean = { true },
     clock: () -> Instant = Instant::now,
 ) {
     // Filled by each listing, which every play and the source picker start with, so it need not survive a restart.
@@ -88,20 +91,28 @@ class SourceService(
             is Outcome.Ok -> outcome.value
             is Outcome.Unavailable -> return outcome
         }
+
         search.items.forEach { itemsById.put(it.guid, it) }
         val original = search.originalLanguage
-        val preferredLanguage = language()
+        val originalAsLanguage = Language.entries.firstOrNull { it.code == original }
+        val preferredLanguage = preferredAudioLanguage(
+            target = target,
+            originalLanguage = original,
+        )
         val preferredGroup = if (clampReleaseGroups) {
             (target as? PlayTarget.Episode)?.let { seriesReleaseGroups.groupFor(it.tmdbId) }
         } else {
             null
         }
+
         return Outcome.Ok(
             rankSources(
                 items = search.items,
                 failedIds = failedReleases.all(),
                 now = ZonedDateTime.now(),
-                language = preferredLanguage ?: Language.entries.firstOrNull { it.code == original },
+                language = preferredLanguage ?: originalAsLanguage,
+                // A remembered dub only reorders: releases the global setting would accept stay in the list.
+                fallbackLanguage = language() ?: originalAsLanguage,
                 // Untagged releases carry the original audio.
                 untaggedFits = preferredLanguage == null || preferredLanguage.code == original,
                 preferredReleaseGroup = preferredGroup,
@@ -110,6 +121,25 @@ class SourceService(
                 runtimeMinutes = search.runtimeMinutes,
             ),
         )
+    }
+
+    /**
+     * Effective preferred audio language for [target]: a remembered series audio language takes precedence over the
+     * global Audio setting (returning null when it matches the title's [originalLanguage] so untagged releases rank
+     * first).
+     */
+    private suspend fun preferredAudioLanguage(
+        target: PlayTarget,
+        originalLanguage: String?,
+    ): Language? {
+        val globalLanguage = language()
+        if (target !is PlayTarget.Episode || !rememberAudioSelections()) return globalLanguage
+
+        val remembered = seriesTracks?.selectionFor(target.tmdbId)?.audioLanguage ?: return globalLanguage
+        val rememberedCodes = equivalentTrackCodes(remembered)
+        if (originalLanguage != null && trackCodes(originalLanguage).any { it in rememberedCodes }) return null
+
+        return Language.fromTrackCode(remembered) ?: globalLanguage
     }
 
     /**

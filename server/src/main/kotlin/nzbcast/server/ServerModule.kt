@@ -52,6 +52,8 @@ fun serverModule(
             initialBehavior = PlaybackBehavior(
                 enableNextEpisodeAutoPlay = settings.nextEpisodeAutoPlay,
                 hidePlayedInLatest = settings.hidePlayedInLatest,
+                rememberAudioSelections = settings.rememberAudioSelections,
+                rememberSubtitleSelections = settings.rememberSubtitleSelections,
             ),
             persist = { languages, behavior ->
                 writePlaybackPreferences(
@@ -112,6 +114,7 @@ fun serverModule(
                 fallbackOutroEnabled = settings.fallbackOutroEnabled,
             ),
             animeSeasons = get(),
+            seriesTracks = get(),
         )
     }
 }

@@ -4,4 +4,6 @@ package nzbcast.server
 data class PlaybackBehavior(
     val enableNextEpisodeAutoPlay: Boolean = true,
     val hidePlayedInLatest: Boolean = true,
+    val rememberAudioSelections: Boolean = true,
+    val rememberSubtitleSelections: Boolean = true,
 )

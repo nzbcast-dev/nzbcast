@@ -1,5 +1,13 @@
 package nzbcast.api
 
+private const val UNDEFINED_LANGUAGE = "und"
+
+/** The track's language tag in lowercase, or null when it is missing, blank, or marked undefined. */
+fun MediaTrack.languageCode(): String? = language
+    ?.trim()
+    ?.lowercase()
+    ?.takeIf { it.isNotEmpty() && it != UNDEFINED_LANGUAGE }
+
 /**
  * One stream inside a release, as ffprobe numbers it, with the [title] its file gives it, such as "SDH".
  */
@@ -32,6 +40,7 @@ sealed interface MediaTrack {
         val channels: Int? = null,
         val channelLayout: String? = null,
         val sampleRate: Int? = null,
+        val commentary: Boolean = false,
     ) : MediaTrack
 
     /**

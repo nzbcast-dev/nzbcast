@@ -10,6 +10,7 @@ import nzbcast.api.Outcome
 import nzbcast.api.PlaybackPreferences
 import nzbcast.api.ProbedMedia
 import nzbcast.api.TrackChoice
+import nzbcast.api.TrackSelection
 import nzbcast.server.access.Access
 import nzbcast.server.catalog.AnimeSeasonResolver
 import nzbcast.server.catalog.CatalogService
@@ -19,6 +20,7 @@ import nzbcast.server.library.LibraryChanges
 import nzbcast.server.library.MyListStore
 import nzbcast.server.library.ProgressStore
 import nzbcast.server.library.SeriesReleaseGroupStore
+import nzbcast.server.library.SeriesTrackSelectionStore
 import nzbcast.server.playback.MediaProbe
 import nzbcast.server.playback.NextEpisodePrewarmer
 import nzbcast.server.playback.PlaybackService
@@ -73,6 +75,7 @@ class ServerCore(
     private val externalSegmentsEnabled: Boolean = true,
     private val frontendSettings: FrontendSettings = FrontendSettings(),
     private val animeSeasons: AnimeSeasonResolver? = null,
+    private val seriesTracks: SeriesTrackSelectionStore? = null,
 ) : NzbCore {
 
     override val libraryChanges: Flow<Unit>
@@ -216,6 +219,35 @@ class ServerCore(
         media = media,
     )
 
+    override suspend fun rememberTrackSelection(
+        target: PlayTarget,
+        selection: TrackSelection,
+    ) {
+        val episode = target as? PlayTarget.Episode ?: return
+        val store = seriesTracks ?: return
+        (val rememberAudioSelections, val rememberSubtitleSelections) = playbackPreferences.behavior()
+
+        val audioLanguage = selection.audioLanguage.takeIf { rememberAudioSelections }
+        if (audioLanguage != null) {
+            store.rememberAudio(
+                tmdbId = episode.tmdbId,
+                audioLanguage = audioLanguage,
+                playingSubtitle = selection.playingSubtitle.takeIf { rememberSubtitleSelections },
+                seriesName = selection.seriesName,
+            )
+        }
+
+        val subtitle = selection.subtitle.takeIf { rememberSubtitleSelections }
+        if (subtitle != null) {
+            store.rememberSubtitle(
+                tmdbId = episode.tmdbId,
+                subtitle = subtitle,
+                audioLanguage = selection.playingAudioLanguage,
+                seriesName = selection.seriesName,
+            )
+        }
+    }
+
     override fun playbackPreferences(): PlaybackPreferences =
         playbackPreferences.toPlaybackPreferences()
 
@@ -238,6 +270,8 @@ class ServerCore(
             behavior = PlaybackBehavior(
                 enableNextEpisodeAutoPlay = preferences.enableNextEpisodeAutoPlay,
                 hidePlayedInLatest = preferences.hidePlayedInLatest,
+                rememberAudioSelections = preferences.rememberAudioSelections,
+                rememberSubtitleSelections = preferences.rememberSubtitleSelections,
             ),
         )
     }
@@ -283,5 +317,7 @@ private fun PlaybackPreferencesStore.toPlaybackPreferences(): PlaybackPreference
         subtitlesAlways = languages.subtitlesAlways,
         enableNextEpisodeAutoPlay = behavior.enableNextEpisodeAutoPlay,
         hidePlayedInLatest = behavior.hidePlayedInLatest,
+        rememberAudioSelections = behavior.rememberAudioSelections,
+        rememberSubtitleSelections = behavior.rememberSubtitleSelections,
     )
 }

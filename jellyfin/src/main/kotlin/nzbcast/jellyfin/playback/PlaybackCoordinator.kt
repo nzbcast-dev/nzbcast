@@ -1,11 +1,16 @@
 package nzbcast.jellyfin.playback
 
 import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlinx.coroutines.CancellationException
 import nzbcast.api.MediaChapter
 import nzbcast.api.NzbCore
 import nzbcast.api.Outcome
 import nzbcast.api.ProbedMedia
+import nzbcast.api.SubtitleSelection
 import nzbcast.api.TrackChoice
+import nzbcast.api.TrackSelection
+import nzbcast.api.languageCode
+import nzbcast.api.trackKind
 import nzbcast.jellyfin.TICKS_PER_SECOND
 import nzbcast.jellyfin.itemRef
 import nzbcast.jellyfin.playTarget
@@ -13,6 +18,7 @@ import nzbcast.jellyfin.playback.segments.MediaSegmentPage
 import nzbcast.jellyfin.playback.segments.MediaSegmentType
 import nzbcast.jellyfin.playback.segments.toMediaSegments
 import nzbcast.jellyfin.playback.source.MediaSourceInfo
+import nzbcast.jellyfin.playback.source.SUBTITLES_OFF_INDEX
 import nzbcast.jellyfin.playback.source.compactLabel
 import nzbcast.jellyfin.playback.source.toMediaSource
 import nzbcast.jellyfin.title
@@ -81,6 +87,7 @@ internal class PlaybackCoordinator(
         target: PlayTarget,
         requestedMediaSourceId: String? = null,
         client: ClientCapabilities = ClientCapabilities.NONE,
+        clientKey: String? = null,
     ): PlaybackInfoResponse? {
         val requestedSourceId = requestedMediaSourceId?.let {
             sessions.sourceIdFor(
@@ -106,6 +113,14 @@ internal class PlaybackCoordinator(
             streamId = release.streamId,
             chapters = release.media.chapters,
         )
+        sessions.recordInitialTracks(
+            target = target,
+            streamId = release.streamId,
+            audioIndex = release.tracks.audioIndex,
+            subtitleIndex = release.tracks.subtitleIndex ?: SUBTITLES_OFF_INDEX,
+            clientKey = clientKey,
+        )
+
         val hasSegments = hasSegmentsFor(
             itemId = itemId,
             target = target,
@@ -196,29 +211,96 @@ internal class PlaybackCoordinator(
         return MediaSegmentPage(filtered)
     }
 
-    /** Records watch progress for the active release of the item named in [report]. */
-    suspend fun recordProgress(report: PlaybackProgressInfo) {
+    /** Records watch progress and any track switches for the active release of the item named in [report]. */
+    suspend fun recordProgress(
+        report: PlaybackProgressInfo,
+        clientKey: String? = null,
+    ) {
         val target = itemRef(report.itemId)?.playTarget() ?: return
-        val positionTicks = report.positionTicks ?: return
         val active = sessions.active(target) ?: return
-        val durationSeconds = core.probe(active.streamId)?.durationSeconds ?: return
-        val title = active.title ?: core.title(target.titleKey())?.summary ?: return
+        val media = core.probe(active.streamId) ?: return
+        val title = active.title ?: core.title(target.titleKey())?.summary
 
-        core.recordProgress(
-            ProgressReport(
-                title = title,
+        val positionTicks = report.positionTicks
+        if (positionTicks != null && title != null) {
+            core.recordProgress(
+                ProgressReport(
+                    title = title,
+                    target = target,
+                    positionSeconds = positionTicks.toDouble() / TICKS_PER_SECOND,
+                    durationSeconds = media.durationSeconds,
+                    sourceId = active.sourceId,
+                ),
+            )
+        }
+
+        try {
+            rememberTrackChanges(
                 target = target,
-                positionSeconds = positionTicks.toDouble() / TICKS_PER_SECOND,
-                durationSeconds = durationSeconds,
-                sourceId = active.sourceId,
+                active = active,
+                media = media,
+                report = report,
+                seriesName = title?.name,
+                clientKey = clientKey,
+            )
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (exception: Exception) {
+            logger.warn(exception) { "Failed to remember track selection for $target" }
+        }
+    }
+
+    private suspend fun rememberTrackChanges(
+        target: PlayTarget,
+        active: ActiveStream,
+        media: ProbedMedia,
+        report: PlaybackProgressInfo,
+        seriesName: String?,
+        clientKey: String?,
+    ) {
+        if (target !is PlayTarget.Episode) return
+        if (report.audioStreamIndex == null && report.subtitleStreamIndex == null) return
+
+        // After a release switch, the old player's last reports number the old file's tracks.
+        val reportedMediaSourceId = report.mediaSourceId?.takeIf { it.isNotBlank() }
+        if (reportedMediaSourceId != null && reportedMediaSourceId != active.mediaSourceId) return
+
+        val [changed, current] = sessions.takeTrackChanges(
+            target = target,
+            streamId = active.streamId,
+            audioIndex = report.audioStreamIndex,
+            subtitleIndex = report.subtitleStreamIndex,
+            clientKey = clientKey,
+        )
+        val audioLanguage = changed.audioIndex?.let(media::audioLanguage)
+        val subtitle = changed.subtitleIndex?.let(media::subtitleSelection)
+        if (audioLanguage == null && subtitle == null) return
+
+        core.rememberTrackSelection(
+            target = target,
+            selection = TrackSelection(
+                audioLanguage = audioLanguage,
+                subtitle = subtitle,
+                playingAudioLanguage = current.audioIndex?.let(media::audioLanguage),
+                playingSubtitle = current.subtitleIndex?.let(media::subtitleSelection),
+                seriesName = seriesName,
             ),
         )
     }
 
     /** Records final progress and forgets the active release for the item named in [report]. */
-    suspend fun stop(report: PlaybackProgressInfo) {
-        recordProgress(report)
-        itemRef(report.itemId)?.playTarget()?.let { sessions.forget(it) }
+    suspend fun stop(
+        report: PlaybackProgressInfo,
+        clientKey: String? = null,
+    ) {
+        try {
+            recordProgress(
+                report = report,
+                clientKey = clientKey,
+            )
+        } finally {
+            itemRef(report.itemId)?.playTarget()?.let { sessions.forget(it) }
+        }
     }
 
     /**
@@ -459,4 +541,17 @@ internal class PlaybackCoordinator(
             client = client,
         ) as? Outcome.Ok
     )?.value
+}
+
+private fun ProbedMedia.audioLanguage(index: Int): String? =
+    audio.firstOrNull { it.index == index && !it.commentary }?.languageCode()
+
+private fun ProbedMedia.subtitleSelection(index: Int): SubtitleSelection? {
+    if (index == SUBTITLES_OFF_INDEX) return SubtitleSelection.Off
+    val track = subtitles.firstOrNull { it.index == index } ?: return null
+
+    return SubtitleSelection.Track(
+        language = track.languageCode(),
+        kind = track.trackKind(),
+    )
 }

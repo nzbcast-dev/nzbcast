@@ -38,6 +38,7 @@
  * @property {string} health
  * @property {string} resetFailed
  * @property {string} clearReleaseGroups
+ * @property {string} clearTrackSelections
  */
 
 /**
@@ -951,12 +952,24 @@
     });
   }
 
-  function bindReleaseGroupClearButtons() {
-    const list = document.getElementById('release-group-list');
-    const empty = document.getElementById('release-group-empty');
-    const clearAll = document.getElementById('clear-all-release-groups');
-    const status = document.getElementById('release-group-status');
-    const buttons = Array.prototype.slice.call(document.querySelectorAll('[data-clear-release-groups]'));
+  /**
+   * @param {{
+   *   listId: string,
+   *   emptyId: string,
+   *   clearAllId: string,
+   *   statusId: string,
+   *   selector: string,
+   *   dataKey: string,
+   *   fallbackEndpoint: string,
+   *   errorMessage: string
+   * }} options
+   */
+  function bindLockClearButtons(options) {
+    const list = document.getElementById(options.listId);
+    const empty = document.getElementById(options.emptyId);
+    const clearAll = document.getElementById(options.clearAllId);
+    const status = document.getElementById(options.statusId);
+    const buttons = Array.prototype.slice.call(document.querySelectorAll(options.selector));
 
     function syncEmptyState(remainingCount) {
       const isEmpty = remainingCount === 0;
@@ -967,7 +980,7 @@
 
     buttons.forEach(function (button) {
       button.addEventListener('click', function () {
-        const endpoint = button.dataset.clearReleaseGroups || endpoints.clearReleaseGroups;
+        const endpoint = button.dataset[options.dataKey] || options.fallbackEndpoint;
         const row = button.closest('.lock-row');
         button.disabled = true;
         if (status) {
@@ -995,7 +1008,7 @@
             button.disabled = false;
             if (status) {
               status.className = 'test-result fail';
-              status.textContent = 'Could not clear release group lock.';
+              status.textContent = options.errorMessage;
             }
           });
       });
@@ -1136,7 +1149,26 @@
   window.addEventListener('pageshow', syncAllSecretWraps);
   bindHealthButtons();
   bindResetFailedButtons();
-  bindReleaseGroupClearButtons();
+  bindLockClearButtons({
+    listId: 'release-group-list',
+    emptyId: 'release-group-empty',
+    clearAllId: 'clear-all-release-groups',
+    statusId: 'release-group-status',
+    selector: '[data-clear-release-groups]',
+    dataKey: 'clearReleaseGroups',
+    fallbackEndpoint: endpoints.clearReleaseGroups,
+    errorMessage: 'Could not clear release group lock.'
+  });
+  bindLockClearButtons({
+    listId: 'track-selection-list',
+    emptyId: 'track-selection-empty',
+    clearAllId: 'clear-all-track-selections',
+    statusId: 'track-selection-status',
+    selector: '[data-clear-track-selections]',
+    dataKey: 'clearTrackSelections',
+    fallbackEndpoint: endpoints.clearTrackSelections,
+    errorMessage: 'Could not clear track preference.'
+  });
   bindResetBlockUsageButtons();
   watchSavedBannerRestart();
 

@@ -34,9 +34,12 @@ import nzbcast.server.library.LibraryDatabase
 import nzbcast.server.library.PlayabilityStore
 import nzbcast.server.library.SeriesReleaseGroup
 import nzbcast.server.library.SeriesReleaseGroupStore
+import nzbcast.server.library.SeriesTrackSelection
+import nzbcast.server.library.SeriesTrackSelectionStore
 import nzbcast.server.library.UnavailableStore
 import nzbcast.server.logs.LogBuffer
 import nzbcast.server.logs.RequestTraceToggle
+import nzbcast.server.parseEnabled
 import nzbcast.server.parseOptionalIntInRange
 import nzbcast.server.parseTimeoutSeconds
 import nzbcast.server.playback.BlockUsageSnapshot
@@ -64,6 +67,7 @@ private val INDEXER_CHECK_TIMEOUT = 10.seconds
 internal const val ROUTE_SETTINGS = "/settings"
 internal const val ROUTE_RESET_FAILED = "/settings/reset-failed"
 internal const val ROUTE_CLEAR_RELEASE_GROUPS = "/settings/release-groups/clear"
+internal const val ROUTE_CLEAR_TRACK_SELECTIONS = "/settings/track-selections/clear"
 internal const val ROUTE_RESET_BLOCK_USAGE = "/settings/block-usage/reset"
 internal const val ROUTE_BACKUP = "/settings/backup"
 internal const val ROUTE_LOGS = "/logs"
@@ -89,6 +93,7 @@ class SettingsRoutes(
     private val playability: PlayabilityStore? = null,
     private val libraryChanges: LibraryChanges? = null,
     private val releaseGroups: SeriesReleaseGroupStore? = null,
+    private val trackSelections: SeriesTrackSelectionStore? = null,
     private val database: Database? = null,
     private val logs: LogBuffer? = null,
     private val requestTrace: RequestTraceToggle? = null,
@@ -129,7 +134,7 @@ class SettingsRoutes(
                     savedValues = savedValues,
                 )
             }
-            val maintenance = maintenanceState()
+            val maintenance = maintenanceState(savedValues)
             val phoneSettingsUrl = call.resolvePhoneSettingsUrl()
 
             call.respondHtml {
@@ -174,19 +179,19 @@ class SettingsRoutes(
         post(ROUTE_CLEAR_RELEASE_GROUPS) {
             if (call.refuseCrossSite()) return@post
 
-            val rawTmdbId = call.request.queryParameters[PARAM_TMDB_ID]
-            if (rawTmdbId != null) {
-                val tmdbId = rawTmdbId.toIntOrNull()
-                    ?: return@post call.respond(
-                        status = HttpStatusCode.BadRequest,
-                        message = "Invalid TMDB id",
-                    )
-                releaseGroups?.clear(tmdbId)
-            } else {
-                releaseGroups?.clearAll()
-            }
+            call.clearSeries(
+                clearOne = { tmdbId -> releaseGroups?.clear(tmdbId) },
+                clearAll = { releaseGroups?.clearAll() },
+            )
+        }
 
-            call.respond(HttpStatusCode.NoContent)
+        post(ROUTE_CLEAR_TRACK_SELECTIONS) {
+            if (call.refuseCrossSite()) return@post
+
+            call.clearSeries(
+                clearOne = { tmdbId -> trackSelections?.clear(tmdbId) },
+                clearAll = { trackSelections?.clearAll() },
+            )
         }
 
         post(ROUTE_RESET_BLOCK_USAGE) {
@@ -267,7 +272,7 @@ class SettingsRoutes(
                 saved = savedValues,
             )
             if (!validation.isValid) {
-                val maintenance = maintenanceState()
+                val maintenance = maintenanceState(savedValues)
                 val phoneSettingsUrl = call.resolvePhoneSettingsUrl()
                 val blockUsageBySlot = blockUsageForRows(
                     blocks = validation.blocks,
@@ -333,12 +338,16 @@ class SettingsRoutes(
         )
     }
 
-    private suspend fun maintenanceState(): MaintenanceState = MaintenanceState(
+    // The track memory flags follow server.env, since a client can change them without a restart.
+    private suspend fun maintenanceState(savedValues: Map<String, String>): MaintenanceState = MaintenanceState(
         failedReleaseCount = failedReleaseCount(),
         unavailableTitleCount = unavailableTitleCount(),
         hiddenPlayabilityCount = hiddenPlayabilityCount(),
         releaseGroups = releaseGroupLocks(),
         clampReleaseGroups = settings.clampReleaseGroups,
+        trackSelections = rememberedTrackSelections(),
+        rememberAudioSelections = savedValues[KEY_NZBCAST_REMEMBER_AUDIO_SELECTIONS].parseEnabled(),
+        rememberSubtitleSelections = savedValues[KEY_NZBCAST_REMEMBER_SUBTITLE_SELECTIONS].parseEnabled(),
         canDownloadBackup = database != null,
         failureTtlDays = settings.tuning.failureTtlDays,
     )
@@ -350,6 +359,8 @@ class SettingsRoutes(
     private suspend fun hiddenPlayabilityCount(): Long = playability?.countHidden() ?: 0L
 
     private suspend fun releaseGroupLocks(): List<SeriesReleaseGroup> = releaseGroups?.listAll().orEmpty()
+
+    private suspend fun rememberedTrackSelections(): List<SeriesTrackSelection> = trackSelections?.listAll().orEmpty()
 
     /** Checks every enabled indexer with a saved URL and API key in parallel, reusing recent results. */
     private suspend fun indexerStatuses(
@@ -451,6 +462,26 @@ class SettingsRoutes(
             )
         }.toMap()
     }
+}
+
+/** Clears the one series the request names, or every series when it names none. */
+private suspend fun ApplicationCall.clearSeries(
+    clearOne: suspend (tmdbId: Int) -> Unit,
+    clearAll: suspend () -> Unit,
+) {
+    val rawTmdbId = request.queryParameters[PARAM_TMDB_ID]
+    if (rawTmdbId == null) {
+        clearAll()
+        return respond(HttpStatusCode.NoContent)
+    }
+
+    val tmdbId = rawTmdbId.toIntOrNull()
+        ?: return respond(
+            status = HttpStatusCode.BadRequest,
+            message = "Invalid TMDB id",
+        )
+    clearOne(tmdbId)
+    respond(HttpStatusCode.NoContent)
 }
 
 private fun Map<String, String>.blockValue(

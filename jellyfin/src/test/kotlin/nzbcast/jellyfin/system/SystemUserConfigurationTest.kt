@@ -23,6 +23,8 @@ class SystemUserConfigurationTest {
                 subtitlesAlways = true,
                 enableNextEpisodeAutoPlay = false,
                 hidePlayedInLatest = false,
+                rememberAudioSelections = false,
+                rememberSubtitleSelections = false,
             )
         }
         val routes = SystemRoutes(core)
@@ -45,6 +47,8 @@ class SystemUserConfigurationTest {
         )
         assertFalse(decoded.configuration.enableNextEpisodeAutoPlay)
         assertFalse(decoded.configuration.hidePlayedInLatest)
+        assertFalse(decoded.configuration.rememberAudioSelections)
+        assertFalse(decoded.configuration.rememberSubtitleSelections)
     }
 
     @Test
@@ -90,7 +94,8 @@ class SystemUserConfigurationTest {
                 "SubtitleMode": "Always",
                 "EnableNextEpisodeAutoPlay": false,
                 "HidePlayedInLatest": false,
-                "RememberAudioSelections": true,
+                "RememberAudioSelections": false,
+                "RememberSubtitleSelections": true,
                 "OrderedViews": ["10", "11"],
                 "LatestItemsExcludes": ["13"]
             }
@@ -107,13 +112,16 @@ class SystemUserConfigurationTest {
                     subtitlesAlways = true,
                     enableNextEpisodeAutoPlay = false,
                     hidePlayedInLatest = false,
+                    rememberAudioSelections = false,
+                    rememberSubtitleSelections = true,
                 ),
             ),
             actual = core.preferenceUpdates,
         )
 
         val loaded = routes.user().configuration
-        assertTrue(loaded.rememberAudioSelections)
+        assertFalse(loaded.rememberAudioSelections)
+        assertTrue(loaded.rememberSubtitleSelections)
         assertEquals(
             expected = listOf("10", "11"),
             actual = loaded.orderedViews,
@@ -129,10 +137,14 @@ class SystemUserConfigurationTest {
         core.preferences = core.preferences.copy(
             enableNextEpisodeAutoPlay = true,
             hidePlayedInLatest = true,
+            rememberAudioSelections = true,
+            rememberSubtitleSelections = false,
         )
         val refreshed = routes.user().configuration
         assertTrue(refreshed.enableNextEpisodeAutoPlay)
         assertTrue(refreshed.hidePlayedInLatest)
+        assertTrue(refreshed.rememberAudioSelections)
+        assertFalse(refreshed.rememberSubtitleSelections)
         assertEquals(
             expected = listOf("10", "11"),
             actual = refreshed.orderedViews,

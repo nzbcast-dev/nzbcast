@@ -12,6 +12,8 @@ data class PlaybackPreferences(
     val subtitlesAlways: Boolean = false,
     val enableNextEpisodeAutoPlay: Boolean = true,
     val hidePlayedInLatest: Boolean = true,
+    val rememberAudioSelections: Boolean = true,
+    val rememberSubtitleSelections: Boolean = true,
 ) {
     companion object {
         const val DEFAULT_SUBTITLE_LANGUAGE = "eng"

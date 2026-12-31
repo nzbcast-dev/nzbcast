@@ -4,9 +4,8 @@ import kotlinx.serialization.Serializable
 import nzbcast.api.PlaybackPreferences
 
 /**
- * The viewer's Jellyfin user configuration. Language, subtitle, auto-play, and hide-played-in-latest flags stay in
- * sync with the server's [PlaybackPreferences]; remaining client fields (including track-memory flags for future
- * per-series track selection) persist in SQLite.
+ * The viewer's Jellyfin user configuration. Language, subtitle, auto-play, hide-played-in-latest, and track-memory
+ * flags stay in sync with the server's [PlaybackPreferences]; remaining client fields persist in SQLite.
  */
 @Serializable
 internal data class UserConfiguration(
@@ -16,8 +15,8 @@ internal data class UserConfiguration(
     val subtitleMode: SubtitlePlaybackMode = SubtitlePlaybackMode.DEFAULT,
     val displayMissingEpisodes: Boolean = false,
     val hidePlayedInLatest: Boolean = true,
-    val rememberAudioSelections: Boolean = false,
-    val rememberSubtitleSelections: Boolean = false,
+    val rememberAudioSelections: Boolean = true,
+    val rememberSubtitleSelections: Boolean = true,
     val enableNextEpisodeAutoPlay: Boolean = true,
     val enableLocalPassword: Boolean = false,
     val displayCollectionsView: Boolean = false,
@@ -35,6 +34,8 @@ internal fun UserConfiguration.withPlaybackPreferences(preferences: PlaybackPref
     subtitleMode = if (preferences.subtitlesAlways) SubtitlePlaybackMode.ALWAYS else SubtitlePlaybackMode.SMART,
     enableNextEpisodeAutoPlay = preferences.enableNextEpisodeAutoPlay,
     hidePlayedInLatest = preferences.hidePlayedInLatest,
+    rememberAudioSelections = preferences.rememberAudioSelections,
+    rememberSubtitleSelections = preferences.rememberSubtitleSelections,
 )
 
 internal fun UserConfiguration.toPlaybackPreferences(): PlaybackPreferences = PlaybackPreferences(
@@ -47,4 +48,6 @@ internal fun UserConfiguration.toPlaybackPreferences(): PlaybackPreferences = Pl
     subtitlesAlways = subtitleMode == SubtitlePlaybackMode.ALWAYS,
     enableNextEpisodeAutoPlay = enableNextEpisodeAutoPlay,
     hidePlayedInLatest = hidePlayedInLatest,
+    rememberAudioSelections = rememberAudioSelections,
+    rememberSubtitleSelections = rememberSubtitleSelections,
 )

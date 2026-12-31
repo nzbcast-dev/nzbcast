@@ -11,6 +11,7 @@ import nzbcast.server.catalog.tmdb.TmdbClient
 import nzbcast.server.library.FailedReleaseStore
 import nzbcast.server.library.LibraryDatabase
 import nzbcast.server.library.SeriesReleaseGroupStore
+import nzbcast.server.library.SeriesTrackSelectionStore
 import java.time.Instant
 import org.jetbrains.exposed.v1.jdbc.Database
 import kotlin.io.path.createTempDirectory
@@ -38,6 +39,8 @@ fun fakeSourceService(
     failedReleases: FailedReleaseStore = FailedReleaseStore(testDatabase()),
     seriesReleaseGroups: SeriesReleaseGroupStore = SeriesReleaseGroupStore(testDatabase()),
     ranking: RankingPreferences = RankingPreferences.DEFAULT,
+    seriesTracks: SeriesTrackSelectionStore? = null,
+    rememberAudioSelections: () -> Boolean = { true },
     clock: () -> Instant = Instant::now,
     answer: (Url) -> String?,
 ) = SourceService(
@@ -58,6 +61,8 @@ fun fakeSourceService(
     failedReleases = failedReleases,
     seriesReleaseGroups = seriesReleaseGroups,
     ranking = ranking,
+    seriesTracks = seriesTracks,
+    rememberAudioSelections = rememberAudioSelections,
     clock = clock,
 )
 

@@ -24,6 +24,8 @@ internal fun sourcesModule(settings: Settings): Module = module {
             clampReleaseGroups = settings.clampReleaseGroups,
             ranking = settings.ranking,
             animeSeasons = get(),
+            seriesTracks = get(),
+            rememberAudioSelections = { get<PlaybackPreferencesStore>().behavior().rememberAudioSelections },
         )
     }
 }

@@ -3,7 +3,10 @@ package nzbcast.jellyfin.playback
 import kotlinx.coroutines.test.runTest
 import nzbcast.api.MediaTrack
 import nzbcast.api.ProbedMedia
+import nzbcast.api.SubtitleSelection
+import nzbcast.api.SubtitleTrackKind
 import nzbcast.api.TrackChoice
+import nzbcast.api.TrackSelection
 import nzbcast.jellyfin.FakeCore
 import nzbcast.jellyfin.ItemRef
 import nzbcast.jellyfin.id
@@ -31,6 +34,16 @@ class PlaybackCoordinatorTest {
     )
     private val movie = PlayTarget.Movie(3)
     private val movieItemId = ItemRef.Movie(3).id()
+    private val episode: PlayTarget = PlayTarget.Episode(
+        tmdbId = 42,
+        season = 1,
+        episode = 1,
+    )
+    private val episodeItemId = ItemRef.Episode(
+        tmdbId = 42,
+        season = 1,
+        episode = 1,
+    ).id()
     private val tracks = TrackChoice(
         audioIndex = 1,
         subtitleIndex = null,
@@ -291,13 +304,409 @@ class PlaybackCoordinatorTest {
         assertEquals("1080p · 5.0 GB · Group5", available.last().name)
     }
 
-    private fun media(durationSeconds: Double) = ProbedMedia(
+    @Test
+    fun `recordProgress remembers episode track switches only when they diverge from initial tracks`() = runTest {
+        core.addTitle(
+            type = MediaType.SHOW,
+            tmdbId = 42,
+            name = "Sample Anime",
+        )
+        val probed = media(
+            durationSeconds = 1440.0,
+            audio = listOf(
+                MediaTrack.Audio(
+                    index = 1,
+                    codec = "aac",
+                    language = "jpn",
+                ),
+                MediaTrack.Audio(
+                    index = 2,
+                    codec = "aac",
+                    language = "eng",
+                ),
+            ),
+            subtitles = listOf(
+                MediaTrack.Subtitle(
+                    index = 10,
+                    codec = "ass",
+                    language = "eng",
+                    title = "English (Full)",
+                ),
+                MediaTrack.Subtitle(
+                    index = 11,
+                    codec = "ass",
+                    language = "eng",
+                    title = "Signs & Songs",
+                    forced = true,
+                ),
+            ),
+        )
+        core.probes["stream1"] = probed
+        core.trackChoices[probed] = TrackChoice(
+            audioIndex = 1,
+            subtitleIndex = 10,
+        )
+
+        assertNotNull(
+            coordinator.playbackInfo(
+                itemId = episodeItemId,
+                target = episode,
+            ),
+        )
+
+        // Initial playback report matching chosen tracks does not pin the series.
+        coordinator.recordProgress(
+            PlaybackProgressInfo(
+                itemId = episodeItemId,
+                positionTicks = 10_000_000L,
+                audioStreamIndex = 1,
+                subtitleStreamIndex = 10,
+            ),
+        )
+        assertTrue(core.rememberedTracks.isEmpty())
+
+        // Switching to English dub and subtitles off records both changes once.
+        coordinator.recordProgress(
+            PlaybackProgressInfo(
+                itemId = episodeItemId,
+                positionTicks = 20_000_000L,
+                audioStreamIndex = 2,
+                subtitleStreamIndex = -1,
+            ),
+        )
+        assertEquals(
+            expected = listOf(
+                episode to TrackSelection(
+                    audioLanguage = "eng",
+                    subtitle = SubtitleSelection.Off,
+                    playingAudioLanguage = "eng",
+                    playingSubtitle = SubtitleSelection.Off,
+                    seriesName = "Sample Anime",
+                ),
+            ),
+            actual = core.rememberedTracks,
+        )
+
+        // Repeated progress ticks with the same tracks do not re-record.
+        coordinator.recordProgress(
+            PlaybackProgressInfo(
+                itemId = episodeItemId,
+                positionTicks = 30_000_000L,
+                audioStreamIndex = 2,
+                subtitleStreamIndex = -1,
+            ),
+        )
+        assertEquals(1, core.rememberedTracks.size)
+
+        // Switching subtitles to forced Signs & Songs records only the subtitle change.
+        coordinator.recordProgress(
+            PlaybackProgressInfo(
+                itemId = episodeItemId,
+                positionTicks = 40_000_000L,
+                audioStreamIndex = 2,
+                subtitleStreamIndex = 11,
+            ),
+        )
+        assertEquals(
+            expected = episode to TrackSelection(
+                audioLanguage = null,
+                subtitle = SubtitleSelection.Track(
+                    language = "eng",
+                    kind = SubtitleTrackKind.FORCED,
+                ),
+                playingAudioLanguage = "eng",
+                playingSubtitle = SubtitleSelection.Track(
+                    language = "eng",
+                    kind = SubtitleTrackKind.FORCED,
+                ),
+                seriesName = "Sample Anime",
+            ),
+            actual = core.rememberedTracks.last(),
+        )
+    }
+
+    @Test
+    fun `a late report from the release just left is not a track switch`() = runTest {
+        val episode = PlayTarget.Episode(
+            tmdbId = 42,
+            season = 1,
+            episode = 1,
+        )
+        val episodeItemId = ItemRef.Episode(
+            tmdbId = 42,
+            season = 1,
+            episode = 1,
+        ).id()
+        val probed = ProbedMedia(
+            container = "matroska,webm",
+            video = MediaTrack.Video(
+                index = 0,
+                codec = "hevc",
+            ),
+            audio = listOf("jpn", "eng").mapIndexed { index, language ->
+                MediaTrack.Audio(
+                    index = index + 1,
+                    codec = "aac",
+                    language = language,
+                )
+            },
+            durationSeconds = 1440.0,
+        )
+        core.sourcesByTarget[episode] = listOf("source1", "source2").map { id ->
+            source(
+                id = id,
+                name = "Sample.Show.S01E01.1080p.$id",
+                sizeBytes = 1_000_000_000L,
+            )
+        }
+        core.probes["stream1"] = probed
+        core.probes["stream2"] = probed
+        core.trackChoices[probed] = TrackChoice(
+            audioIndex = 1,
+            subtitleIndex = null,
+        )
+        val [current, alternate] = assertNotNull(
+            coordinator.playbackInfo(
+                itemId = episodeItemId,
+                target = episode,
+            ),
+        ).mediaSources
+        assertNotNull(
+            coordinator.playbackInfo(
+                itemId = episodeItemId,
+                target = episode,
+                requestedMediaSourceId = alternate.id,
+            ),
+        )
+        suspend fun reportEnglishFrom(mediaSourceId: String) = coordinator.recordProgress(
+            PlaybackProgressInfo(
+                itemId = episodeItemId,
+                mediaSourceId = mediaSourceId,
+                audioStreamIndex = 2,
+            ),
+        )
+
+        reportEnglishFrom(current.id)
+        assertTrue(core.rememberedTracks.isEmpty())
+
+        reportEnglishFrom(alternate.id)
+        assertEquals("eng", core.rememberedTracks.single().second.audioLanguage)
+    }
+
+    @Test
+    fun `recordProgress ignores track switches on movies`() = runTest {
+        val probed = ProbedMedia(
+            container = "matroska,webm",
+            video = MediaTrack.Video(
+                index = 0,
+                codec = "h264",
+            ),
+            audio = listOf(
+                MediaTrack.Audio(
+                    index = 1,
+                    codec = "aac",
+                    language = "jpn",
+                ),
+                MediaTrack.Audio(
+                    index = 2,
+                    codec = "aac",
+                    language = "eng",
+                ),
+            ),
+            durationSeconds = 5400.0,
+        )
+        core.probes["stream1"] = probed
+        core.trackChoices[probed] = TrackChoice(
+            audioIndex = 1,
+            subtitleIndex = null,
+        )
+
+        assertNotNull(
+            coordinator.playbackInfo(
+                itemId = movieItemId,
+                target = movie,
+            ),
+        )
+        coordinator.recordProgress(
+            PlaybackProgressInfo(
+                itemId = movieItemId,
+                positionTicks = 10_000_000L,
+                audioStreamIndex = 2,
+                subtitleStreamIndex = -1,
+            ),
+        )
+
+        assertTrue(core.rememberedTracks.isEmpty())
+    }
+
+    @Test
+    fun `two clients on the same episode keep separate track baselines`() = runTest {
+        val probed = dualAudioMedia()
+        core.probes["stream1"] = probed
+        core.trackChoices[probed] = TrackChoice(
+            audioIndex = 1,
+            subtitleIndex = null,
+        )
+
+        assertNotNull(
+            coordinator.playbackInfo(
+                itemId = episodeItemId,
+                target = episode,
+                clientKey = "tv",
+            ),
+        )
+        assertNotNull(
+            coordinator.playbackInfo(
+                itemId = episodeItemId,
+                target = episode,
+                clientKey = "phone",
+            ),
+        )
+
+        // Phone switches to English; TV continues reporting Japanese without triggering another switch.
+        coordinator.recordProgress(
+            report = PlaybackProgressInfo(
+                itemId = episodeItemId,
+                audioStreamIndex = 2,
+            ),
+            clientKey = "phone",
+        )
+        coordinator.recordProgress(
+            report = PlaybackProgressInfo(
+                itemId = episodeItemId,
+                audioStreamIndex = 1,
+            ),
+            clientKey = "tv",
+        )
+
+        assertEquals(
+            expected = listOf("eng"),
+            actual = core.rememberedTracks.map { it.second.audioLanguage },
+        )
+    }
+
+    @Test
+    fun `stream opened without PlaybackInfo seeds baseline on first report and saves later switch`() = runTest {
+        val probed = media(
+            durationSeconds = 1440.0,
+            audio = listOf(
+                MediaTrack.Audio(
+                    index = 1,
+                    codec = "aac",
+                    language = "jpn",
+                ),
+                MediaTrack.Audio(
+                    index = 2,
+                    codec = "aac",
+                    language = "eng",
+                ),
+                MediaTrack.Audio(
+                    index = 3,
+                    codec = "aac",
+                    language = "eng",
+                    title = "Commentary",
+                    commentary = true,
+                ),
+            ),
+        )
+        core.probes["stream1"] = probed
+        assertNotNull(coordinator.ensureStream(episode))
+
+        // First report seeds the baseline without saving.
+        coordinator.recordProgress(
+            report = PlaybackProgressInfo(
+                itemId = episodeItemId,
+                audioStreamIndex = 1,
+            ),
+            clientKey = "tv",
+        )
+        assertTrue(core.rememberedTracks.isEmpty())
+
+        // Switching to a commentary track is ignored.
+        coordinator.recordProgress(
+            report = PlaybackProgressInfo(
+                itemId = episodeItemId,
+                audioStreamIndex = 3,
+            ),
+            clientKey = "tv",
+        )
+        assertTrue(core.rememberedTracks.isEmpty())
+
+        // Switching to normal English dub is saved.
+        coordinator.recordProgress(
+            report = PlaybackProgressInfo(
+                itemId = episodeItemId,
+                audioStreamIndex = 2,
+            ),
+            clientKey = "tv",
+        )
+        assertEquals(
+            expected = listOf("eng"),
+            actual = core.rememberedTracks.map { it.second.audioLanguage },
+        )
+    }
+
+    @Test
+    fun `track memory failure never drops watch progress or active stream cleanup on stop`() = runTest {
+        core.addTitle(
+            type = MediaType.SHOW,
+            tmdbId = 42,
+            name = "Sample Show",
+        )
+        val probed = dualAudioMedia()
+        core.probes["stream1"] = probed
+        core.trackChoices[probed] = TrackChoice(
+            audioIndex = 1,
+            subtitleIndex = null,
+        )
+        core.failRememberTrackSelection = true
+
+        assertNotNull(
+            coordinator.playbackInfo(
+                itemId = episodeItemId,
+                target = episode,
+            ),
+        )
+        coordinator.stop(
+            PlaybackProgressInfo(
+                itemId = episodeItemId,
+                positionTicks = 50_000_000L,
+                audioStreamIndex = 2,
+            ),
+        )
+
+        assertEquals(1, core.progressReports.size)
+        assertNull(sessions.active(episode))
+    }
+
+    private fun dualAudioMedia(durationSeconds: Double = 1440.0) = media(
+        durationSeconds = durationSeconds,
+        audio = listOf(
+            MediaTrack.Audio(
+                index = 1,
+                codec = "aac",
+                language = "jpn",
+            ),
+            MediaTrack.Audio(
+                index = 2,
+                codec = "aac",
+                language = "eng",
+            ),
+        ),
+    )
+
+    private fun media(
+        durationSeconds: Double,
+        audio: List<MediaTrack.Audio> = emptyList(),
+        subtitles: List<MediaTrack.Subtitle> = emptyList(),
+    ) = ProbedMedia(
         container = "matroska,webm",
         video = MediaTrack.Video(
             index = 0,
             codec = "h264",
         ),
-        audio = emptyList(),
+        audio = audio,
+        subtitles = subtitles,
         durationSeconds = durationSeconds,
     )
 

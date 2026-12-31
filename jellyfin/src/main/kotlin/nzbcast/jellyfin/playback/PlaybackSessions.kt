@@ -17,6 +17,7 @@ private const val MAX_ACTIVE_STREAMS = 64L
 private val ACTIVE_STREAM_TTL: Duration = Duration.ofHours(12)
 private const val MAX_SOURCE_TARGETS = 500L
 private val SOURCE_TARGETS_TTL: Duration = Duration.ofHours(24)
+private const val DEFAULT_TRACK_CLIENT_KEY = ""
 
 /**
  * Tracks the active stream and opaque media source ids per title. Each release gets an unguessable 32-hex
@@ -94,6 +95,76 @@ internal class PlaybackSessions(
         }
     }
 
+    /** Records the initial chosen track indices for [clientKey] on [target] when its [streamId] still matches. */
+    fun recordInitialTracks(
+        target: PlayTarget,
+        streamId: String,
+        audioIndex: Int,
+        subtitleIndex: Int,
+        clientKey: String? = null,
+    ) {
+        val key = trackKey(clientKey)
+        activeStreams.asMap().computeIfPresent(target) { _, current ->
+            if (current.streamId != streamId) return@computeIfPresent current
+
+            current.copy(
+                lastTracksByClient = current.lastTracksByClient + (
+                    key to TrackIndices(
+                        audioIndex = audioIndex,
+                        subtitleIndex = subtitleIndex,
+                    )
+                ),
+            )
+        }
+    }
+
+    /**
+     * Compares reported [audioIndex] and [subtitleIndex] against [clientKey]'s last-seen track indices on [target],
+     * advancing them atomically. When a dimension has no baseline yet (e.g., stream opened without PlaybackInfo),
+     * seeds it without reporting a change. Returns the changed indices alongside the updated current indices.
+     */
+    fun takeTrackChanges(
+        target: PlayTarget,
+        streamId: String,
+        audioIndex: Int?,
+        subtitleIndex: Int?,
+        clientKey: String? = null,
+    ): TrackChanges {
+        val key = trackKey(clientKey)
+        var result = TrackChanges()
+
+        activeStreams.asMap().computeIfPresent(target) { _, current ->
+            if (current.streamId != streamId) return@computeIfPresent current
+
+            val previous = current.lastTracksByClient[key] ?: TrackIndices()
+            val changedAudio = changedIndex(
+                reported = audioIndex,
+                last = previous.audioIndex,
+            )
+            val changedSubtitle = changedIndex(
+                reported = subtitleIndex,
+                last = previous.subtitleIndex,
+            )
+
+            val next = TrackIndices(
+                audioIndex = audioIndex ?: previous.audioIndex,
+                subtitleIndex = subtitleIndex ?: previous.subtitleIndex,
+            )
+
+            result = TrackChanges(
+                changed = TrackIndices(
+                    audioIndex = changedAudio,
+                    subtitleIndex = changedSubtitle,
+                ),
+                current = next,
+            )
+
+            current.copy(lastTracksByClient = current.lastTracksByClient + (key to next))
+        }
+
+        return result
+    }
+
     /** Probed chapters for the active stream of [target], or empty when none is active or probed. */
     fun chapters(target: PlayTarget): List<MediaChapter> = active(target)?.chapters.orEmpty()
 
@@ -129,6 +200,13 @@ internal class PlaybackSessions(
 }
 
 private val RANDOM = SecureRandom()
+
+private fun trackKey(clientKey: String?): String = clientKey.orEmpty().ifBlank { DEFAULT_TRACK_CLIENT_KEY }
+
+private fun changedIndex(
+    reported: Int?,
+    last: Int?,
+): Int? = reported?.takeIf { last != null && it != last }
 
 private fun randomMediaSourceId(): String {
     val bytes = ByteArray(MEDIA_SOURCE_ID_BYTES)

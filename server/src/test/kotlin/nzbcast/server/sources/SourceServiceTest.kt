@@ -10,6 +10,7 @@ import java.time.Instant
 import java.util.concurrent.atomic.AtomicInteger
 import nzbcast.api.Outcome
 import nzbcast.server.library.SeriesReleaseGroupStore
+import nzbcast.server.library.SeriesTrackSelectionStore
 import nzbcast.shared.playback.PlayTarget
 import nzbcast.shared.playback.Source
 import kotlin.test.Test
@@ -253,4 +254,94 @@ class SourceServiceTest {
     }
 
     private fun Url.isIndexer() = encodedPath == "/api"
+
+    @Test
+    fun `a remembered dub ranks dual-audio releases first only while audio memory is on`() = runTest {
+        val untagged = "Sample.Show.S01E02.1080p.WEB-GroupA"
+        val dualAudio = "Sample.Show.S01E02.DUAL.1080p.WEB-GroupB"
+        val show = """
+            {"id":42,"name":"Sample Show","original_language":"ja","genres":[{"id":18,"name":"Drama"}],
+             "external_ids":{"tvdb_id":99},"seasons":[{"season_number":1,"name":"Season 1","episode_count":2}]}
+        """.trimIndent()
+        val episode = PlayTarget.Episode(
+            tmdbId = 42,
+            season = 1,
+            episode = 2,
+        )
+        val seriesTracks = SeriesTrackSelectionStore(testDatabase())
+        var rememberAudio = true
+        val service = fakeSourceService(
+            seriesTracks = seriesTracks,
+            rememberAudioSelections = { rememberAudio },
+        ) { url ->
+            when {
+                url.isIndexer() -> newznabResults(untagged, dualAudio)
+                url.encodedPath == "/3/tv/42" -> show
+                else -> null
+            }
+        }
+        suspend fun firstRelease() =
+            assertIs<Outcome.Ok<List<Source>>>(service.sources(episode)).value.first().releaseName
+
+        assertEquals(untagged, firstRelease())
+
+        seriesTracks.rememberAudio(
+            tmdbId = 42,
+            audioLanguage = "eng",
+        )
+        assertEquals(dualAudio, firstRelease())
+
+        rememberAudio = false
+        assertEquals(untagged, firstRelease())
+
+        rememberAudio = true
+        seriesTracks.rememberAudio(
+            tmdbId = 42,
+            audioLanguage = "jpn",
+        )
+        assertEquals(untagged, firstRelease())
+    }
+
+    @Test
+    fun `a remembered dub ranks other dubs last without dropping them even from the pinned group`() = runTest {
+        val french = "Sample.Show.S01E02.FRENCH.1080p.WEB-GroupA"
+        val untagged = "Sample.Show.S01E02.1080p.WEB-GroupB"
+        val show = """
+            {"id":42,"name":"Sample Show","original_language":"fr","genres":[{"id":18,"name":"Drama"}],
+             "external_ids":{"tvdb_id":99},"seasons":[{"season_number":1,"name":"Season 1","episode_count":2}]}
+        """.trimIndent()
+        val seriesTracks = SeriesTrackSelectionStore(testDatabase())
+        seriesTracks.rememberAudio(
+            tmdbId = 42,
+            audioLanguage = "eng",
+        )
+        val releaseGroups = SeriesReleaseGroupStore(testDatabase())
+        releaseGroups.remember(
+            tmdbId = 42,
+            releaseGroup = "groupa",
+        )
+        val service = fakeSourceService(
+            seriesTracks = seriesTracks,
+            seriesReleaseGroups = releaseGroups,
+        ) { url ->
+            when {
+                url.isIndexer() -> newznabResults(french, untagged)
+                url.encodedPath == "/3/tv/42" -> show
+                else -> null
+            }
+        }
+
+        val outcome = service.sources(
+            PlayTarget.Episode(
+                tmdbId = 42,
+                season = 1,
+                episode = 2,
+            ),
+        )
+
+        assertEquals(
+            expected = listOf(untagged, french),
+            actual = assertIs<Outcome.Ok<List<Source>>>(outcome).value.map { it.releaseName },
+        )
+    }
 }

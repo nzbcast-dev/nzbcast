@@ -50,13 +50,19 @@ internal class PlaybackRoutes(
 
         for (path in PlaybackPath.PLAYING_PATHS) {
             jellyfinPost(path) {
-                coordinator.recordProgress(call.receiveJellyfin())
+                coordinator.recordProgress(
+                    report = call.receiveJellyfin(),
+                    clientKey = call.clientKey(),
+                )
                 call.respond(HttpStatusCode.NoContent)
             }
         }
 
         jellyfinPost(PlaybackPath.PLAYING_STOPPED) {
-            coordinator.stop(call.receiveJellyfin())
+            coordinator.stop(
+                report = call.receiveJellyfin(),
+                clientKey = call.clientKey(),
+            )
             call.respond(HttpStatusCode.NoContent)
         }
 
@@ -97,6 +103,7 @@ internal class PlaybackRoutes(
             target = target,
             requestedMediaSourceId = requestedSourceId,
             client = client,
+            clientKey = clientKey(),
         ) ?: return respond(HttpStatusCode.NotFound)
 
         respondJellyfin(info)
@@ -126,11 +133,13 @@ internal class PlaybackRoutes(
         respondRedirect(path)
     }
 
+    private fun ApplicationCall.clientKey(): String? = jellyfinClientKey(
+        headers = request.headers,
+        query = request.queryParameters,
+    )
+
     private fun ApplicationCall.resolveClientCapabilities(body: PlaybackInfoRequest?): ClientCapabilities {
-        val clientKey = jellyfinClientKey(
-            headers = request.headers,
-            query = request.queryParameters,
-        )
+        val clientKey = clientKey()
         val profile = body?.parsedDeviceProfile()?.toClientCapabilities()
         if (clientKey != null && profile != null && profile != ClientCapabilities.NONE) {
             capabilities.record(

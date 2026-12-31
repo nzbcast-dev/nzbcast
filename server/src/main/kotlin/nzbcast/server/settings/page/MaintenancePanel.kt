@@ -9,10 +9,13 @@ import kotlinx.html.h3
 import kotlinx.html.id
 import kotlinx.html.p
 import kotlinx.html.span
+import nzbcast.api.SubtitleSelection
+import nzbcast.api.SubtitleTrackKind
 import nzbcast.server.library.SeriesReleaseGroup
-import nzbcast.server.settings.PARAM_TMDB_ID
+import nzbcast.server.library.SeriesTrackSelection
 import nzbcast.server.settings.ROUTE_BACKUP
 import nzbcast.server.settings.ROUTE_CLEAR_RELEASE_GROUPS
+import nzbcast.server.settings.ROUTE_CLEAR_TRACK_SELECTIONS
 import nzbcast.server.settings.ROUTE_RESET_FAILED
 
 internal fun FlowContent.maintenancePanel(maintenance: MaintenanceState) {
@@ -72,6 +75,11 @@ internal fun FlowContent.maintenancePanel(maintenance: MaintenanceState) {
             releaseGroups = maintenance.releaseGroups,
             clampReleaseGroups = maintenance.clampReleaseGroups,
         )
+        trackSelectionLocks(
+            trackSelections = maintenance.trackSelections,
+            rememberAudioSelections = maintenance.rememberAudioSelections,
+            rememberSubtitleSelections = maintenance.rememberSubtitleSelections,
+        )
         if (maintenance.canDownloadBackup) {
             libraryBackup()
         }
@@ -81,59 +89,78 @@ internal fun FlowContent.maintenancePanel(maintenance: MaintenanceState) {
 private fun FlowContent.releaseGroupLocks(
     releaseGroups: List<SeriesReleaseGroup>,
     clampReleaseGroups: Boolean,
-) {
-    div(SettingsHtml.Css.SUBSECTION) {
-        h3 { +"Release group locks" }
-        p(SettingsHtml.Css.MUTED) {
-            if (clampReleaseGroups) {
-                +"Series pinned to the release group of their last finished episode. Clear one or all to "
-                +"re-rank fresh."
-            } else {
-                +"Not in use while 'Keep series on the same release group' is off."
-            }
+) = seriesLocks(
+    title = "Release group locks",
+    note = if (clampReleaseGroups) {
+        "Series pinned to the release group of their last finished episode. Clear one or all to re-rank fresh."
+    } else {
+        "Not in use while 'Keep series on the same release group' is off."
+    },
+    emptyNote = "No series release groups locked.",
+    clearAllLabel = "Clear all locks",
+    rows = releaseGroups.map { [tmdbId, releaseGroup, seriesName] ->
+        SeriesLockRow(
+            tmdbId = tmdbId,
+            seriesName = seriesName,
+            summary = releaseGroup,
+        )
+    },
+    rowClearLabel = "Clear release group lock for",
+    clearAttribute = SettingsHtml.Attr.DATA_CLEAR_RELEASE_GROUPS,
+    clearRoute = ROUTE_CLEAR_RELEASE_GROUPS,
+    listId = SettingsHtml.Id.RELEASE_GROUP_LIST,
+    emptyId = SettingsHtml.Id.RELEASE_GROUP_EMPTY,
+    clearAllId = SettingsHtml.Id.CLEAR_ALL_RELEASE_GROUPS,
+    statusId = SettingsHtml.Id.RELEASE_GROUP_STATUS,
+)
+
+private fun FlowContent.trackSelectionLocks(
+    trackSelections: List<SeriesTrackSelection>,
+    rememberAudioSelections: Boolean,
+    rememberSubtitleSelections: Boolean,
+) = seriesLocks(
+    title = "Series track preferences",
+    note = if (rememberAudioSelections || rememberSubtitleSelections) {
+        "Series with remembered audio or subtitle choices. Clear one or all to return to your global defaults."
+    } else {
+        "Not in use while both track memory toggles are off."
+    },
+    emptyNote = "No series track preferences saved.",
+    clearAllLabel = "Clear all track preferences",
+    rows = trackSelections.map { selection ->
+        SeriesLockRow(
+            tmdbId = selection.tmdbId,
+            seriesName = selection.seriesName,
+            summary = selection.summary(),
+        )
+    },
+    rowClearLabel = "Clear track preferences for",
+    clearAttribute = SettingsHtml.Attr.DATA_CLEAR_TRACK_SELECTIONS,
+    clearRoute = ROUTE_CLEAR_TRACK_SELECTIONS,
+    listId = SettingsHtml.Id.TRACK_SELECTION_LIST,
+    emptyId = SettingsHtml.Id.TRACK_SELECTION_EMPTY,
+    clearAllId = SettingsHtml.Id.CLEAR_ALL_TRACK_SELECTIONS,
+    statusId = SettingsHtml.Id.TRACK_SELECTION_STATUS,
+)
+
+private fun SeriesTrackSelection.summary(): String = listOfNotNull(
+    audioLanguage?.let { "Audio $it" },
+    subtitle?.summary(),
+).joinToString(", ")
+
+private fun SubtitleSelection.summary(): String = when (this) {
+    SubtitleSelection.Off -> "Subtitles off"
+    is SubtitleSelection.Track -> {
+        val languageLabel = language ?: "untagged"
+        val kindLabel = when (kind) {
+            SubtitleTrackKind.DIALOGUE -> null
+            SubtitleTrackKind.FORCED -> "forced"
+            SubtitleTrackKind.HEARING_IMPAIRED -> "SDH"
+            SubtitleTrackKind.DUBTITLE -> "dubtitle"
+            SubtitleTrackKind.COMMENTARY -> "commentary"
         }
-        p(SettingsHtml.Css.MUTED) {
-            id = SettingsHtml.Id.RELEASE_GROUP_EMPTY
-            if (releaseGroups.isNotEmpty()) attributes[SettingsHtml.Attr.HIDDEN] = ""
-            +"No series release groups locked."
-        }
-        div(SettingsHtml.Css.LOCK_LIST) {
-            id = SettingsHtml.Id.RELEASE_GROUP_LIST
-            if (releaseGroups.isEmpty()) attributes[SettingsHtml.Attr.HIDDEN] = ""
-            for (group in releaseGroups) {
-                val seriesLabel = group.seriesName ?: "Unknown series"
-                div(SettingsHtml.Css.LOCK_ROW) {
-                    span(SettingsHtml.Css.LOCK_META) {
-                        +"$seriesLabel: ${group.releaseGroup}"
-                    }
-                    button(
-                        classes = SettingsHtml.Css.BUTTON_SECONDARY,
-                        type = ButtonType.button,
-                    ) {
-                        attributes[SettingsHtml.Attr.DATA_CLEAR_RELEASE_GROUPS] =
-                            "$ROUTE_CLEAR_RELEASE_GROUPS?$PARAM_TMDB_ID=${group.tmdbId}"
-                        attributes[SettingsHtml.Attr.ARIA_LABEL] = "Clear release group lock for $seriesLabel"
-                        +"Clear"
-                    }
-                }
-            }
-        }
-        div(SettingsHtml.Css.TEST_ACTION) {
-            button(
-                classes = SettingsHtml.Css.BUTTON_DANGER,
-                type = ButtonType.button,
-            ) {
-                id = SettingsHtml.Id.CLEAR_ALL_RELEASE_GROUPS
-                attributes[SettingsHtml.Attr.DATA_CLEAR_RELEASE_GROUPS] = ROUTE_CLEAR_RELEASE_GROUPS
-                if (releaseGroups.isEmpty()) disabled = true
-                +"Clear all locks"
-            }
-            span(SettingsHtml.Css.TEST_RESULT) {
-                id = SettingsHtml.Id.RELEASE_GROUP_STATUS
-                attributes[SettingsHtml.Attr.ROLE] = SettingsHtml.Role.STATUS
-                attributes[SettingsHtml.Attr.ARIA_LIVE] = SettingsHtml.Attr.ARIA_LIVE_POLITE
-            }
-        }
+
+        if (kindLabel != null) "Subtitles $languageLabel ($kindLabel)" else "Subtitles $languageLabel"
     }
 }
 

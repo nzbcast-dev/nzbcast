@@ -29,6 +29,7 @@ object LibraryDatabase {
                 UnavailableTable,
                 PlayabilityTable,
                 SeriesReleaseGroupTable,
+                SeriesTrackSelectionTable,
                 DisplayPreferencesTable,
                 OmdbRatingsTable,
                 BlockUsageTable,

@@ -20,12 +20,15 @@ import io.github.carterhudson.usenet.UsenetFile
 import io.github.carterhudson.usenet.ktor.StreamRegistry
 import io.github.oshai.kotlinlogging.KotlinLogging
 import nzbcast.shared.playback.PlayRequest
+import nzbcast.server.PlaybackBehavior
 import nzbcast.server.PlaybackTuning
 import nzbcast.server.UpstreamService
 import nzbcast.server.catalog.AnimeSeasonResolver
 import nzbcast.server.catalog.tmdbTargetOrNull
+import nzbcast.server.library.SeriesTrackSelectionStore
 import nzbcast.server.library.UnavailableStore
 import nzbcast.server.logs.redactedMessage
+import nzbcast.server.sources.equivalentTrackCodes
 import nzbcast.shared.playback.PlayFailure
 import nzbcast.shared.playback.PlayResult
 import nzbcast.shared.playback.Source
@@ -62,6 +65,8 @@ class PlaybackService(
     private val unavailable: UnavailableStore,
     private val parallelAttempts: Int = PlaybackTuning().parallelAttempts,
     private val animeSeasons: AnimeSeasonResolver? = null,
+    private val behavior: () -> PlaybackBehavior = { PlaybackBehavior() },
+    private val seriesTracks: SeriesTrackSelectionStore? = null,
 ) {
     /**
      * Tries the chosen source, or the ranked list from the top, until one yields a playable file.
@@ -160,17 +165,37 @@ class PlaybackService(
     }
 
     /** See [nzbcast.api.NzbCore.chooseTracks]. */
-    fun chooseTracks(
+    suspend fun chooseTracks(
         target: PlayTarget,
         media: ProbedMedia,
     ): TrackChoice? {
         val currentLanguages = languages()
+        (val rememberAudioSelections, val rememberSubtitleSelections) = behavior()
+        val remembered = if (
+            target is PlayTarget.Episode &&
+            (rememberAudioSelections || rememberSubtitleSelections)
+        ) {
+            seriesTracks?.selectionFor(target.tmdbId)
+        } else {
+            null
+        }
+        val rememberedAudioCodes = remembered
+            ?.audioLanguage
+            ?.takeIf { rememberAudioSelections }
+            ?.let(::equivalentTrackCodes)
+        val rememberedSubtitle = remembered
+            ?.subtitle
+            ?.takeIf { rememberSubtitleSelections }
+
         return chooseTracks(
             media = media,
             audioCodes = currentLanguages.audioCodes(sources.originalLanguage(target)),
             subtitleCodes = currentLanguages.subtitles.trackCodes,
             subtitlesAlways = currentLanguages.subtitlesAlways,
             preferHearingImpaired = currentLanguages.preferHearingImpaired,
+            rememberedAudioCodes = rememberedAudioCodes,
+            rememberedSubtitle = rememberedSubtitle,
+            rememberedSubtitleAudioCodes = remembered?.subtitleAudioLanguage?.let(::equivalentTrackCodes),
         )
     }
 

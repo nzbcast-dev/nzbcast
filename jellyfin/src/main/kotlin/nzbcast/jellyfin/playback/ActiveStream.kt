@@ -11,4 +11,5 @@ internal data class ActiveStream(
     val releaseName: String?,
     val title: TitleSummary? = null,
     val chapters: List<MediaChapter> = emptyList(),
+    val lastTracksByClient: Map<String, TrackIndices> = emptyMap(),
 )

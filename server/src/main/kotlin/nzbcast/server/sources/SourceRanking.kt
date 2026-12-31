@@ -54,13 +54,14 @@ internal fun tagSection(title: String): String = TITLE_END.find(title)
     ?: title
 
 /**
- * Drops releases dubbed into a language other than [language] (null: one release names never mark, so any dub) and
- * releases from groups in [ranking].blockedGroups, then orders the rest best first: not previously failed, matching
- * [preferredReleaseGroup] when set, in [language] only, untagged too when [untaggedFits], then multi-language, then
- * other untagged; supported video codecs then bitrate ceiling from [client] (soft-demoted, preferring the lightest
- * stream when every release exceeds the cap, when [runtimeMinutes] is known); resolution by [ranking].maxQuality; size
- * and age caps (soft-demoted); HDR, REMUX, and codec preferences; global [ranking].preferredGroups; then newest, since
- * older posts are likelier to have expired or missing articles.
+ * Drops releases dubbed into a language other than [language] or [fallbackLanguage] (null: one release names never
+ * mark, so any dub) and releases from groups in [ranking].blockedGroups, then orders the rest best first: not
+ * previously failed, not a [fallbackLanguage] dub, matching [preferredReleaseGroup] when set, in [language] only,
+ * untagged too when [untaggedFits], then multi-language, then other untagged; supported video codecs then bitrate
+ * ceiling from [client] (soft-demoted, preferring the lightest stream when every release exceeds the cap, when
+ * [runtimeMinutes] is known); resolution by [ranking].maxQuality; size and age caps (soft-demoted); HDR, REMUX, and
+ * codec preferences; global [ranking].preferredGroups; then newest, since older posts are likelier to have expired or
+ * missing articles.
  */
 internal fun rankSources(
     items: List<NewznabItem>,
@@ -72,6 +73,7 @@ internal fun rankSources(
     ranking: RankingPreferences = RankingPreferences.DEFAULT,
     client: ClientCapabilities = ClientCapabilities.NONE,
     runtimeMinutes: Int? = null,
+    fallbackLanguage: Language? = language,
 ): List<Source> {
     val preferred = preferredReleaseGroup?.trim()?.lowercase()?.ifEmpty { null }
     return items
@@ -105,11 +107,20 @@ internal fun rankSources(
             isDubbed(
                 tags = it.tags,
                 language = language,
+            ) && isDubbed(
+                tags = it.tags,
+                language = fallbackLanguage,
             )
         }
         .filterNot { ranking.isBlocked(it.source.releaseGroup) }
         .sortedWith(
             compareBy<RankedCandidate> { it.source.previouslyFailed }
+                .thenBy {
+                    isDubbed(
+                        tags = it.tags,
+                        language = language,
+                    )
+                }
                 .thenBy { preferred != null && it.source.releaseGroup?.lowercase() != preferred }
                 .thenBy {
                     languageRank(

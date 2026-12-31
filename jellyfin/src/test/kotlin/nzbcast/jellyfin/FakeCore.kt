@@ -9,6 +9,7 @@ import nzbcast.api.Outcome
 import nzbcast.api.PlaybackPreferences
 import nzbcast.api.ProbedMedia
 import nzbcast.api.TrackChoice
+import nzbcast.api.TrackSelection
 import nzbcast.shared.catalog.AnimeFilter
 import nzbcast.shared.catalog.EpisodeSummary
 import nzbcast.shared.catalog.Genre
@@ -63,6 +64,10 @@ internal class FakeCore : NzbCore {
 
     /** The tracks chosen for a stream's media; media not here lacks the ones wanted. */
     val trackChoices = mutableMapOf<ProbedMedia, TrackChoice>()
+
+    val rememberedTracks = mutableListOf<Pair<PlayTarget, TrackSelection>>()
+    val progressReports = mutableListOf<ProgressReport>()
+    var failRememberTrackSelection: Boolean = false
 
     var preferences = PlaybackPreferences()
     val preferenceUpdates = mutableListOf<PlaybackPreferences>()
@@ -221,7 +226,9 @@ internal class FakeCore : NzbCore {
         total = size,
     )
 
-    override suspend fun recordProgress(report: ProgressReport) = Unit
+    override suspend fun recordProgress(report: ProgressReport) {
+        progressReports += report
+    }
 
     override suspend fun setWatched(change: WatchedChange) {
         watchedChanges += change
@@ -263,6 +270,14 @@ internal class FakeCore : NzbCore {
         target: PlayTarget,
         media: ProbedMedia,
     ): TrackChoice? = trackChoices[media]
+
+    override suspend fun rememberTrackSelection(
+        target: PlayTarget,
+        selection: TrackSelection,
+    ) {
+        if (failRememberTrackSelection) error("storage unavailable")
+        rememberedTracks += target to selection
+    }
 
     override fun playbackPreferences(): PlaybackPreferences = preferences
 

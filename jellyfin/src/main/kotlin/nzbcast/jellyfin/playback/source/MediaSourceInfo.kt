@@ -11,6 +11,8 @@ import nzbcast.jellyfin.playback.stream.toSubtitleStream
 import nzbcast.jellyfin.playback.stream.toVideoStream
 import nzbcast.shared.playback.Source
 
+internal const val SUBTITLES_OFF_INDEX = -1
+
 /** The release picked for an item, offered for direct play only: the server never transcodes for Jellyfin apps. */
 @Serializable
 internal data class MediaSourceInfo(
@@ -68,7 +70,7 @@ internal fun ProbedMedia.toMediaSource(
             subtitles.map { it.toSubtitleStream(isDefault = it.index == tracks.subtitleIndex) },
         defaultAudioStreamIndex = tracks.audioIndex,
         // Jellyfin's -1 starts with subtitles off.
-        defaultSubtitleStreamIndex = tracks.subtitleIndex ?: -1,
+        defaultSubtitleStreamIndex = tracks.subtitleIndex ?: SUBTITLES_OFF_INDEX,
         directStreamUrl = JellyfinPath.directStreamUrl(
             itemId = itemId,
             container = normalizedContainer,

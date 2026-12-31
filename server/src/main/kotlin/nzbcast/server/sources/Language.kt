@@ -137,6 +137,24 @@ private val TMDB_CODES = mapOf(
     "xx" to emptyList(),
 )
 
+private val ISO3_TO_ISO1: Map<String, String> by lazy {
+    buildMap {
+        for (iso1 in Locale.getISOLanguages()) {
+            val iso3 = threeLetterCode(iso1) ?: continue
+            putIfAbsent(iso3.lowercase(), iso1.lowercase())
+        }
+        for ([iso1, bibliographicCode] in BIBLIOGRAPHIC_CODES) {
+            putIfAbsent(bibliographicCode, iso1)
+        }
+    }
+}
+
+private fun threeLetterCode(code: String): String? = try {
+    Locale.forLanguageTag(code).isO3Language.takeIf { it.isNotEmpty() }
+} catch (_: MissingResourceException) {
+    null
+}
+
 /**
  * How files tag tracks in the language TMDB calls [code] (ISO 639-1, such as "ko"): "ko" and "kor". Empty for a
  * title with no spoken language, which any audio fits.
@@ -144,10 +162,19 @@ private val TMDB_CODES = mapOf(
 fun trackCodes(code: String): List<String> {
     TMDB_CODES[code]?.let { return it }
     Language.entries.firstOrNull { it.code == code }?.let { return it.trackCodes }
-    val threeLetter = try {
-        Locale.forLanguageTag(code).isO3Language
-    } catch (_: MissingResourceException) {
-        null
-    }
-    return listOfNotNull(code, threeLetter?.takeIf { it.isNotEmpty() }, BIBLIOGRAPHIC_CODES[code]).distinct()
+    return listOfNotNull(code, threeLetterCode(code), BIBLIOGRAPHIC_CODES[code]).distinct()
+}
+
+/**
+ * [code] itself, then the other ISO 639-1 and ISO 639-2 codes files use for that language (e.g. "eng" -> ["eng",
+ * "en"]). Cantonese ("yue") also accepts files tagged only as Chinese, but Chinese does not accept "yue".
+ */
+fun equivalentTrackCodes(code: String): List<String> {
+    val normalized = code.trim().lowercase().takeIf { it.isNotEmpty() } ?: return emptyList()
+    val equivalents = Language.fromTrackCode(normalized)?.trackCodes
+        ?: ISO3_TO_ISO1[normalized]?.let(::trackCodes)
+        ?: TMDB_CODES.values.firstOrNull { it.firstOrNull() == normalized }
+        ?: trackCodes(normalized)
+
+    return (listOf(normalized) + equivalents).distinct()
 }

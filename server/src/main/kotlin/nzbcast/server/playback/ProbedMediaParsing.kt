@@ -52,16 +52,20 @@ private fun FFProbeOutput.Stream.toVideoTrack(): MediaTrack.Video = MediaTrack.V
     frameRate = parseFrameRate(averageFrameRate) ?: parseFrameRate(realFrameRate),
 )
 
-private fun FFProbeOutput.Stream.toAudioTrack(): MediaTrack.Audio = MediaTrack.Audio(
-    index = index,
-    codec = codecName,
-    language = tags?.language,
-    title = tags?.title,
-    bitRate = bitRate(),
-    channels = channels,
-    channelLayout = channelLayout,
-    sampleRate = sampleRate?.toIntOrNull(),
-)
+private fun FFProbeOutput.Stream.toAudioTrack(): MediaTrack.Audio {
+    val title = tags?.title
+    return MediaTrack.Audio(
+        index = index,
+        codec = codecName,
+        language = tags?.language,
+        title = title,
+        bitRate = bitRate(),
+        channels = channels,
+        channelLayout = channelLayout,
+        sampleRate = sampleRate?.toIntOrNull(),
+        commentary = disposition?.comment == 1 || title.isCommentaryTitle(),
+    )
+}
 
 private val FULL_SUBTITLE_TITLE = Regex("""(?i)\b(full|dialogue?|main|complete)\b""")
 private val FORCED_SUBTITLE_TITLE = Regex(

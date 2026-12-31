@@ -35,6 +35,7 @@ internal fun settingsRoutesModule(
             playability = getOrNull(),
             libraryChanges = getOrNull(),
             releaseGroups = getOrNull(),
+            trackSelections = getOrNull(),
             database = getOrNull(),
             logs = getOrNull(),
             requestTrace = getOrNull(),

@@ -56,6 +56,8 @@ internal fun playbackModule(
             unavailable = get(),
             parallelAttempts = settings.tuning.parallelAttempts,
             animeSeasons = get(),
+            behavior = get<PlaybackPreferencesStore>()::behavior,
+            seriesTracks = get(),
         )
     }
     single {

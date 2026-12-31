@@ -29,6 +29,8 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.html.html
 import kotlinx.html.stream.appendHTML
+import nzbcast.api.SubtitleSelection
+import nzbcast.api.SubtitleTrackKind
 import nzbcast.server.HEADER_BOOT_ID
 import nzbcast.server.Settings
 import nzbcast.server.access.Access
@@ -39,6 +41,7 @@ import nzbcast.server.library.LibraryChanges
 import nzbcast.server.library.LibraryDatabase
 import nzbcast.server.library.PlayabilityStore
 import nzbcast.server.library.SeriesReleaseGroupStore
+import nzbcast.server.library.SeriesTrackSelectionStore
 import nzbcast.server.library.UnavailableStore
 import nzbcast.server.logs.LogBuffer
 import nzbcast.server.logs.LogLevel
@@ -1594,6 +1597,98 @@ class SettingsPageTest {
         )
     }
 
+    @Test
+    fun `POST settings track-selections clear removes single or all remembered tracks`() {
+        val trackSelections = SeriesTrackSelectionStore(testDatabase())
+
+        testSettingsApplication(
+            environmentContent = "NZBCAST_PASSWORD=hunter2\n",
+            trackSelections = trackSelections,
+        ) { environmentFile ->
+            trackSelections.rememberAudio(
+                tmdbId = 101,
+                audioLanguage = "eng",
+                seriesName = "Sample Show One",
+            )
+            trackSelections.rememberSubtitle(
+                tmdbId = 101,
+                subtitle = SubtitleSelection.Track(
+                    language = "eng",
+                    kind = SubtitleTrackKind.FORCED,
+                ),
+            )
+            trackSelections.rememberSubtitle(
+                tmdbId = 202,
+                subtitle = SubtitleSelection.Off,
+                seriesName = "Sample Show Two",
+            )
+
+            val page = fetchSettingsPage()
+            assertTrue("Sample Show One: Audio eng, Subtitles eng (forced)" in page)
+            assertTrue("Sample Show Two: Subtitles off" in page)
+            assertTrue("data-clear-track-selections=\"/settings/track-selections/clear?tmdbId=101\"" in page)
+            assertFalse(TRACK_MEMORY_OFF_NOTE in page)
+
+            assertEquals(
+                expected = HttpStatusCode.Forbidden,
+                actual = clearTracks(
+                    query = "?tmdbId=101",
+                    origin = "http://attacker.example",
+                ),
+            )
+            assertEquals(
+                expected = HttpStatusCode.BadRequest,
+                actual = clearTracks(query = "?tmdbId=abc"),
+            )
+            assertEquals(2, trackSelections.listAll().size)
+
+            assertEquals(
+                expected = HttpStatusCode.NoContent,
+                actual = clearTracks(query = "?tmdbId=101"),
+            )
+            assertEquals(listOf(202), trackSelections.listAll().map { it.tmdbId })
+
+            assertEquals(
+                expected = HttpStatusCode.NoContent,
+                actual = clearTracks(),
+            )
+            assertEquals(emptyList(), trackSelections.listAll())
+
+            // A client turns both flags off, which rewrites server.env without a restart.
+            environmentFile.writeText(
+                "NZBCAST_PASSWORD=hunter2\n" +
+                    "NZBCAST_REMEMBER_AUDIO_SELECTIONS=false\n" +
+                    "NZBCAST_REMEMBER_SUBTITLE_SELECTIONS=false\n",
+            )
+            assertTrue(TRACK_MEMORY_OFF_NOTE in fetchSettingsPage())
+        }
+    }
+
+    private suspend fun ApplicationTestBuilder.fetchSettingsPage(): String = client.get("/settings") {
+        basicAuth(
+            username = "me",
+            password = "hunter2",
+        )
+    }.bodyAsText()
+
+    private suspend fun ApplicationTestBuilder.clearTracks(
+        query: String = "",
+        origin: String = "http://localhost",
+    ): HttpStatusCode = client.post("/settings/track-selections/clear$query") {
+        basicAuth(
+            username = "me",
+            password = "hunter2",
+        )
+        header(
+            key = HttpHeaders.Host,
+            value = "localhost",
+        )
+        header(
+            key = HttpHeaders.Origin,
+            value = origin,
+        )
+    }.status
+
     private fun testSettingsApplication(
         environmentContent: String,
         httpClient: HttpClient = HttpClient(MockEngine { respondError(HttpStatusCode.NotFound) }),
@@ -1602,6 +1697,7 @@ class SettingsPageTest {
         playability: PlayabilityStore? = null,
         libraryChanges: LibraryChanges? = null,
         releaseGroups: SeriesReleaseGroupStore? = null,
+        trackSelections: SeriesTrackSelectionStore? = null,
         database: Database? = null,
         logs: LogBuffer? = null,
         blockUsageStore: BlockUsageStore? = null,
@@ -1652,6 +1748,7 @@ class SettingsPageTest {
                         if (playability != null) single { playability }
                         if (libraryChanges != null) single { libraryChanges }
                         if (releaseGroups != null) single { releaseGroups }
+                        if (trackSelections != null) single { trackSelections }
                         if (database != null) single { database }
                         if (logs != null) single { logs }
                         if (resolvedBlockUsageStore != null) single { resolvedBlockUsageStore }
@@ -1685,6 +1782,7 @@ class SettingsPageTest {
     }
 }
 
+private const val TRACK_MEMORY_OFF_NOTE = "Not in use while both track memory toggles are off."
 private const val BLOCK_QUOTA_ENV =
     "NZBCAST_PASSWORD=hunter2\n" +
         "TMDB_READ_TOKEN=tmdb-secret\n" +

@@ -54,6 +54,8 @@ internal fun writePlaybackPreferences(
         }
         put(KEY_NZBCAST_NEXT_EPISODE_AUTO_PLAY, behavior.enableNextEpisodeAutoPlay.toString())
         put(KEY_NZBCAST_HIDE_PLAYED_IN_LATEST, behavior.hidePlayedInLatest.toString())
+        put(KEY_NZBCAST_REMEMBER_AUDIO_SELECTIONS, behavior.rememberAudioSelections.toString())
+        put(KEY_NZBCAST_REMEMBER_SUBTITLE_SELECTIONS, behavior.rememberSubtitleSelections.toString())
     }
     val removed = buildSet {
         if (languages.audio == null) add(KEY_NZBCAST_LANGUAGE)

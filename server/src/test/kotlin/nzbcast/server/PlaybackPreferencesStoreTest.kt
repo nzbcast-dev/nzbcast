@@ -4,6 +4,8 @@ import nzbcast.server.settings.ALWAYS_SUBTITLE_MODE
 import nzbcast.server.settings.KEY_NZBCAST_HIDE_PLAYED_IN_LATEST
 import nzbcast.server.settings.KEY_NZBCAST_LANGUAGE
 import nzbcast.server.settings.KEY_NZBCAST_NEXT_EPISODE_AUTO_PLAY
+import nzbcast.server.settings.KEY_NZBCAST_REMEMBER_AUDIO_SELECTIONS
+import nzbcast.server.settings.KEY_NZBCAST_REMEMBER_SUBTITLE_SELECTIONS
 import nzbcast.server.settings.KEY_NZBCAST_SUBTITLES
 import nzbcast.server.settings.KEY_NZBCAST_SUBTITLE_LANGUAGE
 import nzbcast.server.settings.KEY_TMDB_READ_TOKEN
@@ -59,6 +61,8 @@ class PlaybackPreferencesStoreTest {
             behavior = PlaybackBehavior(
                 enableNextEpisodeAutoPlay = false,
                 hidePlayedInLatest = false,
+                rememberAudioSelections = false,
+                rememberSubtitleSelections = false,
             ),
         )
 
@@ -86,6 +90,14 @@ class PlaybackPreferencesStoreTest {
         assertEquals(
             expected = "false",
             actual = saved[KEY_NZBCAST_HIDE_PLAYED_IN_LATEST],
+        )
+        assertEquals(
+            expected = "false",
+            actual = saved[KEY_NZBCAST_REMEMBER_AUDIO_SELECTIONS],
+        )
+        assertEquals(
+            expected = "false",
+            actual = saved[KEY_NZBCAST_REMEMBER_SUBTITLE_SELECTIONS],
         )
         val [languages, behavior] = store.current()
         assertEquals(
@@ -132,21 +144,27 @@ class PlaybackPreferencesStoreTest {
     }
 
     @Test
-    fun `settings parses auto-play and hide-played-in-latest flags with true defaults`() {
+    fun `settings parses synced playback flags with true defaults`() {
         val defaults = Settings.fromEnvironment(
             processEnvironment = mapOf("NZBCAST_CONFIG_DIR" to createTempDirectory().toString()),
         )
         assertTrue(defaults.nextEpisodeAutoPlay)
         assertTrue(defaults.hidePlayedInLatest)
+        assertTrue(defaults.rememberAudioSelections)
+        assertTrue(defaults.rememberSubtitleSelections)
 
         val disabled = Settings.fromEnvironment(
             processEnvironment = mapOf(
                 "NZBCAST_CONFIG_DIR" to createTempDirectory().toString(),
                 KEY_NZBCAST_NEXT_EPISODE_AUTO_PLAY to "false",
                 KEY_NZBCAST_HIDE_PLAYED_IN_LATEST to "false",
+                KEY_NZBCAST_REMEMBER_AUDIO_SELECTIONS to "false",
+                KEY_NZBCAST_REMEMBER_SUBTITLE_SELECTIONS to "false",
             ),
         )
         assertFalse(disabled.nextEpisodeAutoPlay)
         assertFalse(disabled.hidePlayedInLatest)
+        assertFalse(disabled.rememberAudioSelections)
+        assertFalse(disabled.rememberSubtitleSelections)
     }
 }
