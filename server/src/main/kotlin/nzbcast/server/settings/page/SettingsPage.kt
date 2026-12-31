@@ -30,6 +30,7 @@ import nzbcast.server.settings.form.IndexerFormRow
 import nzbcast.server.settings.form.SettingsValidationResult
 import nzbcast.server.settings.isChecked
 import nzbcast.server.sources.IndexerStatus
+import nzbcast.server.stats.ServerStatsSnapshot
 
 internal fun HTML.settingsPage(
     savedValues: Map<String, String>,
@@ -46,6 +47,7 @@ internal fun HTML.settingsPage(
     configDir: String,
     dataDir: String,
     maintenance: MaintenanceState,
+    stats: ServerStatsSnapshot? = null,
     logs: LogsPanelState?,
     phoneSettingsUrl: String?,
 ) {
@@ -101,6 +103,7 @@ internal fun HTML.settingsPage(
                     jumpRail(
                         activeSection = activeSection,
                         validation = validation,
+                        showStats = stats != null,
                         showLogs = logs != null,
                     )
                     telemetryStrip(
@@ -164,6 +167,9 @@ internal fun HTML.settingsPage(
                             )
                         }
                     }
+                    if (stats != null) {
+                        statsPanel(snapshot = stats)
+                    }
                     maintenancePanel(maintenance = maintenance)
                     if (logs != null) {
                         logsPanel(logs = logs)
@@ -191,6 +197,9 @@ internal fun HTML.settingsPage(
             unsafe { raw(SETTINGS_CLIENT_CONFIG_JSON) }
         }
         script { unsafe { raw(SETTINGS_SCRIPT) } }
+        if (stats != null) {
+            script { unsafe { raw(STATS_SCRIPT) } }
+        }
         if (logs != null) {
             script { unsafe { raw(LOGS_SCRIPT) } }
         }

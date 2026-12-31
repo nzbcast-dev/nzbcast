@@ -11,6 +11,9 @@ import java.util.concurrent.atomic.AtomicInteger
 import nzbcast.api.Outcome
 import nzbcast.server.library.SeriesReleaseGroupStore
 import nzbcast.server.library.SeriesTrackSelectionStore
+import nzbcast.server.stats.IndexerHealth
+import nzbcast.server.stats.StatsCollector
+import nzbcast.server.stats.searchStats
 import nzbcast.shared.playback.PlayTarget
 import nzbcast.shared.playback.Source
 import kotlin.test.Test
@@ -47,6 +50,53 @@ class SourceServiceTest {
         )
         assertTrue("apikey=***" in unavailable.reason)
         assertFalse("secret-indexer-key" in unavailable.reason)
+    }
+
+    @Test
+    fun `a repeated search counts as a cache hit without another indexer query`() = runTest {
+        val stats = StatsCollector()
+        val service = fakeSourceService(stats = stats) { url ->
+            if (url.isIndexer()) newznabResults("Movie.2020.1080p") else movieDetail
+        }
+
+        service.sources(movie)
+        service.sources(movie)
+
+        val search = stats.searchStats()
+        assertEquals(
+            expected = 2L,
+            actual = search.totalRequests,
+        )
+        assertEquals(
+            expected = 1L,
+            actual = search.cacheHits,
+        )
+        assertEquals(
+            expected = 1L,
+            actual = search.indexers.single().queries,
+        )
+    }
+
+    @Test
+    fun `a failed indexer query is counted as a failure`() = runTest {
+        val stats = StatsCollector()
+        val service = fakeSourceService(stats = stats) { url -> if (url.isIndexer()) null else movieDetail }
+
+        service.sources(movie)
+
+        val search = stats.searchStats()
+        assertEquals(
+            expected = 0L,
+            actual = search.cacheHits,
+        )
+        assertEquals(
+            expected = 1L,
+            actual = search.indexers.single().failures,
+        )
+        assertEquals(
+            expected = IndexerHealth.FAILED,
+            actual = search.indexers.single().health,
+        )
     }
 
     @Test

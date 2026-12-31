@@ -58,6 +58,7 @@ internal fun playbackModule(
             animeSeasons = get(),
             behavior = get<PlaybackPreferencesStore>()::behavior,
             seriesTracks = get(),
+            stats = getOrNull(),
         )
     }
     single {
@@ -65,6 +66,7 @@ internal fun playbackModule(
             streams = get(),
             streamBaseUrl = streamBaseUrl,
             probeTimeout = settings.tuning.probeTimeout,
+            stats = getOrNull(),
         ).also(onCreateCloseable)
     }
     single {

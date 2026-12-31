@@ -1,6 +1,5 @@
 package nzbcast.server.settings
 
-import io.ktor.client.HttpClient
 import io.ktor.http.ContentDisposition
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -45,7 +44,7 @@ import nzbcast.server.parseOptionalIntInRange
 import nzbcast.server.parseTimeoutSeconds
 import nzbcast.server.playback.BlockUsageSnapshot
 import nzbcast.server.playback.BlockUsageTracker
-import nzbcast.server.playback.toSnapshot
+import nzbcast.server.playback.blockUsageByAccountKey
 import nzbcast.server.settings.form.BlockFormRow
 import nzbcast.server.settings.form.IndexerFormRow
 import nzbcast.server.settings.form.SettingsValidator
@@ -56,6 +55,7 @@ import nzbcast.server.settings.page.formatBlockTelemetrySub
 import nzbcast.server.settings.page.formatBlockUsageText
 import nzbcast.server.settings.page.settingsPage
 import nzbcast.server.sources.IndexerStatus
+import nzbcast.server.stats.StatsRoutes
 import org.jetbrains.exposed.v1.jdbc.Database
 import java.nio.file.Path
 import kotlin.io.path.createTempDirectory
@@ -87,8 +87,8 @@ internal fun settingsSavedRoute(bootId: String): String = "$ROUTE_SETTINGS?$QUER
  */
 class SettingsRoutes(
     private val settings: Settings,
-    private val http: Lazy<HttpClient>,
     private val bootId: String,
+    private val indexerStatusCache: IndexerStatusCache,
     private val failedReleases: FailedReleaseStore? = null,
     private val unavailable: UnavailableStore? = null,
     private val playability: PlayabilityStore? = null,
@@ -100,14 +100,9 @@ class SettingsRoutes(
     private val requestTrace: RequestTraceToggle? = null,
     private val blockUsageTracker: BlockUsageTracker? = null,
     private val blockUsageStore: BlockUsageStore? = null,
-    clock: () -> Long = System::currentTimeMillis,
+    private val statsRoutes: StatsRoutes? = null,
     private val restart: () -> Unit = ::restartSoon,
 ) {
-    private val indexerStatusCache = IndexerStatusCache(
-        http = http,
-        clock = clock,
-    )
-
     fun mount(route: Route) = with(route) {
         get(ROUTE_SETTINGS) {
             val savedParam = call.request.queryParameters[QUERY_SAVED]
@@ -136,6 +131,7 @@ class SettingsRoutes(
                 )
             }
             val maintenance = maintenanceState(savedValues)
+            val stats = if (savedBanner) null else statsRoutes?.snapshot()
             val phoneSettingsUrl = call.resolvePhoneSettingsUrl()
 
             call.respondHtml {
@@ -154,6 +150,7 @@ class SettingsRoutes(
                     configDir = resolvedParent(settings.environmentFile),
                     dataDir = resolvedParent(settings.libraryFile),
                     maintenance = maintenance,
+                    stats = stats,
                     logs = logsPanelState(),
                     phoneSettingsUrl = phoneSettingsUrl,
                 )
@@ -274,6 +271,7 @@ class SettingsRoutes(
             )
             if (!validation.isValid) {
                 val maintenance = maintenanceState(savedValues)
+                val stats = statsRoutes?.snapshot()
                 val phoneSettingsUrl = call.resolvePhoneSettingsUrl()
                 val blockUsageBySlot = blockUsageForRows(
                     blocks = validation.blocks,
@@ -294,6 +292,7 @@ class SettingsRoutes(
                         configDir = resolvedParent(settings.environmentFile),
                         dataDir = resolvedParent(settings.libraryFile),
                         maintenance = maintenance,
+                        stats = stats,
                         logs = logsPanelState(),
                         phoneSettingsUrl = phoneSettingsUrl,
                     )
@@ -435,17 +434,14 @@ class SettingsRoutes(
         )
     }
 
-    private suspend fun usageByAccountKey(): Map<String, BlockUsageSnapshot>? = when {
-        blockUsageTracker != null -> blockUsageTracker.usageByAccountKey()
-        blockUsageStore != null -> blockUsageStore.all().mapValues { [_, totals] -> totals.toSnapshot() }
-        else -> null
-    }
-
     private suspend fun blockUsageForRows(
         blocks: List<BlockFormRow>,
         savedValues: Map<String, String>,
     ): Map<Int, BlockUsageSnapshot> {
-        val usageByKey = usageByAccountKey() ?: return emptyMap()
+        val usageByKey = blockUsageByAccountKey(
+            tracker = blockUsageTracker,
+            store = blockUsageStore,
+        ) ?: return emptyMap()
 
         return blocks.mapNotNull { (val slot, val sourceSlot) ->
             if (sourceSlot == null) return@mapNotNull null

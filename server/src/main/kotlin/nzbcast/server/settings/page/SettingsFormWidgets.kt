@@ -629,4 +629,5 @@ internal fun fieldGroupClasses(
 internal fun formatCount(
     count: Long,
     singular: String,
-): String = if (count == 1L) "1 $singular" else "$count ${singular}s"
+    plural: String = "${singular}s",
+): String = if (count == 1L) "1 $singular" else "$count $plural"

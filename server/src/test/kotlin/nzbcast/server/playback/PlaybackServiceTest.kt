@@ -13,6 +13,8 @@ import nzbcast.server.sources.LanguagePreferences
 import nzbcast.server.sources.fakeSourceService
 import nzbcast.server.sources.newznabResults
 import nzbcast.server.sources.testDatabase
+import nzbcast.server.stats.StatsCollector
+import nzbcast.server.stats.playbackStats
 import nzbcast.shared.playback.ClientCapabilities
 import nzbcast.shared.playback.PlayFailure
 import nzbcast.shared.playback.PlayRequest
@@ -34,6 +36,7 @@ class PlaybackServiceTest {
     private fun playback(
         answer: (Url) -> String?,
         parallelAttempts: Int = 3,
+        stats: StatsCollector? = null,
     ) = PlaybackService(
         sources = fakeSourceService(
             failedReleases = failedReleases,
@@ -59,6 +62,7 @@ class PlaybackServiceTest {
         usenetServers = 1,
         unavailable = UnavailableStore(database),
         parallelAttempts = parallelAttempts,
+        stats = stats,
     )
 
     /** Releases whose NZB was asked for, in request order. */
@@ -85,6 +89,26 @@ class PlaybackServiceTest {
     }
 
     private val threeReleases = listOf("Movie.2020.1080p.WEB", "Movie.2020.1080p.BluRay", "Movie.2020.720p.WEB")
+
+    @Test
+    fun `a play that fails is counted once in the stats`() = runTest {
+        val stats = StatsCollector()
+
+        playback(
+            answer = movieAnswers(),
+            stats = stats,
+        ).play(PlayRequest(target = PlayTarget.Movie(1)))
+
+        val counted = stats.playbackStats()
+        assertEquals(
+            expected = 1L,
+            actual = counted.failedCount,
+        )
+        assertEquals(
+            expected = 0L,
+            actual = counted.openedCount,
+        )
+    }
 
     @Test
     fun `a chosen release is the only one tried`() = runTest {

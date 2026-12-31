@@ -64,10 +64,12 @@ class SettingsTest {
                 IndexerSettings(
                     url = "https://second/api",
                     apiKey = "key2",
+                    slot = 2,
                 ),
                 IndexerSettings(
                     url = "https://third/api",
                     apiKey = "key3",
+                    slot = 3,
                 ),
             ),
             actual = settings.indexers,
@@ -174,6 +176,7 @@ class SettingsTest {
                 IndexerSettings(
                     url = "https://clamped-low/api",
                     apiKey = "key3",
+                    slot = 3,
                     name = null,
                     enabled = true,
                     timeoutSeconds = 3,
@@ -181,6 +184,7 @@ class SettingsTest {
                 IndexerSettings(
                     url = "https://clamped-high/api",
                     apiKey = "key4",
+                    slot = 4,
                     name = null,
                     enabled = true,
                     timeoutSeconds = 120,
@@ -210,6 +214,7 @@ class SettingsTest {
                 IndexerSettings(
                     url = "https://backup/api",
                     apiKey = "key2",
+                    slot = 2,
                 ),
             ),
             actual = settings.indexers,

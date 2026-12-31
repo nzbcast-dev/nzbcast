@@ -464,6 +464,7 @@ private fun indexerFromEnvironment(
     return IndexerSettings(
         url = url.trim(),
         apiKey = apiKey.trim(),
+        slot = slot,
         name = environment[nameKey]?.trim()?.takeIf { it.isNotEmpty() },
         enabled = environment[enabledKey].parseEnabled(),
         timeoutSeconds = environment[timeoutKey].parseTimeoutSeconds(),

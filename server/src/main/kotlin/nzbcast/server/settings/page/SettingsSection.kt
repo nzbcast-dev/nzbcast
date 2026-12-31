@@ -25,6 +25,10 @@ internal enum class SettingsSection(
         id = "access",
         label = "Access & Network",
     ),
+    STATS(
+        id = "stats",
+        label = "Stats",
+    ),
     MAINTENANCE(
         id = "maintenance",
         label = "Maintenance",

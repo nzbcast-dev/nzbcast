@@ -26,6 +26,10 @@ class MyListStore(private val database: Database) {
             }
     }
 
+    suspend fun count(): Long = database.query {
+        MyListTable.selectAll().count()
+    }
+
     suspend fun contains(
         type: MediaType,
         tmdbId: Int,

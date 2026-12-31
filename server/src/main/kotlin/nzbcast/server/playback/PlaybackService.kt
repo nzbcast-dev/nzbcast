@@ -29,6 +29,7 @@ import nzbcast.server.library.SeriesTrackSelectionStore
 import nzbcast.server.library.UnavailableStore
 import nzbcast.server.logs.redactedMessage
 import nzbcast.server.sources.equivalentTrackCodes
+import nzbcast.server.stats.StatsCollector
 import nzbcast.shared.playback.PlayFailure
 import nzbcast.shared.playback.PlayResult
 import nzbcast.shared.playback.Source
@@ -67,6 +68,7 @@ class PlaybackService(
     private val animeSeasons: AnimeSeasonResolver? = null,
     private val behavior: () -> PlaybackBehavior = { PlaybackBehavior() },
     private val seriesTracks: SeriesTrackSelectionStore? = null,
+    private val stats: StatsCollector? = null,
 ) {
     /**
      * Tries the chosen source, or the ranked list from the top, until one yields a playable file.
@@ -84,6 +86,7 @@ class PlaybackService(
             is Outcome.Ok -> outcome.value
             is Outcome.Unavailable -> {
                 logger.error { "Could not find releases: ${outcome.service}: ${outcome.reason}" }
+                stats?.recordPlayFailed(deadSkipped = 0)
                 return PlayResult.Failed(PlayFailure.Unreachable(outcome.service))
             }
         }
@@ -105,18 +108,34 @@ class PlaybackService(
         }
         // The last failure that was not the release's fault, such as a Usenet server that would not answer.
         var unreachable: Outcome.Unavailable? = null
+        var deadSkipped = 0
         val started = TimeSource.Monotonic.markNow()
         val playing = firstSuccess(
             candidates = candidates,
             parallelism = parallelAttempts,
             grace = BETTER_RELEASE_GRACE,
             keepStarting = { started.elapsedNow() < SEARCH_BUDGET },
-            onUnavailable = { _, outcome -> if (outcome.service != DEAD_RELEASE) unreachable = outcome },
+            onUnavailable = { _, outcome ->
+                if (outcome.service == DEAD_RELEASE) {
+                    deadSkipped++
+                } else {
+                    unreachable = outcome
+                }
+            },
             attempt = ::open,
         )
         if (playing != null) {
             val [source, file] = playing
-            val streamUrl = "$streamBaseUrl/stream/${streams.register(file)}"
+            val streamId = streams.register(file)
+            val streamUrl = "$streamBaseUrl/stream/$streamId"
+            stats?.recordPlayStarted(
+                streamId = streamId,
+                target = request.target,
+                releaseName = source.releaseName,
+                sizeBytes = file.size,
+                openDurationMs = started.elapsedNow().inWholeMilliseconds,
+                deadSkipped = deadSkipped,
+            )
             logger.info { "Playing ${source.releaseName}" }
             animeSeasons.tmdbTargetOrNull(request.target)?.let { unavailable.clear(it) }
             val currentLanguages = languages()
@@ -139,6 +158,8 @@ class PlaybackService(
         if (failure == PlayFailure.NoReleases || failure is PlayFailure.NothingPlays && failure.left == 0) {
             animeSeasons.tmdbTargetOrNull(request.target)?.let { unavailable.mark(it) }
         }
+
+        stats?.recordPlayFailed(deadSkipped = deadSkipped)
         return PlayResult.Failed(failure)
     }
 

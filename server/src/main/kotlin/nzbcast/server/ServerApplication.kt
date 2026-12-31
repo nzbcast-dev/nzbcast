@@ -14,6 +14,7 @@ import io.ktor.server.routing.application
 import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
 import io.ktor.server.websocket.WebSockets
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import nzbcast.api.NzbCore
 import nzbcast.server.access.Access
@@ -35,6 +36,9 @@ import nzbcast.server.settings.page.SignInRoutes
 import nzbcast.server.settings.restartSoon
 import nzbcast.server.settings.settingsRoutesModule
 import nzbcast.server.settings.testing.SettingsTestRoutes
+import nzbcast.server.stats.StatsCollector
+import nzbcast.server.stats.StatsRoutes
+import nzbcast.server.stats.statsModule
 import org.koin.core.module.Module
 import org.koin.ktor.ext.getKoin
 import org.koin.ktor.plugin.Koin
@@ -62,6 +66,7 @@ fun Application.configureServer(
                 bootId = bootId,
                 restart = restart,
             ),
+            statsModule(settings = settings),
             dependencies,
         )
     }
@@ -89,15 +94,23 @@ fun Application.configureServer(
             if (access.isPasswordSet) {
                 koin.get<SettingsRoutes>().mount(this)
                 koin.get<SettingsTestRoutes>().mount(this)
+                koin.get<StatsRoutes>().mount(this)
             }
             if (koin.getOrNull<LogBuffer>() != null) koin.get<LogRoutes>().mount(this)
         }
         koin.getOrNull<UsenetClient>()
             ?.let { client ->
+                val statsCollector = koin.get<StatsCollector>()
                 streamRoutes(
                     registry = koin.get(),
                     client = client,
+                    onBytesSent = statsCollector::recordStreamBytes,
                 )
+                launch(Dispatchers.IO) {
+                    statsCollector.runSamplingLoop(
+                        usenetPoolBytes = { client.poolStats().map { it.bytes } },
+                    )
+                }
                 if (settings.usenetBlocks.isNotEmpty()) {
                     koin.getOrNull<BlockUsageTracker>()?.let { tracker -> launch { tracker.runFlushLoop() } }
                 }

@@ -18,6 +18,7 @@ import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import nzbcast.api.ProbedMedia
 import nzbcast.server.PlaybackTuning
+import nzbcast.server.stats.StatsCollector
 import java.io.Closeable
 import java.io.IOException
 import kotlin.time.Duration
@@ -33,6 +34,7 @@ class MediaProbe internal constructor(
     private val streamBaseUrl: String,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val probeTimeout: Duration = PlaybackTuning().probeTimeout,
+    private val stats: StatsCollector? = null,
     private val runProbe: suspend (url: String, fallbackSizeBytes: Long) -> ProbedMedia? = { url, fallbackSizeBytes ->
         ffprobe(
             url = url,
@@ -47,11 +49,13 @@ class MediaProbe internal constructor(
         streamBaseUrl: String,
         ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
         probeTimeout: Duration = PlaybackTuning().probeTimeout,
+        stats: StatsCollector? = null,
     ) : this(
         streamSize = { id -> streams.get(id)?.size },
         streamBaseUrl = streamBaseUrl,
         ioDispatcher = ioDispatcher,
         probeTimeout = probeTimeout,
+        stats = stats,
     )
 
     private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
@@ -68,6 +72,7 @@ class MediaProbe internal constructor(
         val url = "$streamBaseUrl/stream/$id"
         return probes.get(id) {
             scope.async {
+                stats?.beginProbe(id)
                 try {
                     runProbe(url, fallbackSizeBytes)
                 } catch (exception: CancellationException) {
@@ -75,6 +80,8 @@ class MediaProbe internal constructor(
                 } catch (exception: IOException) {
                     logger.error { "ffprobe failed: ${exception.message}" }
                     null
+                } finally {
+                    stats?.endProbe(id)
                 }
             }.await()
         }

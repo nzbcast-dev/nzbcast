@@ -19,9 +19,9 @@ private val FAILED_STATUS_TTL = 15.seconds.toJavaDuration()
 private const val MAX_INDEXERS = 64L
 
 /** Runs Newznab status checks with a short in-memory cache keyed by URL, API key, and query User-Agent. */
-internal class IndexerStatusCache(
+class IndexerStatusCache(
     private val http: Lazy<HttpClient>,
-    clock: () -> Long = System::currentTimeMillis,
+    private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private data class CacheKey(
         val url: String,
@@ -32,15 +32,29 @@ internal class IndexerStatusCache(
     private val entries = Caffeine.newBuilder()
         .maximumSize(MAX_INDEXERS)
         .expireAfter(
-            Expiry.writing<CacheKey, IndexerStatus> { _, status ->
-                when (status) {
+            Expiry.writing<CacheKey, CachedIndexerStatus> { _, entry ->
+                when (entry.status) {
                     is IndexerStatus.Working -> WORKING_STATUS_TTL
                     is IndexerStatus.Failed -> FAILED_STATUS_TTL
                 }
             },
         )
         .ticker(millisTicker(clock))
-        .asCache<CacheKey, IndexerStatus>()
+        .asCache<CacheKey, CachedIndexerStatus>()
+
+    /** The cached status and its timestamp, or null when none is fresh. Never asks the indexer or waits for a check. */
+    fun cachedStatus(
+        url: String,
+        apiKey: String,
+        queryUserAgent: String = UserAgentSettings.DEFAULT_INDEXER_QUERY,
+    ): CachedIndexerStatus? {
+        val key = CacheKey(
+            url = url,
+            apiKey = apiKey,
+            queryUserAgent = queryUserAgent,
+        )
+        return entries.getOrNull(key)
+    }
 
     suspend fun status(
         url: String,
@@ -54,7 +68,7 @@ internal class IndexerStatusCache(
             queryUserAgent = queryUserAgent,
         )
         return entries.get(key) {
-            withTimeoutOrNull(timeout) {
+            val status = withTimeoutOrNull(timeout) {
                 NewznabClient(
                     http = http.value,
                     baseUrl = url,
@@ -62,6 +76,11 @@ internal class IndexerStatusCache(
                     queryUserAgent = queryUserAgent,
                 ).status()
             } ?: IndexerStatus.Failed("No answer in ${timeout.inWholeSeconds} seconds")
-        }
+
+            CachedIndexerStatus(
+                status = status,
+                checkedAtEpochMs = clock(),
+            )
+        }.status
     }
 }

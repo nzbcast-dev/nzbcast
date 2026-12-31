@@ -28,6 +28,7 @@ internal fun sourcesModule(settings: Settings): Module = module {
             animeSeasons = get(),
             seriesTracks = get(),
             rememberAudioSelections = { get<PlaybackPreferencesStore>().behavior().rememberAudioSelections },
+            stats = getOrNull(),
         )
     }
 }

@@ -23,6 +23,7 @@ import nzbcast.server.library.FailedReleaseStore
 import nzbcast.server.library.SeriesReleaseGroupStore
 import nzbcast.server.library.SeriesTrackSelectionStore
 import nzbcast.server.logs.redactedMessage
+import nzbcast.server.stats.StatsCollector
 import nzbcast.shared.playback.ClientCapabilities
 import nzbcast.shared.playback.PlayTarget
 import nzbcast.shared.playback.Source
@@ -30,6 +31,7 @@ import java.time.Instant
 import java.time.ZonedDateTime
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.TimeSource
 
 private val logger = KotlinLogging.logger {}
 private val SEARCH_CACHE_TTL = 10.minutes
@@ -51,6 +53,7 @@ class SourceService(
     private val animeSeasons: AnimeSeasonResolver? = null,
     private val seriesTracks: SeriesTrackSelectionStore? = null,
     private val rememberAudioSelections: () -> Boolean = { true },
+    private val stats: StatsCollector? = null,
     clock: () -> Instant = Instant::now,
 ) {
     // Filled by each listing, which every play and the source picker start with, so it need not survive a restart.
@@ -209,17 +212,23 @@ class SourceService(
      * The indexer's results for [target], reused for [SEARCH_CACHE_TTL] so pre-warming and retries skip duplicate
      * indexer calls. Ranking is redone each time, as failures and release group preferences change it.
      */
-    private suspend fun cachedSearch(target: PlayTarget): Outcome<Search> = try {
-        Outcome.Ok(
-            searchCache.get(target) {
+    private suspend fun cachedSearch(target: PlayTarget): Outcome<Search> {
+        var fetched = false
+        val result = try {
+            val search = searchCache.get(target) {
+                fetched = true
                 when (val outcome = fetchSearch(target)) {
                     is Outcome.Ok -> outcome.value
                     is Outcome.Unavailable -> throw SearchUnavailableException(outcome)
                 }
-            },
-        )
-    } catch (exception: SearchUnavailableException) {
-        exception.unavailable
+            }
+            Outcome.Ok(search)
+        } catch (exception: SearchUnavailableException) {
+            exception.unavailable
+        }
+
+        stats?.recordSearch(cacheHit = result is Outcome.Ok && !fetched)
+        return result
     }
 
     private suspend fun fetchSearch(target: PlayTarget): Outcome<Search> {
@@ -409,11 +418,42 @@ class SourceService(
     /** Every release known to be dead. */
     suspend fun failedIds(): Set<String> = failedReleases.all()
 
+    /** Runs [search] on one indexer, counting its time and outcome in the stats. */
+    private suspend fun searchIndexer(
+        index: Int,
+        indexer: NewznabClient,
+        search: suspend (NewznabClient) -> List<NewznabItem>,
+    ): List<NewznabItem> {
+        val started = TimeSource.Monotonic.markNow()
+        fun record(succeeded: Boolean) = stats?.recordIndexerQuery(
+            indexerIndex = index,
+            succeeded = succeeded,
+            durationMs = started.elapsedNow().inWholeMilliseconds,
+        )
+
+        return try {
+            search(indexer)
+                .map { it.copy(indexerIndex = index) }
+                .also { record(succeeded = true) }
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (exception: Exception) {
+            record(succeeded = false)
+            throw exception
+        }
+    }
+
     /** [search] run on every indexer at once. One that fails is logged and skipped. */
     private suspend fun fromAll(search: suspend (NewznabClient) -> List<NewznabItem>): List<NewznabItem> {
         val results = indexers
             .mapIndexed { index, indexer ->
-                suspend { search(indexer).map { it.copy(indexerIndex = index) } }
+                suspend {
+                    searchIndexer(
+                        index = index,
+                        indexer = indexer,
+                        search = search,
+                    )
+                }
             }
             .runTogether()
         results.forEachIndexed { index, result ->

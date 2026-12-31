@@ -18,6 +18,7 @@ internal fun settingsRoutesModule(
     bootId: String,
     restart: () -> Unit,
 ): Module = module {
+    single { IndexerStatusCache(http = lazy { get<HttpClient>() }) }
     single {
         PasswordSetupRoutes(
             environmentFile = settings.environmentFile,
@@ -28,7 +29,6 @@ internal fun settingsRoutesModule(
     single {
         SettingsRoutes(
             settings = settings,
-            http = lazy { get<HttpClient>() },
             bootId = bootId,
             failedReleases = getOrNull(),
             unavailable = getOrNull(),
@@ -41,6 +41,8 @@ internal fun settingsRoutesModule(
             requestTrace = getOrNull(),
             blockUsageTracker = getOrNull(),
             blockUsageStore = getOrNull(),
+            indexerStatusCache = get(),
+            statsRoutes = get(),
             restart = restart,
         )
     }

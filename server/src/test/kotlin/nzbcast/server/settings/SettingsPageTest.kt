@@ -29,6 +29,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.html.html
 import kotlinx.html.stream.appendHTML
+import kotlinx.serialization.json.Json
 import nzbcast.api.SubtitleSelection
 import nzbcast.api.SubtitleTrackKind
 import nzbcast.server.HEADER_BOOT_ID
@@ -53,6 +54,7 @@ import nzbcast.server.settings.page.SECRET_SET_PLACEHOLDER
 import nzbcast.server.settings.page.SECRET_UNSET_PLACEHOLDER
 import nzbcast.server.settings.page.settingsPage
 import nzbcast.server.sources.testDatabase
+import nzbcast.server.stats.ServerStatsSnapshot
 import nzbcast.shared.catalog.MediaType
 import nzbcast.shared.playback.PlayTarget
 import org.jetbrains.exposed.v1.jdbc.Database
@@ -1342,6 +1344,57 @@ class SettingsPageTest {
             assertTrue("""href="#logs" class="rail-link" data-rail-link="logs"""" in invalidBody)
             assertTrue("""<section class="settings-card" id="logs">""" in invalidBody)
         }
+    }
+
+    @Test
+    fun `settings page shows the stats card and serves its numbers only when signed in`() = testSettingsApplication(
+        environmentContent = "NZBCAST_PASSWORD=hunter2\n",
+    ) { _ ->
+        val page = client.get("/settings") {
+            basicAuth(
+                username = "me",
+                password = "hunter2",
+            )
+        }.bodyAsText()
+        assertTrue("""href="#stats" class="rail-link" data-rail-link="stats"""" in page)
+        assertTrue("""<section class="settings-card" id="stats">""" in page)
+        assertTrue("""data-stats-url="/settings/stats"""" in page)
+        assertTrue("""id="stats-chart-usenet-line"""" in page)
+        assertTrue("""id="stats-chart-stream-line"""" in page)
+        assertFalse("stats-bar-fill" in page)
+        assertEquals(
+            expected = 1,
+            actual = "Live Operations".toRegex().findAll(page).count(),
+        )
+
+        val stats = client.get("/settings/stats") {
+            basicAuth(
+                username = "me",
+                password = "hunter2",
+            )
+        }
+        assertEquals(
+            expected = HttpStatusCode.OK,
+            actual = stats.status,
+        )
+        val snapshot = Json.decodeFromString<ServerStatsSnapshot>(stats.bodyAsText())
+        assertEquals(
+            expected = 0L,
+            actual = snapshot.playback.openedCount,
+        )
+        assertEquals(
+            expected = 60,
+            actual = snapshot.activity.usenetBytesPerSecond.size,
+        )
+        assertEquals(
+            expected = 60,
+            actual = snapshot.activity.streamBytesPerSecond.size,
+        )
+
+        assertEquals(
+            expected = HttpStatusCode.Unauthorized,
+            actual = client.get("/settings/stats").status,
+        )
     }
 
     @Test

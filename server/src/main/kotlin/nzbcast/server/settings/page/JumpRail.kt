@@ -7,17 +7,29 @@ import kotlinx.html.nav
 import kotlinx.html.span
 import nzbcast.server.settings.form.SettingsValidationResult
 
+private val LIVE_OPERATIONS = setOf(SettingsSection.STATS, SettingsSection.MAINTENANCE, SettingsSection.LOGS)
+
 internal fun FlowContent.jumpRail(
     activeSection: SettingsSection,
     validation: SettingsValidationResult?,
+    showStats: Boolean,
     showLogs: Boolean,
 ) {
+    val visibleSections = SettingsSection.entries.filter { section ->
+        when (section) {
+            SettingsSection.STATS -> showStats
+            SettingsSection.LOGS -> showLogs
+            else -> true
+        }
+    }
+    val firstLiveSection = visibleSections.first { it in LIVE_OPERATIONS }
+
     nav(SettingsHtml.Css.JUMP_RAIL) {
         attributes[SettingsHtml.Attr.ARIA_LABEL] = "Settings sections"
         span(SettingsHtml.Css.RAIL_GROUP_LABEL) { +"Configuration" }
-        for (section in SettingsSection.entries) {
-            if (section == SettingsSection.LOGS && !showLogs) continue
-            if (section == SettingsSection.MAINTENANCE) {
+
+        for (section in visibleSections) {
+            if (section == firstLiveSection) {
                 div(SettingsHtml.Css.RAIL_DIVIDER) {}
                 span(SettingsHtml.Css.RAIL_GROUP_LABEL) { +"Live Operations" }
             }
@@ -33,8 +45,9 @@ internal fun FlowContent.jumpRail(
                 }
                 span { +section.label }
                 when (section) {
-                    SettingsSection.MAINTENANCE -> span(SettingsHtml.Css.RAIL_BADGE) { +SettingsHtml.Doc.BADGE_INSTANT }
+                    SettingsSection.STATS,
                     SettingsSection.LOGS -> span(SettingsHtml.Css.RAIL_BADGE) { +"Live" }
+                    SettingsSection.MAINTENANCE -> span(SettingsHtml.Css.RAIL_BADGE) { +SettingsHtml.Doc.BADGE_INSTANT }
                     else -> span(SettingsHtml.Css.RAIL_BADGE_ERROR) {
                         attributes[SettingsHtml.Attr.DATA_RAIL_ERROR] = section.id
                         if (errorCount == 0) attributes[SettingsHtml.Attr.HIDDEN] = ""

@@ -12,6 +12,7 @@ import io.ktor.server.request.uri
 import io.ktor.util.AttributeKey
 import nzbcast.api.redactUri
 import nzbcast.server.settings.ROUTE_LOGS
+import nzbcast.server.stats.ROUTE_STATS
 
 private val logger = KotlinLogging.logger {}
 private val HTTP_MARKER = KMarkerFactory.getMarker(HTTP_MARKER_NAME)
@@ -24,11 +25,13 @@ private val IGNORED_TRACE_PATHS = setOf(
     ROUTE_LOGS,
     ROUTE_LOGS_DOWNLOAD,
     ROUTE_LOGS_REQUEST_LOGGING,
+    ROUTE_STATS,
 )
 
 /**
  * Logs one line per completed HTTP request with sensitive query parameters redacted while [enabled] returns true.
- * Skips `/logs`, `/logs.txt`, and `/logs/request-logging` so the log viewer does not feed back into itself.
+ * Skips the log viewer's own requests, which would feed back into it, and the stats card's polling, which would crowd
+ * everything else out.
  */
 fun Application.traceRequests(
     enabled: () -> Boolean = { true },

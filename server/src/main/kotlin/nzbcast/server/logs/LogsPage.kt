@@ -151,19 +151,32 @@ internal fun HTML.logsPage(
     }
 }
 
-internal fun FlowContent.logsStatusRow() {
+internal fun FlowContent.logsStatusRow() = liveStatusRow(
+    badgeId = ID_STREAM_BADGE,
+    labelId = ID_STREAM_BADGE_LABEL,
+    statusId = ID_LOG_STATUS,
+    statusText = "Updates automatically every 2 seconds.",
+)
+
+/** The "Live" badge of a card that polls, with a line of status text its script keeps current. */
+internal fun FlowContent.liveStatusRow(
+    badgeId: String,
+    labelId: String,
+    statusId: String,
+    statusText: String,
+) {
     div("${SettingsHtml.Css.INLINE_ACTIONS} $CSS_LOGS_STATUS_ROW") {
         span(CSS_STREAM_BADGE) {
-            id = ID_STREAM_BADGE
+            id = badgeId
             span(SettingsHtml.Css.STATUS_DOT) {}
             span {
-                id = ID_STREAM_BADGE_LABEL
+                id = labelId
                 +BADGE_LIVE_TEXT
             }
         }
         p(SettingsHtml.Css.MUTED) {
-            id = ID_LOG_STATUS
-            +"Updates automatically every 2 seconds."
+            id = statusId
+            +statusText
         }
     }
 }

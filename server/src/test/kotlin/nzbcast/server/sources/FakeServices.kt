@@ -12,6 +12,7 @@ import nzbcast.server.library.FailedReleaseStore
 import nzbcast.server.library.LibraryDatabase
 import nzbcast.server.library.SeriesReleaseGroupStore
 import nzbcast.server.library.SeriesTrackSelectionStore
+import nzbcast.server.stats.StatsCollector
 import java.time.Instant
 import org.jetbrains.exposed.v1.jdbc.Database
 import kotlin.io.path.createTempDirectory
@@ -41,6 +42,7 @@ fun fakeSourceService(
     ranking: RankingPreferences = RankingPreferences.DEFAULT,
     seriesTracks: SeriesTrackSelectionStore? = null,
     rememberAudioSelections: () -> Boolean = { true },
+    stats: StatsCollector? = null,
     clock: () -> Instant = Instant::now,
     answer: (Url) -> String?,
 ) = SourceService(
@@ -63,6 +65,7 @@ fun fakeSourceService(
     ranking = ranking,
     seriesTracks = seriesTracks,
     rememberAudioSelections = rememberAudioSelections,
+    stats = stats,
     clock = clock,
 )
 

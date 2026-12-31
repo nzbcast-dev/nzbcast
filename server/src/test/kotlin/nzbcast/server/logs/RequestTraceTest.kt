@@ -41,12 +41,14 @@ class RequestTraceTest {
             get("/ping") { call.respond(HttpStatusCode.OK) }
             get("/logs") { call.respond(HttpStatusCode.OK) }
             get("/logs.txt") { call.respond(HttpStatusCode.OK) }
+            get("/settings/stats") { call.respond(HttpStatusCode.OK) }
         }
 
         client.get("/ping?api_key=supersecret&foo=bar")
         client.get("/missing?ApiKey=othersecret")
         client.get("/logs?after=0")
         client.get("/logs.txt")
+        client.get("/settings/stats")
 
         assertEquals(2, lines.size)
         assertTrue(lines[0].startsWith("HTTP 200 GET /ping?api_key=REDACTED&foo=bar ("))
