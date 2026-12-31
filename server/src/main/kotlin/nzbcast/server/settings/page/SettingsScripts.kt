@@ -6,6 +6,8 @@ import nzbcast.server.settings.BLOCK_PREFIX
 import nzbcast.server.settings.CLEAR_PREFIX
 import nzbcast.server.settings.INDEXERS_ERROR_FIELD
 import nzbcast.server.settings.INDEXER_PREFIX
+import nzbcast.server.settings.KEY_NZBCAST_INDEXER_QUERY_USER_AGENT
+import nzbcast.server.settings.KEY_NZBCAST_METADATA_USER_AGENT
 import nzbcast.server.settings.KEY_NZBCAST_PASSWORD
 import nzbcast.server.settings.KEY_NZBCAST_PASSWORD_CONFIRM
 import nzbcast.server.settings.KEY_OMDB_API_KEY
@@ -28,10 +30,12 @@ import nzbcast.server.settings.ROUTE_RESET_FAILED
 import nzbcast.server.settings.SUFFIX_API_KEY
 import nzbcast.server.settings.SUFFIX_CONNECTIONS
 import nzbcast.server.settings.SUFFIX_ENABLED
+import nzbcast.server.settings.SUFFIX_GRAB_USER_AGENT
 import nzbcast.server.settings.SUFFIX_HOST
 import nzbcast.server.settings.SUFFIX_NAME
 import nzbcast.server.settings.SUFFIX_PASS
 import nzbcast.server.settings.SUFFIX_PORT
+import nzbcast.server.settings.SUFFIX_QUERY_USER_AGENT
 import nzbcast.server.settings.SUFFIX_QUOTA_GB
 import nzbcast.server.settings.SUFFIX_SOURCE_SLOT
 import nzbcast.server.settings.SUFFIX_TIMEOUT
@@ -76,6 +80,7 @@ internal val SETTINGS_CLIENT_CONFIG_JSON: String by lazy {
                 url = SUFFIX_URL,
                 apiKey = SUFFIX_API_KEY,
                 timeout = SUFFIX_TIMEOUT,
+                queryUserAgent = SUFFIX_QUERY_USER_AGENT,
                 enabled = SUFFIX_ENABLED,
                 host = SUFFIX_HOST,
                 port = SUFFIX_PORT,
@@ -90,6 +95,8 @@ internal val SETTINGS_CLIENT_CONFIG_JSON: String by lazy {
                 SUFFIX_URL,
                 SUFFIX_API_KEY,
                 SUFFIX_TIMEOUT,
+                SUFFIX_QUERY_USER_AGENT,
+                SUFFIX_GRAB_USER_AGENT,
                 SUFFIX_ENABLED,
             ),
             blockParts = listOf(
@@ -137,6 +144,8 @@ internal val SETTINGS_CLIENT_CONFIG_JSON: String by lazy {
                 usenetPassClear = KEY_USENET_PASS.clearKey(),
                 nzbcastPassword = KEY_NZBCAST_PASSWORD,
                 nzbcastPasswordConfirm = KEY_NZBCAST_PASSWORD_CONFIRM,
+                indexerQueryUserAgent = KEY_NZBCAST_INDEXER_QUERY_USER_AGENT,
+                metadataUserAgent = KEY_NZBCAST_METADATA_USER_AGENT,
             ),
         ),
     )

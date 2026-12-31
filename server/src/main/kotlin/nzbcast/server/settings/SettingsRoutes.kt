@@ -25,6 +25,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import nzbcast.server.Settings
+import nzbcast.server.resolveIndexerQueryUserAgent
 import nzbcast.server.access.refuseCrossSite
 import nzbcast.server.blockAccountKey
 import nzbcast.server.library.BlockUsageStore
@@ -385,11 +386,16 @@ class SettingsRoutes(
                 row.timeout.parseTimeoutSeconds().seconds,
                 INDEXER_CHECK_TIMEOUT,
             )
+            val queryUserAgent = resolveIndexerQueryUserAgent(
+                override = row.queryUserAgent,
+                saved = savedValues,
+            )
             async {
                 val status = indexerStatusCache.status(
                     url = url,
                     apiKey = apiKey,
                     timeout = timeout,
+                    queryUserAgent = queryUserAgent,
                 )
                 row.slot to status
             }

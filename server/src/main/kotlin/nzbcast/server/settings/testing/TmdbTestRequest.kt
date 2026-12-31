@@ -7,4 +7,5 @@ import kotlinx.serialization.Serializable
 data class TmdbTestRequest(
     val token: String? = null,
     val useSaved: Boolean = false,
+    val userAgent: String? = null,
 )

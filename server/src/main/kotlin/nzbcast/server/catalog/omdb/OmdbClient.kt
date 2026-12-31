@@ -10,6 +10,8 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
 import nzbcast.server.LenientJson
+import nzbcast.server.UserAgentSettings
+import nzbcast.server.applyUserAgent
 import nzbcast.server.catalog.ConnectionCheck
 import nzbcast.server.catalog.ConnectionCheckFailed
 import nzbcast.server.catalog.ConnectionCheckOk
@@ -32,6 +34,7 @@ class OmdbClient(
     private val apiKey: String,
     private val http: HttpClient,
     private val store: OmdbRatingsStore,
+    private val userAgent: String = UserAgentSettings.DEFAULT_BROWSER,
     clock: () -> Long = System::currentTimeMillis,
 ) {
     private val cache = Caffeine.newBuilder()
@@ -61,6 +64,7 @@ class OmdbClient(
         timeout = FETCH_TIMEOUT,
         onNotFound = null,
         request = {
+            applyUserAgent(userAgent)
             parameter(
                 key = QUERY_IMDB_ID,
                 value = imdbId,
@@ -107,11 +111,13 @@ class OmdbClient(
         suspend fun verify(
             apiKey: String,
             http: HttpClient,
+            userAgent: String = UserAgentSettings.DEFAULT_BROWSER,
             timeout: Duration = VERIFY_TIMEOUT,
         ): ConnectionCheck {
             return try {
                 val [status, body] = http.getStatusAndBody(OMDB_URL) {
                     requestTimeout(timeout)
+                    applyUserAgent(userAgent)
                     parameter(
                         key = QUERY_IMDB_ID,
                         value = SAMPLE_IMDB_ID,

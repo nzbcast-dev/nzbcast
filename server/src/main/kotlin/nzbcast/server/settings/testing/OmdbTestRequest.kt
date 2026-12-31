@@ -7,4 +7,5 @@ import kotlinx.serialization.Serializable
 data class OmdbTestRequest(
     val apiKey: String? = null,
     val useSaved: Boolean = false,
+    val userAgent: String? = null,
 )

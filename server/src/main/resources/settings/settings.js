@@ -12,6 +12,7 @@
  * @property {string} url
  * @property {string} apiKey
  * @property {string} timeout
+ * @property {string} queryUserAgent
  * @property {string} enabled
  * @property {string} host
  * @property {string} port
@@ -62,6 +63,8 @@
  * @property {string} usenetPassClear
  * @property {string} nzbcastPassword
  * @property {string} nzbcastPasswordConfirm
+ * @property {string} indexerQueryUserAgent
+ * @property {string} metadataUserAgent
  */
 
 /**
@@ -123,6 +126,15 @@
   const fields = config.fields;
   const BOOL_TRUE = 'true';
   const BOOL_FALSE = 'false';
+
+  /**
+   * @param {Element | null} input
+   * @returns {string | null}
+   */
+  function trimmedValueOrNull(input) {
+    if (!(input instanceof HTMLInputElement)) return null;
+    return input.value.trim();
+  }
 
   const railLinks = Array.prototype.slice.call(document.querySelectorAll('[data-rail-link]'));
   const sectionCards = Array.prototype.slice.call(document.querySelectorAll('section.settings-card[id]'));
@@ -567,11 +579,17 @@
       const tokenInput = document.getElementById(fields.tmdbReadToken);
       const typedToken = tokenInput ? tokenInput.value.trim() : '';
       const hasSavedToken = tokenInput && tokenInput.dataset.hasSaved === config.flagTrue;
+      const metadataUserAgent = trimmedValueOrNull(document.getElementById(fields.metadataUserAgent));
+
       runTest(
         testTmdbButton,
         document.getElementById('test-result-tmdb'),
         endpoints.testTmdb,
-        { token: typedToken ? tokenInput.value : null, useSaved: !typedToken && hasSavedToken }
+        {
+          token: typedToken ? tokenInput.value : null,
+          useSaved: !typedToken && hasSavedToken,
+          userAgent: metadataUserAgent
+        }
       );
       return;
     }
@@ -583,13 +601,16 @@
       const omdbCleared = isSecretCleared(clearOmdbInput);
       const omdbTyped = omdbInput ? omdbInput.value.trim() : '';
       const omdbHasSaved = omdbInput && omdbInput.dataset.hasSaved === config.flagTrue;
+      const metadataUserAgent = trimmedValueOrNull(document.getElementById(fields.metadataUserAgent));
+
       runTest(
         testOmdbButton,
         document.getElementById('test-result-omdb'),
         endpoints.testOmdb,
         {
           apiKey: omdbCleared ? null : (omdbTyped ? omdbInput.value : null),
-          useSaved: !omdbCleared && !omdbTyped && omdbHasSaved
+          useSaved: !omdbCleared && !omdbTyped && omdbHasSaved,
+          userAgent: metadataUserAgent
         }
       );
       return;
@@ -620,6 +641,13 @@
         indexerResultElement
       );
       if (indexerTimeout === false) return;
+
+      const cardQueryUserAgent = trimmedValueOrNull(
+        testIndexerCard.querySelector('[data-part="' + suffixes.queryUserAgent + '"]')
+      );
+      const globalQueryUserAgent = trimmedValueOrNull(document.getElementById(fields.indexerQueryUserAgent));
+      const effectiveQueryUserAgent = cardQueryUserAgent || globalQueryUserAgent;
+
       runTest(
         testIndexerButton,
         indexerResultElement,
@@ -628,7 +656,8 @@
           url: indexerUrl,
           apiKey: indexerTypedKey.trim() ? indexerTypedKey : null,
           savedSlot: indexerSavedSlot,
-          timeoutSeconds: indexerTimeout
+          timeoutSeconds: indexerTimeout,
+          queryUserAgent: effectiveQueryUserAgent
         }
       );
       return;

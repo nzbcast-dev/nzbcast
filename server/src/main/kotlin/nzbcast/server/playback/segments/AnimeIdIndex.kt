@@ -17,6 +17,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.decodeFromJsonElement
 import nzbcast.server.LenientJson
+import nzbcast.server.UserAgentSettings
+import nzbcast.server.applyUserAgent
 import nzbcast.server.requestTimeout
 import nzbcast.shared.playback.PlayTarget
 import java.nio.file.Files
@@ -48,6 +50,7 @@ internal class AnimeIdIndex(
     private val retryBackoff: Duration = DEFAULT_RETRY_BACKOFF,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val refreshScope: CoroutineScope? = null,
+    private val userAgent: String = UserAgentSettings.DEFAULT_BROWSER,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     private data class SeasonEntry(
@@ -218,6 +221,7 @@ internal class AnimeIdIndex(
         return try {
             val response = http.get(url) {
                 requestTimeout(timeout)
+                applyUserAgent(userAgent)
             }
             if (!response.status.isSuccess()) return null
             response.bodyAsText()

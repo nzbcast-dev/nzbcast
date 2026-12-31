@@ -76,6 +76,7 @@ internal fun playbackModule(
             animeListCacheFile = settings.libraryFile.resolveSibling(AnimeIdIndex.ANIME_LIST_CACHE_FILE_NAME),
             refreshScope = refreshScope,
             animeSeasons = get(),
+            userAgent = settings.userAgents.segments,
         )
     }
     single {

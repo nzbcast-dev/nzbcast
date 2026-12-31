@@ -10,6 +10,8 @@ import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.get
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMessageBuilder
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
@@ -24,6 +26,13 @@ internal val LenientJson = Json { ignoreUnknownKeys = true }
 internal fun HttpRequestBuilder.requestTimeout(timeout: Duration) {
     timeout {
         requestTimeoutMillis = timeout.inWholeMilliseconds
+    }
+}
+
+/** Sets the outbound `User-Agent` header when [userAgent] is non-blank. */
+internal fun HttpMessageBuilder.applyUserAgent(userAgent: String) {
+    if (userAgent.isNotBlank()) {
+        headers[HttpHeaders.UserAgent] = userAgent
     }
 }
 

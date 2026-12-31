@@ -398,8 +398,11 @@ class SourceService(
 
     fun item(sourceId: String): NewznabItem? = itemsById.getIfPresent(sourceId)
 
-    /** The link carries its own indexer's key, so any client can fetch it. */
-    suspend fun nzb(item: NewznabItem): ByteArray = indexers.first().nzb(item.link)
+    /** Downloads the NZB through the indexer client that returned [item], preserving its timeout and User-Agent. */
+    suspend fun nzb(item: NewznabItem): ByteArray {
+        val client = indexers.getOrElse(item.indexerIndex) { indexers.first() }
+        return client.nzb(item.link)
+    }
 
     suspend fun markFailed(sourceId: String) = failedReleases.markFailed(sourceId)
 
@@ -409,7 +412,9 @@ class SourceService(
     /** [search] run on every indexer at once. One that fails is logged and skipped. */
     private suspend fun fromAll(search: suspend (NewznabClient) -> List<NewznabItem>): List<NewznabItem> {
         val results = indexers
-            .map { indexer -> suspend { search(indexer) } }
+            .mapIndexed { index, indexer ->
+                suspend { search(indexer).map { it.copy(indexerIndex = index) } }
+            }
             .runTogether()
         results.forEachIndexed { index, result ->
             result.exceptionOrNull()?.let { logger.error { "Indexer ${index + 1} failed: ${it.message}" } }

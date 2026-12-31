@@ -19,6 +19,8 @@ import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
 import nzbcast.server.LenientJson
+import nzbcast.server.UserAgentSettings
+import nzbcast.server.applyUserAgent
 import nzbcast.server.catalog.ConnectionCheck
 import nzbcast.server.catalog.ConnectionCheckFailed
 import nzbcast.server.catalog.ConnectionCheckOk
@@ -140,10 +142,12 @@ class TmdbClient(
         suspend fun verify(
             http: HttpClient,
             readToken: String,
+            userAgent: String = UserAgentSettings.DEFAULT_BROWSER,
             timeout: Duration = VERIFY_TIMEOUT,
         ): ConnectionCheck = try {
             val [status, body] = http.getStatusAndBody(AUTH_URL) {
                 requestTimeout(timeout)
+                applyUserAgent(userAgent)
                 header(
                     key = HttpHeaders.Authorization,
                     value = "$BEARER_PREFIX$readToken",
@@ -170,6 +174,7 @@ class TmdbClient(
             readToken: String,
             engine: HttpClientEngine = CIO.create(),
             requestTimeout: Duration = DEFAULT_REQUEST_TIMEOUT,
+            userAgent: String = UserAgentSettings.DEFAULT_BROWSER,
         ) = HttpClient(engine) {
             expectSuccess = true
             install(HttpTimeout) {
@@ -179,6 +184,7 @@ class TmdbClient(
             defaultRequest {
                 url(BASE_URL)
                 bearerAuth(readToken)
+                applyUserAgent(userAgent)
             }
         }
     }

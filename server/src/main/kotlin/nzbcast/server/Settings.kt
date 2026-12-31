@@ -1,6 +1,7 @@
 package nzbcast.server
 
 import io.github.carterhudson.usenet.NntpServer
+import io.github.oshai.kotlinlogging.KotlinLogging
 import nzbcast.api.FrontendSettings
 import nzbcast.server.catalog.Region
 import nzbcast.server.catalog.TrendingSource
@@ -58,14 +59,17 @@ import nzbcast.server.settings.MIN_BLOCK_QUOTA_GB
 import nzbcast.server.settings.MIN_INDEXER_TIMEOUT_SECONDS
 import nzbcast.server.settings.MIN_SIZE_CAP_GB
 import nzbcast.server.settings.TuningSetting
+import nzbcast.server.settings.UserAgentSetting
 import nzbcast.server.settings.PLAIN_NNTP_PORT
 import nzbcast.server.settings.SUFFIX_API_KEY
 import nzbcast.server.settings.SUFFIX_CONNECTIONS
 import nzbcast.server.settings.SUFFIX_ENABLED
+import nzbcast.server.settings.SUFFIX_GRAB_USER_AGENT
 import nzbcast.server.settings.SUFFIX_HOST
 import nzbcast.server.settings.SUFFIX_NAME
 import nzbcast.server.settings.SUFFIX_PASS
 import nzbcast.server.settings.SUFFIX_PORT
+import nzbcast.server.settings.SUFFIX_QUERY_USER_AGENT
 import nzbcast.server.settings.SUFFIX_QUOTA_GB
 import nzbcast.server.settings.SUFFIX_TIMEOUT
 import nzbcast.server.settings.SUFFIX_TLS
@@ -84,6 +88,8 @@ import nzbcast.server.sources.RankingPreferences
 import nzbcast.server.sources.RemuxPreference
 import java.nio.file.Path
 import kotlin.io.path.Path
+
+private val logger = KotlinLogging.logger {}
 
 /**
  * Everything the server needs from outside, read once at startup from [environmentFile] and the environment, which
@@ -130,6 +136,7 @@ data class Settings(
      * such as a Tailscale name or a reverse proxy's. Separated by commas or spaces.
      */
     val hostNames: List<String>,
+    val userAgents: UserAgentSettings = UserAgentSettings.DEFAULT,
     val libraryFile: Path,
     val environmentFile: Path,
     val missing: List<String>,
@@ -271,6 +278,12 @@ data class Settings(
                     )
                     .map { it.trim().lowercase() }
                     .filter { it.isNotEmpty() },
+                userAgents = UserAgentSettings(
+                    indexerQuery = environment.parseUserAgent(UserAgentSetting.INDEXER_QUERY),
+                    indexerGrab = environment.parseUserAgent(UserAgentSetting.INDEXER_GRAB),
+                    metadata = environment.parseUserAgent(UserAgentSetting.METADATA),
+                    segments = environment.parseUserAgent(UserAgentSetting.SEGMENTS),
+                ),
                 libraryFile = defaultDataDir(
                     environment = environment,
                     home = home,
@@ -389,8 +402,38 @@ private fun Map<String, String>.parseTuning(setting: TuningSetting): Int =
         range = setting.range,
     )
 
+private fun Map<String, String>.parseUserAgent(setting: UserAgentSetting): String =
+    this[setting.key].parseUserAgent(
+        default = setting.default,
+        key = setting.key,
+    )
+
 internal fun String?.parseTls(port: Int): Boolean =
     this?.trim()?.lowercase()?.toBooleanStrictOrNull() ?: (port != PLAIN_NNTP_PORT)
+
+internal fun String?.parseOptionalUserAgent(key: String? = null): String? {
+    val error = UserAgentSettings.validationError(
+        rawValue = this,
+        label = key ?: "User-Agent",
+    )
+    if (error != null && key != null) {
+        logger.warn { "Ignoring invalid $key; falling back to default." }
+    }
+    if (error != null) return null
+
+    return this?.trim()?.takeIf { it.isNotEmpty() }
+}
+
+internal fun String?.parseUserAgent(
+    default: String,
+    key: String? = null,
+): String = parseOptionalUserAgent(key = key) ?: default
+
+internal fun resolveIndexerQueryUserAgent(
+    override: String?,
+    saved: Map<String, String>,
+): String = override.parseOptionalUserAgent()
+    ?: saved[UserAgentSetting.INDEXER_QUERY.key].parseUserAgent(UserAgentSetting.INDEXER_QUERY.default)
 
 private fun indexerFromEnvironment(
     slot: Int,
@@ -410,12 +453,22 @@ private fun indexerFromEnvironment(
         slot = slot,
         suffix = SUFFIX_TIMEOUT,
     )
+    val queryUserAgentKey = indexerKey(
+        slot = slot,
+        suffix = SUFFIX_QUERY_USER_AGENT,
+    )
+    val grabUserAgentKey = indexerKey(
+        slot = slot,
+        suffix = SUFFIX_GRAB_USER_AGENT,
+    )
     return IndexerSettings(
         url = url.trim(),
         apiKey = apiKey.trim(),
         name = environment[nameKey]?.trim()?.takeIf { it.isNotEmpty() },
         enabled = environment[enabledKey].parseEnabled(),
         timeoutSeconds = environment[timeoutKey].parseTimeoutSeconds(),
+        queryUserAgent = environment[queryUserAgentKey].parseOptionalUserAgent(key = queryUserAgentKey),
+        grabUserAgent = environment[grabUserAgentKey].parseOptionalUserAgent(key = grabUserAgentKey),
     )
 }
 

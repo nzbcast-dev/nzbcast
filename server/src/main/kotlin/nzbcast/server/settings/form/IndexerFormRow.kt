@@ -10,4 +10,6 @@ internal data class IndexerFormRow(
     val clearApiKey: Boolean = false,
     val enabled: Boolean = true,
     val timeout: String = "",
+    val queryUserAgent: String = "",
+    val grabUserAgent: String = "",
 )

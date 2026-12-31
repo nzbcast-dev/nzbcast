@@ -8,6 +8,7 @@ data class FrontendSettings(
     val animeLibraryEnabled: Boolean = true,
     val externalSegmentsEnabled: Boolean = true,
     val fallbackOutroEnabled: Boolean = true,
+    val metadataUserAgent: String? = null,
 ) {
     companion object {
         const val DEFAULT_SERVER_NAME = "NzbCast"

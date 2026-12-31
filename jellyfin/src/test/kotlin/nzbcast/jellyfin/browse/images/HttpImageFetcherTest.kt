@@ -142,6 +142,33 @@ class HttpImageFetcherTest {
         assertEquals(ImageFetchResult.Unavailable, result)
     }
 
+    @Test
+    fun `sends configured User-Agent header when present`() = runTest {
+        var seenUserAgent: String? = null
+        val client = mockClient { request ->
+            seenUserAgent = request.headers[HttpHeaders.UserAgent]
+            respond(
+                content = byteArrayOf(1, 2, 3),
+                status = HttpStatusCode.OK,
+                headers = headersOf(
+                    name = HttpHeaders.ContentType,
+                    value = ContentType.Image.JPEG.toString(),
+                ),
+            )
+        }
+
+        val result = HttpImageFetcher(
+            httpClient = client,
+            userAgent = "CustomMetadataAgent/1.0",
+        ).fetch(
+            url = SAMPLE_IMAGE_URL,
+            headOnly = false,
+        )
+
+        assertIs<ImageFetchResult.Found>(result)
+        assertEquals("CustomMetadataAgent/1.0", seenUserAgent)
+    }
+
     private fun TestScope.mockClient(
         expectSuccess: Boolean = true,
         handler: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData,

@@ -16,6 +16,8 @@ internal fun sourcesModule(settings: Settings): Module = module {
                     baseUrl = indexer.url,
                     apiKey = indexer.apiKey,
                     timeout = indexer.timeoutSeconds.seconds,
+                    queryUserAgent = settings.userAgents.indexerQueryFor(indexer.queryUserAgent),
+                    grabUserAgent = settings.userAgents.indexerGrabFor(indexer.grabUserAgent),
                 )
             },
             language = { get<PlaybackPreferencesStore>().languages().audio },

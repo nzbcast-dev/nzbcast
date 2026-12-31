@@ -36,6 +36,7 @@ internal data class SettingsClientConfig(
         val url: String,
         val apiKey: String,
         val timeout: String,
+        val queryUserAgent: String,
         val enabled: String,
         val host: String,
         val port: String,
@@ -86,5 +87,7 @@ internal data class SettingsClientConfig(
         val usenetPassClear: String,
         val nzbcastPassword: String,
         val nzbcastPasswordConfirm: String,
+        val indexerQueryUserAgent: String,
+        val metadataUserAgent: String,
     )
 }

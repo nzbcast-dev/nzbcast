@@ -35,6 +35,7 @@ import nzbcast.server.settings.KEY_NZBCAST_SUBTITLES
 import nzbcast.server.settings.KEY_NZBCAST_SUBTITLE_LANGUAGE
 import nzbcast.server.settings.KEY_NZBCAST_TRENDING_SOURCES
 import nzbcast.server.settings.TuningSetting
+import nzbcast.server.settings.UserAgentSetting
 import nzbcast.server.settings.KEY_OMDB_API_KEY
 import nzbcast.server.settings.KEY_TMDB_READ_TOKEN
 import nzbcast.server.settings.KEY_USENET_CONNECTIONS
@@ -46,10 +47,12 @@ import nzbcast.server.settings.KEY_USENET_USER
 import nzbcast.server.settings.SUFFIX_API_KEY
 import nzbcast.server.settings.SUFFIX_CONNECTIONS
 import nzbcast.server.settings.SUFFIX_ENABLED
+import nzbcast.server.settings.SUFFIX_GRAB_USER_AGENT
 import nzbcast.server.settings.SUFFIX_HOST
 import nzbcast.server.settings.SUFFIX_NAME
 import nzbcast.server.settings.SUFFIX_PASS
 import nzbcast.server.settings.SUFFIX_PORT
+import nzbcast.server.settings.SUFFIX_QUERY_USER_AGENT
 import nzbcast.server.settings.SUFFIX_QUOTA_GB
 import nzbcast.server.settings.SUFFIX_TIMEOUT
 import nzbcast.server.settings.SUFFIX_TLS
@@ -174,6 +177,10 @@ private fun writeIndexerRow(
     if (name.isNotEmpty()) values["${prefix}${SUFFIX_NAME}"] = name
     val timeout = row.timeout.clean()
     if (timeout.isNotEmpty()) values["${prefix}${SUFFIX_TIMEOUT}"] = timeout
+    val queryUserAgent = row.queryUserAgent.clean()
+    if (queryUserAgent.isNotEmpty()) values["${prefix}${SUFFIX_QUERY_USER_AGENT}"] = queryUserAgent
+    val grabUserAgent = row.grabUserAgent.clean()
+    if (grabUserAgent.isNotEmpty()) values["${prefix}${SUFFIX_GRAB_USER_AGENT}"] = grabUserAgent
     values["${prefix}${SUFFIX_ENABLED}"] = row.enabled.toString()
 
     val apiKey = resolveTargetBoundSecret(
@@ -268,43 +275,32 @@ private fun MutableMap<String, String>.putOrRemove(
     }
 }
 
-private val PLAIN_SCALAR_KEYS = listOf(
-    KEY_NZBCAST_LANGUAGE,
-    KEY_NZBCAST_SUBTITLE_LANGUAGE,
-    KEY_NZBCAST_SUBTITLES,
-    KEY_NZBCAST_MAX_QUALITY,
-    KEY_NZBCAST_HDR_PREFERENCE,
-    KEY_NZBCAST_REMUX_PREFERENCE,
-    KEY_NZBCAST_CODEC_PREFERENCE,
-    KEY_NZBCAST_MAX_SIZE_GB,
-    KEY_NZBCAST_MAX_AGE_DAYS,
-    KEY_NZBCAST_PREFERRED_GROUPS,
-    KEY_NZBCAST_BLOCKED_GROUPS,
-    KEY_NZBCAST_REGION,
-    KEY_NZBCAST_SERVER_NAME,
-    KEY_USENET_HOST,
-    KEY_USENET_PORT,
-    KEY_USENET_USER,
-    KEY_USENET_CONNECTIONS,
-    KEY_NZBCAST_HOSTNAMES,
-) + TuningSetting.entries.map { it.key }
+private val OPTIONAL_REMOVABLE_KEYS = buildSet {
+    add(KEY_NZBCAST_MAX_QUALITY)
+    add(KEY_NZBCAST_HDR_PREFERENCE)
+    add(KEY_NZBCAST_REMUX_PREFERENCE)
+    add(KEY_NZBCAST_CODEC_PREFERENCE)
+    add(KEY_NZBCAST_MAX_SIZE_GB)
+    add(KEY_NZBCAST_MAX_AGE_DAYS)
+    add(KEY_NZBCAST_PREFERRED_GROUPS)
+    add(KEY_NZBCAST_BLOCKED_GROUPS)
+    add(KEY_NZBCAST_REGION)
+    add(KEY_NZBCAST_SERVER_NAME)
+    add(KEY_USENET_PORT)
+    add(KEY_USENET_USER)
+    add(KEY_USENET_CONNECTIONS)
+    add(KEY_NZBCAST_HOSTNAMES)
+    TuningSetting.entries.mapTo(this) { it.key }
+    UserAgentSetting.entries.mapTo(this) { it.key }
+}
 
-private val OPTIONAL_REMOVABLE_KEYS = setOf(
-    KEY_NZBCAST_MAX_QUALITY,
-    KEY_NZBCAST_HDR_PREFERENCE,
-    KEY_NZBCAST_REMUX_PREFERENCE,
-    KEY_NZBCAST_CODEC_PREFERENCE,
-    KEY_NZBCAST_MAX_SIZE_GB,
-    KEY_NZBCAST_MAX_AGE_DAYS,
-    KEY_NZBCAST_PREFERRED_GROUPS,
-    KEY_NZBCAST_BLOCKED_GROUPS,
-    KEY_NZBCAST_REGION,
-    KEY_NZBCAST_SERVER_NAME,
-    KEY_USENET_PORT,
-    KEY_USENET_USER,
-    KEY_USENET_CONNECTIONS,
-    KEY_NZBCAST_HOSTNAMES,
-) + TuningSetting.entries.map { it.key }
+private val PLAIN_SCALAR_KEYS = buildList {
+    add(KEY_NZBCAST_LANGUAGE)
+    add(KEY_NZBCAST_SUBTITLE_LANGUAGE)
+    add(KEY_NZBCAST_SUBTITLES)
+    add(KEY_USENET_HOST)
+    addAll(OPTIONAL_REMOVABLE_KEYS)
+}
 
 private val BOOLEAN_SCALAR_KEYS = listOf(
     KEY_USENET_TLS,
@@ -330,6 +326,8 @@ private val INDEXER_PERSISTED_SUFFIXES = listOf(
     SUFFIX_NAME,
     SUFFIX_ENABLED,
     SUFFIX_TIMEOUT,
+    SUFFIX_QUERY_USER_AGENT,
+    SUFFIX_GRAB_USER_AGENT,
 ).joinToString("|")
 
 private val BLOCK_PERSISTED_SUFFIXES = listOf(

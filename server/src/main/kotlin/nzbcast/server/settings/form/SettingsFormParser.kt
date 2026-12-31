@@ -13,10 +13,12 @@ import nzbcast.server.settings.PLAIN_NNTP_PORT
 import nzbcast.server.settings.SUFFIX_API_KEY
 import nzbcast.server.settings.SUFFIX_CONNECTIONS
 import nzbcast.server.settings.SUFFIX_ENABLED
+import nzbcast.server.settings.SUFFIX_GRAB_USER_AGENT
 import nzbcast.server.settings.SUFFIX_HOST
 import nzbcast.server.settings.SUFFIX_NAME
 import nzbcast.server.settings.SUFFIX_PASS
 import nzbcast.server.settings.SUFFIX_PORT
+import nzbcast.server.settings.SUFFIX_QUERY_USER_AGENT
 import nzbcast.server.settings.SUFFIX_QUOTA_GB
 import nzbcast.server.settings.SUFFIX_SOURCE_SLOT
 import nzbcast.server.settings.SUFFIX_TIMEOUT
@@ -75,6 +77,8 @@ internal fun parseIndexerRows(form: Parameters): List<IndexerFormRow> {
             clearApiKey = form.isChecked("${prefix}${SUFFIX_API_KEY}".clearKey()),
             enabled = form.booleanOrNull("${prefix}${SUFFIX_ENABLED}") ?: true,
             timeout = form["${prefix}${SUFFIX_TIMEOUT}"].orEmpty(),
+            queryUserAgent = form["${prefix}${SUFFIX_QUERY_USER_AGENT}"].orEmpty(),
+            grabUserAgent = form["${prefix}${SUFFIX_GRAB_USER_AGENT}"].orEmpty(),
         )
     }
 }
@@ -128,6 +132,14 @@ private fun indexerRowFromEnvironment(
         slot = slot,
         suffix = SUFFIX_TIMEOUT,
     )
+    val queryUserAgentKey = indexerKey(
+        slot = slot,
+        suffix = SUFFIX_QUERY_USER_AGENT,
+    )
+    val grabUserAgentKey = indexerKey(
+        slot = slot,
+        suffix = SUFFIX_GRAB_USER_AGENT,
+    )
     return IndexerFormRow(
         slot = slot,
         sourceSlot = slot,
@@ -135,6 +147,8 @@ private fun indexerRowFromEnvironment(
         url = values[urlKey].orEmpty(),
         enabled = values[enabledKey].parseEnabled(),
         timeout = values[timeoutKey].orEmpty(),
+        queryUserAgent = values[queryUserAgentKey].orEmpty(),
+        grabUserAgent = values[grabUserAgentKey].orEmpty(),
     )
 }
 
@@ -189,6 +203,14 @@ private val PRIMARY_INDEXER_FIELDS = setOf(
     ),
     indexerKey(
         slot = 1,
+        suffix = SUFFIX_QUERY_USER_AGENT,
+    ),
+    indexerKey(
+        slot = 1,
+        suffix = SUFFIX_GRAB_USER_AGENT,
+    ),
+    indexerKey(
+        slot = 1,
         suffix = SUFFIX_SOURCE_SLOT,
     ),
     indexerKey(
@@ -203,6 +225,8 @@ private val INDEXER_FORM_SUFFIXES = listOf(
     SUFFIX_NAME,
     SUFFIX_ENABLED,
     SUFFIX_TIMEOUT,
+    SUFFIX_QUERY_USER_AGENT,
+    SUFFIX_GRAB_USER_AGENT,
     SUFFIX_SOURCE_SLOT,
 ).joinToString("|")
 

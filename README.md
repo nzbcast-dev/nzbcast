@@ -134,8 +134,10 @@ variables win over the file.
 TMDB_READ_TOKEN=...
 NEWZNAB_URL=https://indexer.example/api
 NEWZNAB_API_KEY=...
-NEWZNAB_NAME=Main             # optional label (also _ENABLED [default true], _TIMEOUT [default 15s])
-NEWZNAB_2_URL=...             # optional extra indexer (also _API_KEY, _NAME, _ENABLED, _TIMEOUT; add _3, _4, ...)
+NEWZNAB_NAME=Main             # optional label (also _ENABLED [default true], _TIMEOUT [default 15s],
+                              # _QUERY_USER_AGENT, _GRAB_USER_AGENT)
+NEWZNAB_2_URL=...             # optional extra indexer (also _API_KEY, _NAME, _ENABLED, _TIMEOUT,
+                              # _QUERY_USER_AGENT, _GRAB_USER_AGENT; add _3, _4, ...)
 USENET_HOST=news.example.com
 USENET_PORT=563               # optional, default 563
 USENET_TLS=true               # optional, defaults to true on every port except 119
@@ -182,6 +184,10 @@ NZBCAST_PARALLEL_ATTEMPTS=3   # optional, releases tried in parallel when starti
 NZBCAST_SERVER_NAME=NzbCast   # optional, display name shown in Jellyfin apps (default NzbCast)
 NZBCAST_LOG_REQUESTS=true     # optional, log every HTTP request with auth tokens redacted (default false)
 NZBCAST_HOSTNAMES=...         # optional, extra allowed Host headers (comma- or space-separated)
+NZBCAST_INDEXER_QUERY_USER_AGENT=... # optional, default User-Agent for Newznab searches and caps checks
+NZBCAST_INDEXER_GRAB_USER_AGENT=...  # optional, default User-Agent for Newznab NZB downloads
+NZBCAST_METADATA_USER_AGENT=...      # optional, User-Agent for TMDB metadata, artwork, and OMDb
+NZBCAST_SEGMENTS_USER_AGENT=...      # optional, User-Agent for IntroDB, AniSkip, and anime episode lists
 ```
 
 `library.db` stores watch progress, Favorites, client preferences, cached ratings, block usage, and failed releases.

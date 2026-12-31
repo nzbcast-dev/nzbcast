@@ -12,6 +12,8 @@ internal const val SUFFIX_URL = "URL"
 internal const val SUFFIX_API_KEY = "API_KEY"
 internal const val SUFFIX_ENABLED = "ENABLED"
 internal const val SUFFIX_TIMEOUT = "TIMEOUT"
+internal const val SUFFIX_QUERY_USER_AGENT = "QUERY_USER_AGENT"
+internal const val SUFFIX_GRAB_USER_AGENT = "GRAB_USER_AGENT"
 internal const val SUFFIX_SOURCE_SLOT = "SOURCE_SLOT"
 internal const val SUFFIX_HOST = "HOST"
 internal const val SUFFIX_PORT = "PORT"
@@ -38,6 +40,7 @@ internal const val MIN_AGE_CAP_DAYS = 1
 internal const val MAX_AGE_CAP_DAYS = 5000
 internal const val MIN_BLOCK_QUOTA_GB = 1
 internal const val MAX_BLOCK_QUOTA_GB = 100_000
+internal const val MAX_USER_AGENT_LENGTH = 256
 
 internal const val KEY_TMDB_READ_TOKEN = "TMDB_READ_TOKEN"
 internal const val KEY_OMDB_API_KEY = "OMDB_API_KEY"
@@ -78,6 +81,10 @@ internal const val KEY_USENET_CONNECTIONS = "USENET_CONNECTIONS"
 internal const val KEY_NZBCAST_PASSWORD = "NZBCAST_PASSWORD"
 internal const val KEY_NZBCAST_PASSWORD_CONFIRM = "NZBCAST_PASSWORD_CONFIRM"
 internal const val KEY_NZBCAST_HOSTNAMES = "NZBCAST_HOSTNAMES"
+internal const val KEY_NZBCAST_INDEXER_QUERY_USER_AGENT = "NZBCAST_INDEXER_QUERY_USER_AGENT"
+internal const val KEY_NZBCAST_INDEXER_GRAB_USER_AGENT = "NZBCAST_INDEXER_GRAB_USER_AGENT"
+internal const val KEY_NZBCAST_METADATA_USER_AGENT = "NZBCAST_METADATA_USER_AGENT"
+internal const val KEY_NZBCAST_SEGMENTS_USER_AGENT = "NZBCAST_SEGMENTS_USER_AGENT"
 
 internal fun indexerPrefix(slot: Int): String =
     if (slot == 1) INDEXER_PREFIX else "$INDEXER_PREFIX${slot}_"

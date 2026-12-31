@@ -7,6 +7,8 @@ import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
 import io.ktor.client.statement.readRawBytes
 import kotlinx.coroutines.CancellationException
+import nzbcast.server.UserAgentSettings
+import nzbcast.server.applyUserAgent
 import nzbcast.server.logs.redactedMessage
 import nzbcast.server.requestTimeout
 import org.w3c.dom.Element
@@ -23,6 +25,8 @@ class NewznabClient(
     private val baseUrl: String,
     private val apiKey: String,
     private val timeout: Duration = 15.seconds,
+    private val queryUserAgent: String = UserAgentSettings.DEFAULT_INDEXER_QUERY,
+    private val grabUserAgent: String = UserAgentSettings.DEFAULT_INDEXER_GRAB,
 ) {
     suspend fun movie(imdbId: String): List<NewznabItem> = search(
         PARAM_TYPE to TYPE_MOVIE,
@@ -54,6 +58,7 @@ class NewznabClient(
         mapTimeout {
             val caps = http.get(baseUrl) {
                 requestTimeout(timeout)
+                applyUserAgent(queryUserAgent)
                 parameter(
                     key = PARAM_TYPE,
                     value = TYPE_CAPS,
@@ -82,12 +87,14 @@ class NewznabClient(
     suspend fun nzb(link: String): ByteArray = mapTimeout {
         http.get(link) {
             requestTimeout(timeout)
+            applyUserAgent(grabUserAgent)
         }.readRawBytes()
     }
 
     private suspend fun search(vararg params: Pair<String, String>): List<NewznabItem> = mapTimeout {
         val xml = http.get(baseUrl) {
             requestTimeout(timeout)
+            applyUserAgent(queryUserAgent)
             params.forEach { [name, value] ->
                 parameter(
                     key = name,

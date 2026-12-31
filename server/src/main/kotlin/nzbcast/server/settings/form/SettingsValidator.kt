@@ -1,6 +1,7 @@
 package nzbcast.server.settings.form
 
 import io.ktor.http.Parameters
+import nzbcast.server.UserAgentSettings
 import nzbcast.server.catalog.Region
 import nzbcast.server.settings.ALWAYS_SUBTITLE_MODE
 import nzbcast.server.settings.INDEXERS_ERROR_FIELD
@@ -40,13 +41,18 @@ import nzbcast.server.settings.MIN_CONNECTIONS
 import nzbcast.server.settings.MIN_INDEXER_TIMEOUT_SECONDS
 import nzbcast.server.settings.MIN_PORT
 import nzbcast.server.settings.MIN_SIZE_CAP_GB
+import nzbcast.server.settings.LABEL_INDEXER_GRAB_USER_AGENT
+import nzbcast.server.settings.LABEL_INDEXER_QUERY_USER_AGENT
 import nzbcast.server.settings.TuningSetting
+import nzbcast.server.settings.UserAgentSetting
 import nzbcast.server.settings.SUFFIX_API_KEY
 import nzbcast.server.settings.SUFFIX_CONNECTIONS
+import nzbcast.server.settings.SUFFIX_GRAB_USER_AGENT
 import nzbcast.server.settings.SUFFIX_HOST
 import nzbcast.server.settings.SUFFIX_NAME
 import nzbcast.server.settings.SUFFIX_PASS
 import nzbcast.server.settings.SUFFIX_PORT
+import nzbcast.server.settings.SUFFIX_QUERY_USER_AGENT
 import nzbcast.server.settings.SUFFIX_QUOTA_GB
 import nzbcast.server.settings.SUFFIX_TIMEOUT
 import nzbcast.server.settings.SUFFIX_URL
@@ -428,6 +434,20 @@ internal object SettingsValidator {
             invalidRangeMessage =
                 "Timeout must be between ${MIN_INDEXER_TIMEOUT_SECONDS} and ${MAX_INDEXER_TIMEOUT_SECONDS} seconds.",
         )
+        validateUserAgent(
+            rawValue = row.queryUserAgent,
+            field = "${prefix}${SUFFIX_QUERY_USER_AGENT}",
+            section = SettingsSection.INDEXERS,
+            label = LABEL_INDEXER_QUERY_USER_AGENT,
+            errors = errors,
+        )
+        validateUserAgent(
+            rawValue = row.grabUserAgent,
+            field = "${prefix}${SUFFIX_GRAB_USER_AGENT}",
+            section = SettingsSection.INDEXERS,
+            label = LABEL_INDEXER_GRAB_USER_AGENT,
+            errors = errors,
+        )
     }
 
     private fun validateIndexerUrl(
@@ -682,6 +702,33 @@ internal object SettingsValidator {
         validateHostnames(
             rawHostnames = form[KEY_NZBCAST_HOSTNAMES],
             errors = errors,
+        )
+        for (setting in UserAgentSetting.entries) {
+            validateUserAgent(
+                rawValue = form[setting.key],
+                field = setting.key,
+                section = SettingsSection.ACCESS,
+                label = setting.label,
+                errors = errors,
+            )
+        }
+    }
+
+    private fun validateUserAgent(
+        rawValue: String?,
+        field: String,
+        section: SettingsSection,
+        label: String,
+        errors: MutableList<FieldError>,
+    ) {
+        val message = UserAgentSettings.validationError(
+            rawValue = rawValue,
+            label = label,
+        ) ?: return
+        errors += FieldError(
+            field = field,
+            section = section,
+            message = message,
         )
     }
 

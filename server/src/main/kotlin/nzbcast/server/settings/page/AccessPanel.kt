@@ -13,6 +13,7 @@ import nzbcast.server.settings.KEY_NZBCAST_LOG_REQUESTS
 import nzbcast.server.settings.KEY_NZBCAST_PASSWORD
 import nzbcast.server.settings.KEY_NZBCAST_PASSWORD_CONFIRM
 import nzbcast.server.settings.KEY_NZBCAST_SERVER_NAME
+import nzbcast.server.settings.UserAgentSetting
 import nzbcast.server.settings.booleanOrNull
 import nzbcast.server.settings.form.SettingsValidationResult
 import nzbcast.server.settings.hasValue
@@ -31,6 +32,9 @@ internal fun FlowContent.accessPanel(
     val logRequests = submittedForm?.booleanOrNull(KEY_NZBCAST_LOG_REQUESTS)
         ?: savedValues[KEY_NZBCAST_LOG_REQUESTS]?.parseBooleanFlag()
         ?: false
+    val hasUserAgentErrors = validation != null && UserAgentSetting.entries.any { setting ->
+        validation.errorsForField(setting.key).isNotEmpty()
+    }
 
     settingsCard(
         section = SettingsSection.ACCESS,
@@ -101,6 +105,25 @@ internal fun FlowContent.accessPanel(
                 checked = logRequests,
                 hint = "Records each completed request to /logs with auth tokens redacted. Useful for debugging.",
             )
+        }
+        subGroup(
+            title = "Outbound HTTP (${UserAgentSetting.entries.size})",
+            description = "User-Agent headers sent to external services. Leave blank to use the default shown.",
+            open = hasUserAgentErrors,
+        ) {
+            div(SettingsHtml.Css.FIELDS) {
+                for (setting in UserAgentSetting.entries) {
+                    textField(
+                        name = setting.key,
+                        label = setting.label,
+                        value = scalar(setting.key),
+                        placeholder = setting.default,
+                        hint = setting.hint,
+                        columns = 3,
+                        errors = validation?.errorsForField(setting.key).orEmpty(),
+                    )
+                }
+            }
         }
         if (configDir.isNotBlank() || dataDir.isNotBlank()) {
             div(SettingsHtml.Css.INFO_BOX) {

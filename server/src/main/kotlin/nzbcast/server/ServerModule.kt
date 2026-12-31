@@ -112,6 +112,7 @@ fun serverModule(
                 animeLibraryEnabled = settings.animeLibraryEnabled,
                 externalSegmentsEnabled = settings.externalSegmentsEnabled,
                 fallbackOutroEnabled = settings.fallbackOutroEnabled,
+                metadataUserAgent = settings.userAgents.metadata,
             ),
             animeSeasons = get(),
             seriesTracks = get(),

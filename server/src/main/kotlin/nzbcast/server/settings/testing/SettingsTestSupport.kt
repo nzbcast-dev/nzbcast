@@ -8,16 +8,20 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import nzbcast.server.UserAgentSettings
 import nzbcast.server.catalog.ConnectionCheck
 import nzbcast.server.catalog.ConnectionCheckFailed
 import nzbcast.server.catalog.ConnectionCheckOk
 import nzbcast.server.catalog.omdb.OmdbClient
 import nzbcast.server.catalog.tmdb.TmdbClient
+import nzbcast.server.parseUserAgent
+import nzbcast.server.resolveIndexerQueryUserAgent
 import nzbcast.server.settings.DEFAULT_USENET_PORT
 import nzbcast.server.settings.KEY_OMDB_API_KEY
 import nzbcast.server.settings.KEY_TMDB_READ_TOKEN
 import nzbcast.server.settings.KEY_USENET_HOST
 import nzbcast.server.settings.KEY_USENET_PASS
+import nzbcast.server.settings.LABEL_INDEXER_QUERY_USER_AGENT
 import nzbcast.server.settings.MAX_INDEXER_TIMEOUT_SECONDS
 import nzbcast.server.settings.MAX_PORT
 import nzbcast.server.settings.MIN_INDEXER_TIMEOUT_SECONDS
@@ -26,7 +30,9 @@ import nzbcast.server.settings.PLAIN_NNTP_PORT
 import nzbcast.server.settings.SUFFIX_API_KEY
 import nzbcast.server.settings.SUFFIX_HOST
 import nzbcast.server.settings.SUFFIX_PASS
+import nzbcast.server.settings.SUFFIX_QUERY_USER_AGENT
 import nzbcast.server.settings.SUFFIX_URL
+import nzbcast.server.settings.UserAgentSetting
 import nzbcast.server.settings.blockKey
 import nzbcast.server.settings.clean
 import nzbcast.server.settings.form.isValidHostOrIp
@@ -59,16 +65,26 @@ internal suspend fun handleTmdbTest(
     if (request.token.hasLineBreak()) {
         return badTestRequest("TMDB token must not contain line breaks.")
     }
+    UserAgentSettings.validationError(
+        rawValue = request.userAgent,
+        label = UserAgentSetting.METADATA.label,
+    )?.let { return badTestRequest(it) }
+
     val resolved = resolveSavedSecret(
         typed = request.token,
         useSaved = request.useSaved,
         savedValue = saved[KEY_TMDB_READ_TOKEN],
     ) ?: return badTestRequest("Enter a TMDB read access token first.")
+    val userAgent = resolveMetadataTestUserAgent(
+        requested = request.userAgent,
+        saved = saved,
+    )
 
     val startNanos = System.nanoTime()
     val check = TmdbClient.verify(
         http = http,
         readToken = resolved,
+        userAgent = userAgent,
         timeout = timeout,
     )
     return okCheckResult(
@@ -87,16 +103,26 @@ internal suspend fun handleOmdbTest(
     if (request.apiKey.hasLineBreak()) {
         return badTestRequest("OMDb API key must not contain line breaks.")
     }
+    UserAgentSettings.validationError(
+        rawValue = request.userAgent,
+        label = UserAgentSetting.METADATA.label,
+    )?.let { return badTestRequest(it) }
+
     val resolved = resolveSavedSecret(
         typed = request.apiKey,
         useSaved = request.useSaved,
         savedValue = saved[KEY_OMDB_API_KEY],
     ) ?: return badTestRequest("Enter an OMDb API key first.")
+    val userAgent = resolveMetadataTestUserAgent(
+        requested = request.userAgent,
+        saved = saved,
+    )
 
     val startNanos = System.nanoTime()
     val check = OmdbClient.verify(
         apiKey = resolved,
         http = http,
+        userAgent = userAgent,
         timeout = timeout,
     )
     return okCheckResult(
@@ -114,6 +140,11 @@ internal suspend fun handleIndexerTest(
     if (request.url.hasLineBreak() || request.apiKey.hasLineBreak()) {
         return badTestRequest("Indexer URL and API key must not contain line breaks.")
     }
+    UserAgentSettings.validationError(
+        rawValue = request.queryUserAgent,
+        label = LABEL_INDEXER_QUERY_USER_AGENT,
+    )?.let { return badTestRequest(it) }
+
     val trimmedUrl = request.url.trim()
     if (trimmedUrl.isEmpty() || !trimmedUrl.isValidHttpUrl()) {
         return badTestRequest("Enter a valid http:// or https:// URL.")
@@ -132,6 +163,11 @@ internal suspend fun handleIndexerTest(
         saved = saved,
     ) ?: return badTestRequest("Enter an API key for this indexer URL.")
 
+    val queryUserAgent = resolveIndexerTestQueryUserAgent(
+        request = request,
+        saved = saved,
+    )
+
     val timeout = (requestedTimeout ?: DEFAULT_INDEXER_TEST_TIMEOUT_SECONDS)
         .coerceAtMost(MAX_INDEXER_TEST_TIMEOUT_SECONDS)
         .seconds
@@ -145,6 +181,7 @@ internal suspend fun handleIndexerTest(
                     baseUrl = trimmedUrl,
                     apiKey = resolvedKey,
                     timeout = timeout,
+                    queryUserAgent = queryUserAgent,
                 ).status()
             }
         }
@@ -322,6 +359,33 @@ private fun String?.sanitizeDetail(vararg secrets: String?): String? = this
     ?.trim()
     ?.take(MAX_TEST_DETAIL_LENGTH)
     ?.takeIf { it.isNotEmpty() }
+
+private fun resolveMetadataTestUserAgent(
+    requested: String?,
+    saved: Map<String, String>,
+): String = (requested ?: saved[UserAgentSetting.METADATA.key]).parseUserAgent(UserAgentSetting.METADATA.default)
+
+private fun resolveIndexerTestQueryUserAgent(
+    request: IndexerTestRequest,
+    saved: Map<String, String>,
+): String {
+    if (request.queryUserAgent != null) {
+        return request.queryUserAgent.parseUserAgent(UserAgentSetting.INDEXER_QUERY.default)
+    }
+
+    val savedSlotUserAgent = request.savedSlot?.takeIf { it >= 1 }?.let { slot ->
+        saved[
+            indexerKey(
+                slot = slot,
+                suffix = SUFFIX_QUERY_USER_AGENT,
+            ),
+        ]
+    }
+    return resolveIndexerQueryUserAgent(
+        override = savedSlotUserAgent,
+        saved = saved,
+    )
+}
 
 private fun okTestResult(result: TestResult): Pair<HttpStatusCode, TestResult> =
     HttpStatusCode.OK to result

@@ -6,6 +6,7 @@ import io.ktor.client.plugins.timeout
 import io.ktor.client.request.request
 import io.ktor.client.statement.bodyAsBytes
 import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
@@ -17,6 +18,7 @@ private val IMAGE_TIMEOUT = 10.seconds
 /** Fetches item images over HTTP using the shared Ktor [httpClient]. */
 internal class HttpImageFetcher(
     private val httpClient: HttpClient,
+    private val userAgent: String? = null,
 ) : ImageFetcher {
     override suspend fun fetch(
         url: String,
@@ -25,6 +27,7 @@ internal class HttpImageFetcher(
         val upstream = httpClient.request(url) {
             expectSuccess = false
             method = if (headOnly) HttpMethod.Head else HttpMethod.Get
+            userAgent?.let { headers[HttpHeaders.UserAgent] = it }
             timeout {
                 requestTimeoutMillis = IMAGE_TIMEOUT.inWholeMilliseconds
             }

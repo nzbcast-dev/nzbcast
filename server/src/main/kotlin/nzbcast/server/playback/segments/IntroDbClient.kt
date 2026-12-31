@@ -3,6 +3,8 @@ package nzbcast.server.playback.segments
 import io.ktor.client.HttpClient
 import io.ktor.client.request.parameter
 import nzbcast.api.MediaSegment
+import nzbcast.server.UserAgentSettings
+import nzbcast.server.applyUserAgent
 import nzbcast.server.fetchJsonOrNull
 import nzbcast.shared.playback.PlayTarget
 import java.util.concurrent.ConcurrentHashMap
@@ -16,6 +18,7 @@ import kotlin.time.Duration.Companion.seconds
 internal class IntroDbClient(
     private val http: HttpClient,
     private val timeout: Duration = DEFAULT_TIMEOUT,
+    private val userAgent: String = UserAgentSettings.DEFAULT_BROWSER,
 ) {
     private data class CacheKey(
         val imdbId: String,
@@ -51,6 +54,7 @@ internal class IntroDbClient(
         timeout = timeout,
         onNotFound = emptyList(),
         request = {
+            applyUserAgent(userAgent)
             parameter(
                 key = QUERY_IMDB_ID,
                 value = imdbId,

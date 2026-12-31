@@ -16,7 +16,10 @@ internal fun catalogModule(
     single { LibraryChanges() }
     single {
         TmdbClient(
-            http = TmdbClient.httpClient(settings.tmdbReadToken),
+            http = TmdbClient.httpClient(
+                readToken = settings.tmdbReadToken,
+                userAgent = settings.userAgents.metadata,
+            ),
             artworkLanguage = settings.languages.audio?.code?.takeIf { settings.matchArtworkLanguage },
         ).also(onCreateCloseable)
     }
@@ -36,6 +39,7 @@ internal fun catalogModule(
                 apiKey = apiKey,
                 http = get(),
                 store = get(),
+                userAgent = settings.userAgents.metadata,
             )
         }
     }

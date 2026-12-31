@@ -3,6 +3,8 @@ package nzbcast.server.playback.segments
 import io.ktor.client.HttpClient
 import io.ktor.client.request.parameter
 import nzbcast.api.MediaSegment
+import nzbcast.server.UserAgentSettings
+import nzbcast.server.applyUserAgent
 import nzbcast.server.fetchJsonOrNull
 import nzbcast.shared.playback.PlayTarget
 import java.util.concurrent.ConcurrentHashMap
@@ -17,6 +19,7 @@ internal class AniSkipClient(
     private val http: HttpClient,
     private val animeIdIndex: AnimeIdIndex,
     private val timeout: Duration = DEFAULT_TIMEOUT,
+    private val userAgent: String = UserAgentSettings.DEFAULT_BROWSER,
 ) {
     private val segmentsByEpisode = ConcurrentHashMap<PlayTarget.Episode, List<MediaSegment>>()
 
@@ -47,6 +50,7 @@ internal class AniSkipClient(
         timeout = timeout,
         onNotFound = emptyList(),
         request = {
+            applyUserAgent(userAgent)
             for (type in SKIP_TYPES) {
                 parameter(
                     key = QUERY_TYPES,

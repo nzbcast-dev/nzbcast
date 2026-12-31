@@ -5,6 +5,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import nzbcast.api.MediaSegment
 import nzbcast.api.MediaSegmentKind
+import nzbcast.server.UserAgentSettings
 import nzbcast.server.catalog.AnimeSeasonResolver
 import nzbcast.server.catalog.tmdbTargetOrNull
 import nzbcast.server.catalog.tmdb.TmdbClient
@@ -19,7 +20,11 @@ import java.nio.file.Path
 class SegmentLookupService internal constructor(
     private val titleInfo: suspend (PlayTarget) -> TitleInfo?,
     http: HttpClient,
-    private val animeIdIndex: AnimeIdIndex = AnimeIdIndex(http),
+    userAgent: String = UserAgentSettings.DEFAULT_BROWSER,
+    private val animeIdIndex: AnimeIdIndex = AnimeIdIndex(
+        http = http,
+        userAgent = userAgent,
+    ),
     private val toTmdbEpisode: suspend (PlayTarget.Episode) -> PlayTarget.Episode? = { it },
 ) {
     internal data class TitleInfo(
@@ -27,10 +32,14 @@ class SegmentLookupService internal constructor(
         val imdbId: String?,
     )
 
-    private val introDb = IntroDbClient(http)
+    private val introDb = IntroDbClient(
+        http = http,
+        userAgent = userAgent,
+    )
     private val aniSkip = AniSkipClient(
         http = http,
         animeIdIndex = animeIdIndex,
+        userAgent = userAgent,
     )
 
     constructor(
@@ -39,6 +48,7 @@ class SegmentLookupService internal constructor(
         animeListCacheFile: Path? = null,
         refreshScope: CoroutineScope? = null,
         animeSeasons: AnimeSeasonResolver? = null,
+        userAgent: String = UserAgentSettings.DEFAULT_BROWSER,
     ) : this(
         titleInfo = { target ->
             try {
@@ -61,10 +71,12 @@ class SegmentLookupService internal constructor(
             http = http,
             cacheFile = animeListCacheFile,
             refreshScope = refreshScope,
+            userAgent = userAgent,
         ),
         toTmdbEpisode = { episode ->
             animeSeasons.tmdbTargetOrNull(episode) as? PlayTarget.Episode
         },
+        userAgent = userAgent,
     )
 
     suspend fun segments(

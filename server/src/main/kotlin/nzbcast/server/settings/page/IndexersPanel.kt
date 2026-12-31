@@ -12,12 +12,16 @@ import kotlinx.html.p
 import kotlinx.html.visit
 import nzbcast.server.settings.DEFAULT_INDEXER_TIMEOUT_SECONDS
 import nzbcast.server.settings.INDEXERS_ERROR_FIELD
+import nzbcast.server.settings.LABEL_INDEXER_GRAB_USER_AGENT
+import nzbcast.server.settings.LABEL_INDEXER_QUERY_USER_AGENT
 import nzbcast.server.settings.form.IndexerFormRow
 import nzbcast.server.settings.MAX_INDEXER_TIMEOUT_SECONDS
 import nzbcast.server.settings.MIN_INDEXER_TIMEOUT_SECONDS
 import nzbcast.server.settings.SUFFIX_API_KEY
 import nzbcast.server.settings.SUFFIX_ENABLED
+import nzbcast.server.settings.SUFFIX_GRAB_USER_AGENT
 import nzbcast.server.settings.SUFFIX_NAME
+import nzbcast.server.settings.SUFFIX_QUERY_USER_AGENT
 import nzbcast.server.settings.SUFFIX_SOURCE_SLOT
 import nzbcast.server.settings.SUFFIX_TIMEOUT
 import nzbcast.server.settings.SUFFIX_URL
@@ -186,6 +190,38 @@ private fun FlowContent.indexerCard(
                 columns = 2,
                 isTemplate = isTemplate,
             )
+            cardTextField(
+                prefix = prefix,
+                part = SUFFIX_QUERY_USER_AGENT,
+                label = LABEL_INDEXER_QUERY_USER_AGENT,
+                value = row.queryUserAgent,
+                placeholder = USER_AGENT_INHERIT_PLACEHOLDER,
+                hint = "Optional override for searches and capability checks on this indexer.",
+                columns = 3,
+                required = false,
+                isTemplate = isTemplate,
+                errors = if (isTemplate) {
+                    emptyList()
+                } else {
+                    validation?.errorsForField("$prefix${SUFFIX_QUERY_USER_AGENT}").orEmpty()
+                },
+            )
+            cardTextField(
+                prefix = prefix,
+                part = SUFFIX_GRAB_USER_AGENT,
+                label = LABEL_INDEXER_GRAB_USER_AGENT,
+                value = row.grabUserAgent,
+                placeholder = USER_AGENT_INHERIT_PLACEHOLDER,
+                hint = "Optional override for downloading NZB files from this indexer.",
+                columns = 3,
+                required = false,
+                isTemplate = isTemplate,
+                errors = if (isTemplate) {
+                    emptyList()
+                } else {
+                    validation?.errorsForField("$prefix${SUFFIX_GRAB_USER_AGENT}").orEmpty()
+                },
+            )
         }
 
         cardFooter(testAttributeName = SettingsHtml.Attr.DATA_TEST_INDEXER)
@@ -203,3 +239,5 @@ private fun FlowContent.indexerStatus(status: IndexerStatus) {
         }
     }
 }
+
+private const val USER_AGENT_INHERIT_PLACEHOLDER = "Inherits Access & Network default"
