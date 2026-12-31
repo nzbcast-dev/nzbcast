@@ -1007,15 +1007,17 @@ button:focus-visible {
 
 footer.sticky-save {
   position: sticky;
-  bottom: 0;
+  bottom: 1rem;
   z-index: 30;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 0.9rem 1.25rem;
-  margin: 0 -1.25rem;
-  background: linear-gradient(transparent, var(--ground) 35%);
+  padding: 0.85rem 1.25rem;
+  margin: 0;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
 }
 
 .save-note {

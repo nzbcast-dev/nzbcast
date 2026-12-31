@@ -339,7 +339,11 @@ class SettingsPageTest {
             )
             assertTrue(
                 actual = page.indexOf("id=\"maintenance\"") > page.indexOf("</form>"),
-                message = "Live Maintenance section should sit after </form> so the sticky save footer stops above it",
+                message = "Live Maintenance section should sit outside </form>",
+            )
+            assertFalse(
+                actual = "data-initially-dirty=\"1\"" in page,
+                message = "Clean configured settings page should not mark the save bar initially dirty",
             )
 
             listOf(
@@ -434,6 +438,7 @@ class SettingsPageTest {
             val activeIndexersRail =
                 "href=\"#indexers\" class=\"rail-link active\" data-rail-link=\"indexers\" aria-current=\"true\""
             assertTrue(activeIndexersRail in body)
+            assertTrue("data-initially-dirty=\"1\"" in body)
             assertTrue("data-rail-error=\"indexers\">3</span>" in body)
             assertTrue("PrimaryEdited" in body)
             assertTrue("ftp://bad.example/api" in body)

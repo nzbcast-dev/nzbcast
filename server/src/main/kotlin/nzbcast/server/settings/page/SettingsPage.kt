@@ -123,6 +123,7 @@ internal fun HTML.settingsPage(
                     ) {
                         id = SettingsHtml.Id.SETTINGS_FORM
                         attributes[SettingsHtml.Attr.NOVALIDATE] = ""
+                        attributes[SettingsHtml.Attr.AUTOCOMPLETE] = SettingsHtml.Attr.AUTOCOMPLETE_OFF
                         div(SettingsHtml.Css.SECTIONS) {
                             catalogPanel(
                                 savedValues = savedValues,
@@ -162,16 +163,25 @@ internal fun HTML.settingsPage(
                                 dataDir = dataDir,
                             )
                         }
-                        footer(SettingsHtml.Css.STICKY_SAVE) {
-                            span(SettingsHtml.Css.SAVE_NOTE) {
-                                +"Changes take effect after restart."
-                            }
-                            submitInput { value = "Save and restart" }
-                        }
                     }
                     maintenancePanel(maintenance = maintenance)
                     if (logs != null) {
                         logsPanel(logs = logs)
+                    }
+                    val initiallyDirty = (validation != null && !validation.isValid) ||
+                        (!savedBanner && missing.isNotEmpty())
+                    footer(SettingsHtml.Css.STICKY_SAVE) {
+                        id = SettingsHtml.Id.STICKY_SAVE
+                        if (initiallyDirty) {
+                            attributes[SettingsHtml.Attr.DATA_INITIALLY_DIRTY] = FLAG_TRUE
+                        }
+                        span(SettingsHtml.Css.SAVE_NOTE) {
+                            +"Unsaved changes."
+                        }
+                        submitInput {
+                            attributes[SettingsHtml.Attr.FORM] = SettingsHtml.Id.SETTINGS_FORM
+                            value = "Save and restart"
+                        }
                     }
                 }
             }

@@ -117,7 +117,7 @@ typography:
 - **Sign-in & first-run setup (`.signin-shell`):** Vertically centered single-column container (`max-width: 32rem`) wrapping one `.settings-card`.
 - **Log viewer (`#logs` card on `/settings` & standalone `.logs-shell` at `/logs`):** Embedded inside `/settings` as a `section#logs.settings-card` below `#maintenance` (reachable from the jump-rail with a `Live` badge, bounded to `28rem` / `65vh` height, with a `Full screen` link to `/logs`), and also available full-screen at `/logs` as a pinned full-viewport flex column (`max-width: 72rem`, `height: 100vh`). Both share `#stream-badge`, `.log-toolbar` (`14px` radius, search input with inline SVG icon, `.filter-group` level pills, pause/request-logging controls), and `.log-console` (`14px` radius) pairing a fixed `.log-console-bar` (`STREAM OUTPUT` + visible entry count) above scrollable monospace `.log-rows` (`--error` for errors, `--warn` for warnings, `--muted` for HTTP requests).
 - **Form grid (`.fields`):** 6-column CSS Grid (`grid-template-columns: repeat(6, 1fr)`) that stacks full-width on narrow screens and switches to `.span2`, `.span3`, and `.span4` column spans at `34rem` (`544px`).
-- **Sticky save bar (`footer.sticky-save`):** Sits at the bottom of `<form>` above `#maintenance` so it sticks while editing configuration sections and stops above Live Maintenance.
+- **Sticky save bar (`footer.sticky-save`):** Sits at the bottom of `<main class="settings-content">` (linked via `form="settings-form"`), styled as a raised bordered bar (`--raised`, `1px solid --line`, `14px` radius), and stays hidden until the form has unsaved changes (or opens with validation errors / missing required settings).
 
 ```yaml
 spacing:

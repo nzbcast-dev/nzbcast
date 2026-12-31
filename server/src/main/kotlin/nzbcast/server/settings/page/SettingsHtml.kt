@@ -120,6 +120,7 @@ internal object SettingsHtml {
 
     object Attr {
         const val ID = "id"
+        const val FORM = "form"
         const val ROLE = "role"
         const val HIDDEN = "hidden"
         const val NOVALIDATE = "novalidate"
@@ -152,6 +153,7 @@ internal object SettingsHtml {
         const val DATA_CLEAR_SECRET = "data-clear-secret"
         const val DATA_BOOT_ID = "data-boot-id"
         const val DATA_HAS_SAVED = "data-has-saved"
+        const val DATA_INITIALLY_DIRTY = "data-initially-dirty"
         const val DATA_PRIORITY = "data-priority"
         const val DATA_CARD_TITLE = "data-card-title"
         const val DATA_MOVE_UP = "data-move-up"
@@ -182,6 +184,7 @@ internal object SettingsHtml {
     object Id {
         const val SETTINGS_FORM = "settings-form"
         const val SETTINGS_CONFIG = "settings-config"
+        const val STICKY_SAVE = "sticky-save"
         const val SERVER_ERROR_BANNER = "server-error-banner"
         const val INDEXERS_LIST_ERROR = "indexers-list-error"
         const val INDEXER_LIST = "indexer-list"

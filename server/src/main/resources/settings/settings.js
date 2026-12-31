@@ -1174,8 +1174,36 @@
     window.setTimeout(pollHealth, pollIntervalMs);
   }
 
+  function bindDirtySaveBar() {
+    const saveBar = document.getElementById('sticky-save');
+    if (!saveBar) return;
+
+    const submitButton = saveBar.querySelector('input[type="submit"]');
+    const initiallyDirty = saveBar.dataset.initiallyDirty === config.flagTrue;
+    renumberIndexers();
+    renumberBlocks();
+    const initialSnapshot = serializeFormState();
+
+    function updateDirtyState() {
+      const dirty = initiallyDirty || serializeFormState() !== initialSnapshot;
+      saveBar.hidden = !dirty;
+      if (submitButton instanceof HTMLInputElement) {
+        submitButton.disabled = !dirty;
+      }
+    }
+
+    updateDirtyState();
+    form.addEventListener('input', updateDirtyState);
+    form.addEventListener('change', updateDirtyState);
+    form.addEventListener('click', function () {
+      window.setTimeout(updateDirtyState, 0);
+    });
+    window.addEventListener('pageshow', updateDirtyState);
+  }
+
   syncAllSecretWraps();
   window.addEventListener('pageshow', syncAllSecretWraps);
+  bindDirtySaveBar();
   bindHealthButtons();
   bindResetFailedButtons();
   bindLockClearButtons({
