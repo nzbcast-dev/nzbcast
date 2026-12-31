@@ -44,8 +44,8 @@
  * @typedef {object} UsenetPoolStats
  * @property {string} label
  * @property {string} host
+ * @property {number} openConnections
  * @property {number} activeConnections
- * @property {number} idleConnections
  * @property {number} maxConnections
  * @property {number} articles
  * @property {number} bytes
@@ -392,8 +392,8 @@
    * @param {UsenetPoolStats[]} pools
    */
   function renderSummary(snapshot, pools) {
+    const openConnections = pools.reduce((sum, pool) => sum + pool.openConnections, 0);
     const activeConnections = pools.reduce((sum, pool) => sum + pool.activeConnections, 0);
-    const idleConnections = pools.reduce((sum, pool) => sum + pool.idleConnections, 0);
     const maxConnections = pools.reduce((sum, pool) => sum + pool.maxConnections, 0);
     const totalBytes = pools.reduce((sum, pool) => sum + pool.bytesSinceStart, 0);
     const totalArticles = pools.reduce((sum, pool) => sum + pool.articlesSinceStart, 0);
@@ -401,8 +401,8 @@
     if (runtimeElement) runtimeElement.textContent = formatRuntimeSummary(snapshot.runtime);
     if (summaryStreamsValue) summaryStreamsValue.textContent = formatActiveStreams(snapshot.runtime.activeStreamCount);
     if (summaryStreamsSub) summaryStreamsSub.textContent = formatSpeed(snapshot.runtime.aggregateBytesPerSecond);
-    if (summaryNntpValue) summaryNntpValue.textContent = activeConnections + ' / ' + maxConnections;
-    if (summaryNntpSub) summaryNntpSub.textContent = idleConnections + ' idle';
+    if (summaryNntpValue) summaryNntpValue.textContent = openConnections + ' / ' + maxConnections + ' open';
+    if (summaryNntpSub) summaryNntpSub.textContent = activeConnections + ' in use';
     if (summaryBytesValue) summaryBytesValue.textContent = formatBytes(totalBytes);
     if (summaryBytesSub) summaryBytesSub.textContent = formatCount(totalArticles, 'article');
     if (summarySearchValue) summarySearchValue.textContent = formatCacheHitRate(snapshot.search);
@@ -532,8 +532,8 @@
         ],
         usageText,
         [
-          createElement('span', 'stats-pill', pool.activeConnections + ' / ' + pool.maxConnections + ' active'),
-          createElement('span', 'stats-row-meta', pool.idleConnections + ' idle'),
+          createElement('span', 'stats-pill', pool.openConnections + ' / ' + pool.maxConnections + ' open'),
+          createElement('span', 'stats-row-meta', pool.activeConnections + ' in use'),
         ],
         createSparkline(history, ceiling, pool.quotaReached),
       ));

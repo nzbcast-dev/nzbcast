@@ -1,6 +1,7 @@
 package nzbcast.server.stats
 
 import io.github.carterhudson.usenet.NntpServer
+import io.github.carterhudson.usenet.PoolStats
 import io.github.carterhudson.usenet.UsenetClient
 import kotlinx.coroutines.test.runTest
 import nzbcast.server.Settings
@@ -68,6 +69,30 @@ class StatsRoutesTest {
             actual = block.bytesPerSecondHistory.size,
         )
         assertTrue(block.quotaReached)
+    }
+
+    @Test
+    fun `open connections count those in use and idle but never exceed the limit`() {
+        val quiet = PoolStats(
+            maxConnections = 100,
+            activeConnections = 3,
+            idleConnections = 20,
+            articles = 0L,
+            bytes = 0L,
+        )
+        assertEquals(
+            expected = 23,
+            actual = quiet.openConnections,
+        )
+
+        val handingBack = quiet.copy(
+            activeConnections = 100,
+            idleConnections = 1,
+        )
+        assertEquals(
+            expected = 100,
+            actual = handingBack.openConnections,
+        )
     }
 
     @Test

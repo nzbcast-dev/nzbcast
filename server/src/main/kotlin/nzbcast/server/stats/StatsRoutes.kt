@@ -122,8 +122,8 @@ class StatsRoutes(
     ): UsenetPoolStats = UsenetPoolStats(
         label = label,
         host = server.host,
+        openConnections = poolStats?.openConnections ?: 0,
         activeConnections = poolStats?.activeConnections ?: 0,
-        idleConnections = poolStats?.idleConnections ?: 0,
         maxConnections = poolStats?.maxConnections ?: server.connections,
         articles = savedUsage?.articles ?: poolStats?.articles ?: 0L,
         bytes = savedUsage?.bytes ?: poolStats?.bytes ?: 0L,
@@ -159,6 +159,10 @@ class StatsRoutes(
         continueWatchingCount = progress?.continueWatching()?.size?.toLong() ?: 0L,
     )
 }
+
+/** A connection being handed back counts as both in use and idle for a moment, so the sum is capped at the limit. */
+internal val PoolStats.openConnections: Int
+    get() = (activeConnections + idleConnections).coerceAtMost(maxConnections)
 
 /** Only the host, since the rest of an indexer's address can hold its key. */
 private fun hostOf(url: String): String? = try {

@@ -165,8 +165,8 @@ private fun FlowContent.statsHeader(snapshot: ServerStatsSnapshot) {
 }
 
 private fun FlowContent.statsSummary(snapshot: ServerStatsSnapshot) {
+    val openConnections = snapshot.usenetPools.sumOf { it.openConnections }
     val activeConnections = snapshot.usenetPools.sumOf { it.activeConnections }
-    val idleConnections = snapshot.usenetPools.sumOf { it.idleConnections }
     val maxConnections = snapshot.usenetPools.sumOf { it.maxConnections }
     val totalBytes = snapshot.usenetPools.sumOf { it.bytesSinceStart }
     val totalArticles = snapshot.usenetPools.sumOf { it.articlesSinceStart }
@@ -182,9 +182,9 @@ private fun FlowContent.statsSummary(snapshot: ServerStatsSnapshot) {
         summaryCard(
             label = "Usenet connections",
             valueId = ID_STATS_SUMMARY_NNTP_VALUE,
-            value = "$activeConnections / $maxConnections",
+            value = "$openConnections / $maxConnections open",
             subId = ID_STATS_SUMMARY_NNTP_SUB,
-            sub = "$idleConnections idle",
+            sub = "$activeConnections in use",
         )
         summaryCard(
             label = "Downloaded since start",
@@ -311,9 +311,9 @@ private fun FlowContent.renderUsenetPools(pools: List<UsenetPoolStats>) {
             }
             div(CSS_STATS_ROW_RIGHT) {
                 span(CSS_STATS_PILL) {
-                    +"${pool.activeConnections} / ${pool.maxConnections} active"
+                    +"${pool.openConnections} / ${pool.maxConnections} open"
                 }
-                span(CSS_STATS_ROW_META) { +"${pool.idleConnections} idle" }
+                span(CSS_STATS_ROW_META) { +"${pool.activeConnections} in use" }
             }
         }
     }
