@@ -56,8 +56,6 @@ internal data class MovieItem(
     override val userData: UserItemDataDto? = null,
     /** Placeholder until PlaybackInfo picks and probes a release. */
     val mediaSources: List<MediaSourceInfo>? = null,
-    /** Probed chapter markers when a stream for this movie is active. */
-    val chapters: List<ChapterInfo>? = null,
 ) : TitleItem {
     override val kind: BaseItemKind get() = BaseItemKind.MOVIE
 }

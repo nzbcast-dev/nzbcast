@@ -11,8 +11,8 @@ import nzbcast.jellyfin.FakeCore
 import nzbcast.jellyfin.ItemRef
 import nzbcast.jellyfin.browse.query.ItemsQuery
 import nzbcast.jellyfin.client.ClientCapabilitiesStore
+import nzbcast.jellyfin.http.JellyfinJson
 import nzbcast.jellyfin.id
-import nzbcast.jellyfin.items.ChapterInfo
 import nzbcast.jellyfin.items.EpisodeItem
 import nzbcast.jellyfin.items.MovieItem
 import nzbcast.jellyfin.items.SeriesItem
@@ -30,8 +30,9 @@ import nzbcast.shared.playback.PlayTarget
 import nzbcast.shared.playback.Source
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
-import kotlin.test.assertNull
+import kotlin.test.assertNotNull
 
 class LibraryRoutesTest {
     private val core = FakeCore()
@@ -268,17 +269,15 @@ class LibraryRoutesTest {
         }
 
     @Test
-    fun `itemDetail attaches probed chapters once PlaybackInfo has probed the movie`() = runTest {
+    fun `itemDetail omits chapters even after PlaybackInfo has probed chapters`() = runTest {
         core.addTitle(
             type = MediaType.MOVIE,
             tmdbId = 77,
             name = "Sample Movie",
         )
+
         val ref = ItemRef.Movie(77)
         val target = PlayTarget.Movie(77)
-
-        val beforeProbe = assertIs<MovieItem>(assertIs<ItemLookup.Found>(routes.itemDetail(ref)).item)
-        assertNull(beforeProbe.chapters)
 
         val media = ProbedMedia(
             container = "matroska,webm",
@@ -295,8 +294,16 @@ class LibraryRoutesTest {
             ),
             durationSeconds = 3600.0,
             chapters = listOf(
-                MediaChapter(title = "Opening", startSeconds = 0.0, endSeconds = 120.0),
-                MediaChapter(title = "Act Two", startSeconds = 120.0, endSeconds = 3600.0),
+                MediaChapter(
+                    title = "Opening",
+                    startSeconds = 0.0,
+                    endSeconds = 120.0,
+                ),
+                MediaChapter(
+                    title = "Act Two",
+                    startSeconds = 120.0,
+                    endSeconds = 3600.0,
+                ),
             ),
         )
         core.probes["stream1"] = media
@@ -304,21 +311,23 @@ class LibraryRoutesTest {
             audioIndex = 1,
             subtitleIndex = null,
         )
-        PlaybackCoordinator(
+
+        val coordinator = PlaybackCoordinator(
             core = core,
             sessions = sessions,
-        ).playbackInfo(
+        )
+        val info = coordinator.playbackInfo(
             itemId = ref.id(),
             target = target,
         )
+        assertNotNull(info)
 
-        val afterProbe = assertIs<MovieItem>(assertIs<ItemLookup.Found>(routes.itemDetail(ref)).item)
-        assertEquals(
-            expected = listOf(
-                ChapterInfo(startPositionTicks = 0L, name = "Opening"),
-                ChapterInfo(startPositionTicks = 1_200_000_000L, name = "Act Two"),
-            ),
-            actual = afterProbe.chapters,
+        val found = assertIs<ItemLookup.Found>(routes.itemDetail(ref))
+        val movie = assertIs<MovieItem>(found.item)
+        val json = JellyfinJson.encodeToString(movie)
+        assertFalse(
+            actual = """"Chapters"""" in json,
+            message = json,
         )
     }
 

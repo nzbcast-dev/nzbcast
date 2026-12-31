@@ -22,7 +22,6 @@ import nzbcast.jellyfin.items.MovieItem
 import nzbcast.jellyfin.items.SeasonItem
 import nzbcast.jellyfin.items.SeriesItem
 import nzbcast.jellyfin.items.images.ItemImages
-import nzbcast.jellyfin.items.toChapterInfos
 import nzbcast.jellyfin.items.types.BaseItemKind
 import nzbcast.jellyfin.playTarget
 import nzbcast.jellyfin.playback.PlaybackCoordinator
@@ -206,7 +205,7 @@ internal class LibraryRoutes(
         client: ClientCapabilities,
     ): JellyfinItem {
         val target = ref.playTarget() ?: return this
-        val chapters = playback.probedChapters(target).toChapterInfos().ifEmpty { null }
+
         return when (this) {
             is EpisodeItem -> copy(
                 mediaSources = playback.availableSources(
@@ -215,7 +214,6 @@ internal class LibraryRoutes(
                     runTimeTicks = runTimeTicks,
                     client = client,
                 ) ?: mediaSources,
-                chapters = chapters,
             )
             is MovieItem -> copy(
                 mediaSources = playback.availableSources(
@@ -224,7 +222,6 @@ internal class LibraryRoutes(
                     runTimeTicks = runTimeTicks,
                     client = client,
                 ) ?: mediaSources,
-                chapters = chapters,
             )
             else -> this
         }

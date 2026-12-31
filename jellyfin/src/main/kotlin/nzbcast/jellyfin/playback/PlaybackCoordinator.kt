@@ -2,7 +2,6 @@ package nzbcast.jellyfin.playback
 
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
-import nzbcast.api.MediaChapter
 import nzbcast.api.NzbCore
 import nzbcast.api.Outcome
 import nzbcast.api.ProbedMedia
@@ -107,11 +106,6 @@ internal class PlaybackCoordinator(
             )
         } ?: return null
 
-        sessions.recordChapters(
-            target = target,
-            streamId = release.streamId,
-            chapters = release.media.chapters,
-        )
         sessions.recordInitialTracks(
             target = target,
             streamId = release.streamId,
@@ -181,10 +175,7 @@ internal class PlaybackCoordinator(
         return core.streamPath(stream.streamId)
     }
 
-    /** Probed chapters for the currently active stream of [target], without starting a new probe. */
-    fun probedChapters(target: PlayTarget): List<MediaChapter> = sessions.chapters(target)
-
-    /** Intro/outro/recap segments for the active stream of episode [itemId]; empty for movies or with no active stream. */
+    /** Skip segments for the active stream of episode [itemId]; empty for movies or with no active stream. */
     suspend fun mediaSegments(
         itemId: String,
         includeTypes: Set<MediaSegmentType> = emptySet(),

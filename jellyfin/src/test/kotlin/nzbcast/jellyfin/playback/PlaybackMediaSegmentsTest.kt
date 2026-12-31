@@ -12,9 +12,9 @@ import nzbcast.jellyfin.FakeCore
 import nzbcast.jellyfin.ItemRef
 import nzbcast.jellyfin.http.JellyfinJson
 import nzbcast.jellyfin.id
-import nzbcast.jellyfin.items.toChapterInfos
 import nzbcast.jellyfin.playback.segments.MediaSegmentPage
 import nzbcast.jellyfin.playback.segments.MediaSegmentType
+import nzbcast.shared.catalog.MediaType
 import nzbcast.shared.playback.PlayTarget
 import nzbcast.shared.playback.Source
 import kotlin.test.Test
@@ -126,40 +126,68 @@ class PlaybackMediaSegmentsTest {
     }
 
     @Test
-    fun `playbackInfo caches probed chapters until stopped and serializes Jellyfin ChapterInfo`() = runTest {
+    fun `playbackInfo sets hasSegments true when an episode has named skip chapters`() = runTest {
+        core.frontendSettings = FrontendSettings(
+            externalSegmentsEnabled = false,
+            fallbackOutroEnabled = false,
+        )
         givenPlayableMedia(
             durationSeconds = 1440.0,
             chapters = listOf(
-                MediaChapter(title = "Intro", startSeconds = 0.0, endSeconds = 85.0),
-                MediaChapter(title = null, startSeconds = 85.0, endSeconds = 1440.0),
+                MediaChapter(
+                    title = "Intro",
+                    startSeconds = 0.0,
+                    endSeconds = 85.0,
+                ),
+                MediaChapter(
+                    title = "Main",
+                    startSeconds = 85.0,
+                    endSeconds = 1440.0,
+                ),
             ),
         )
 
-        assertEquals(emptyList(), coordinator.probedChapters(episodeTarget))
-
-        coordinator.playbackInfo(
+        val info = coordinator.playbackInfo(
             itemId = episodeRef.id(),
             target = episodeTarget,
         )!!
-        val chapters = coordinator.probedChapters(episodeTarget).toChapterInfos()
-        assertEquals(2, chapters.size)
-        assertEquals(0L, chapters[0].startPositionTicks)
-        assertEquals("Intro", chapters[0].name)
-        assertEquals(850_000_000L, chapters[1].startPositionTicks)
-        assertEquals("Chapter 2", chapters[1].name)
 
-        val chapterJson = JellyfinJson.encodeToString(chapters.first())
-        assertTrue(""""StartPositionTicks":0""" in chapterJson, chapterJson)
-        assertTrue(""""Name":"Intro"""" in chapterJson, chapterJson)
-        assertTrue(""""ImageDateModified":"0001-01-01T00:00:00.0000000Z"""" in chapterJson, chapterJson)
+        assertTrue(info.mediaSources.first().hasSegments)
+    }
 
-        coordinator.stop(
-            PlaybackProgressInfo(
-                itemId = episodeRef.id(),
-                positionTicks = 0L,
+    @Test
+    fun `playbackInfo sets hasSegments true for an anime episode with an unnamed opening chapter`() = runTest {
+        core.frontendSettings = FrontendSettings(
+            externalSegmentsEnabled = false,
+            fallbackOutroEnabled = false,
+        )
+        core.addTitle(
+            type = MediaType.SHOW,
+            tmdbId = episodeTarget.tmdbId,
+            anime = true,
+        )
+        givenPlayableMedia(
+            durationSeconds = 1440.0,
+            chapters = listOf(
+                MediaChapter(
+                    title = "Chapter 1",
+                    startSeconds = 0.0,
+                    endSeconds = 90.0,
+                ),
+                MediaChapter(
+                    title = "Chapter 2",
+                    startSeconds = 90.0,
+                    endSeconds = 1440.0,
+                ),
             ),
         )
-        assertEquals(emptyList(), coordinator.probedChapters(episodeTarget))
+
+        val info = coordinator.playbackInfo(
+            itemId = episodeRef.id(),
+            target = episodeTarget,
+        )!!
+
+        assertTrue(info.mediaSources.first().hasSegments)
     }
 
     @Test
@@ -174,6 +202,7 @@ class PlaybackMediaSegmentsTest {
             itemId = episodeRef.id(),
             target = episodeTarget,
         )!!
+
         assertTrue(info.mediaSources.first().hasSegments)
     }
 
@@ -189,6 +218,7 @@ class PlaybackMediaSegmentsTest {
             itemId = episodeRef.id(),
             target = episodeTarget,
         )!!
+
         assertFalse(info.mediaSources.first().hasSegments)
     }
 
@@ -243,7 +273,6 @@ class PlaybackMediaSegmentsTest {
             target = movieTarget,
         )!!
         assertTrue(info.mediaSources.all { !it.hasSegments })
-        assertEquals(3, coordinator.probedChapters(movieTarget).size)
         assertEquals(MediaSegmentPage.EMPTY, coordinator.mediaSegments(movieRef.id()))
     }
 
