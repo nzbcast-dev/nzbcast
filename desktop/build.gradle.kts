@@ -1,3 +1,5 @@
+import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.compose)
@@ -28,6 +30,7 @@ val composeVersion = libs.versions.compose.get()
 
 val appName = "NzbCast"
 val macIcon = layout.projectDirectory.file("icons/nzbcast.icns")
+val windowsIcon = layout.projectDirectory.file("icons/nzbcast.ico")
 val oldestMacOs = "12.0"
 
 // The plugin copies the folder named after the system that is building, here "macos", into the app.
@@ -59,7 +62,9 @@ compose.desktop {
         jvmArgs("-Dapple.awt.enableTemplateImages=true")
 
         nativeDistributions {
+            targetFormats(TargetFormat.Msi)
             packageName = appName
+            vendor = appName
             // The release workflow passes the tag's version. macOS refuses one that starts with 0.
             packageVersion = providers.gradleProperty("releaseVersion").getOrElse("1.0.0")
 
@@ -87,6 +92,17 @@ compose.desktop {
                         <key>NSAppSleepDisabled</key><true/>
                     """.trimIndent()
                 }
+            }
+
+            windows {
+                menu = true
+                menuGroup = appName
+                perUserInstall = true
+                // Keep the install folder separate from %LOCALAPPDATA%\nzbcast, which holds library.db and logs.
+                installationPath = "Programs\\$appName"
+                // Fixed across versions so installing a newer .msi upgrades in place instead of creating a duplicate.
+                upgradeUuid = "c3d9b8f2-7a41-4e6c-9b25-8f4e2a1d6c03"
+                iconFile = windowsIcon
             }
         }
     }

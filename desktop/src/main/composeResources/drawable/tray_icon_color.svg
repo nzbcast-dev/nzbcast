@@ -1,0 +1,6 @@
+<!-- A screen with a play mark on a dark tile, so it stays visible on both dark and light taskbars. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 22 22">
+    <rect x="0.5" y="0.5" width="21" height="21" rx="5" fill="#101418"/>
+    <rect x="3.5" y="5.5" width="15" height="11" rx="2.5" fill="none" stroke="#5ADACE" stroke-width="1.6"/>
+    <path d="M9.2 8.2 L13.8 11 L9.2 13.8 Z" fill="#5ADACE"/>
+</svg>

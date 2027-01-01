@@ -21,8 +21,9 @@ window of its own: everything is set up in the browser.
 - `nzbcast.desktop` holds what every system shares, and code for one system sits in a package named after it, such as
   `nzbcast.desktop.macos`. Only `Main.kt` picks between them.
 - Start at login is a shared interface, `LoginItem`. On a Mac it is a launch agent: a file in `~/Library/LaunchAgents`
-  that names the app. It counts as on only while it names the app's current path, so an app that has moved shows as
-  off. A copy opened from the disk image is not offered it.
+  that names the app. On Windows it is a `REG_SZ` value under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`.
+  Both count as on only while they name the app's current path, so an app that has moved shows as off. A Mac copy opened
+  from the disk image is not offered it.
 - The app brings its own ffprobe, since apps opened from Finder do not see the terminal's `PATH`.
   `desktop/ffprobe/build-ffprobe.sh` builds it from a pinned FFmpeg release rather than taking someone else's binary:
   that keeps it small, under the GNU Lesser General Public License, and linked only to libraries that come with macOS.

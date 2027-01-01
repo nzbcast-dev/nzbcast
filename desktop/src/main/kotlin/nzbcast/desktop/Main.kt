@@ -9,12 +9,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import nzbcast.app.runJellyfinServer
 import nzbcast.desktop.macos.LaunchAgent
-import nzbcast.desktop.macos.installedExecutable
+import nzbcast.desktop.windows.RegistryRunKey
 import org.jetbrains.skiko.hostOs
 import java.awt.Desktop
 import java.io.IOException
 import java.net.URI
 import kotlin.system.exitProcess
+import nzbcast.desktop.macos.installedExecutable as installedMacExecutable
+import nzbcast.desktop.windows.installedExecutable as installedWindowsExecutable
 
 private val logger = KotlinLogging.logger {}
 
@@ -53,16 +55,21 @@ fun main() {
 
 /** The [LoginItem] for the running system, or null when this system or this copy of the app has none. */
 private fun loginItem(): LoginItem? {
-    if (!hostOs.isMacOS) return null
-    val executable = installedExecutable(appPath = System.getProperty(PROP_APP_PATH)) ?: return null
+    val appPath = System.getProperty(PROP_APP_PATH)
 
-    return LaunchAgent(executable = executable)
+    return when {
+        hostOs.isMacOS -> installedMacExecutable(appPath = appPath)?.let { LaunchAgent(executable = it) }
+        hostOs.isWindows -> installedWindowsExecutable(appPath = appPath)?.let { RegistryRunKey(executable = it) }
+        else -> null
+    }
 }
 
 private fun openInBrowser(url: String) {
     try {
         Desktop.getDesktop().browse(URI(url))
     } catch (exception: IOException) {
+        logger.error(exception) { "Could not open $url" }
+    } catch (exception: UnsupportedOperationException) {
         logger.error(exception) { "Could not open $url" }
     }
 }

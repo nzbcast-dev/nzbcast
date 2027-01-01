@@ -5,7 +5,9 @@ import androidx.compose.ui.window.ApplicationScope
 import androidx.compose.ui.window.Tray
 import nzbcast.desktop.resources.Res
 import nzbcast.desktop.resources.tray_icon
+import nzbcast.desktop.resources.tray_icon_color
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.skiko.hostOs
 
 /** The whole interface of the desktop app: an icon in the menu bar or tray, and its menu. */
 @Composable
@@ -14,9 +16,11 @@ fun ApplicationScope.TrayMenu(
     controller: TrayController,
 ) {
     val isRunning = state.server == ServerState.Running
+    // Only macOS recolors template icons; other systems need a colored icon that reads on dark and light taskbars.
+    val icon = if (hostOs.isMacOS) Res.drawable.tray_icon else Res.drawable.tray_icon_color
 
     Tray(
-        icon = painterResource(Res.drawable.tray_icon),
+        icon = painterResource(icon),
         tooltip = APP_NAME,
         menu = {
             Item(

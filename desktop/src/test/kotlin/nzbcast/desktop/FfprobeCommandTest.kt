@@ -23,7 +23,23 @@ class FfprobeCommandTest {
 
         assertEquals(
             expected = bundled.toString(),
-            actual = ffprobeCommand(resourcesDir = resourcesDir.toString()),
+            actual = ffprobeCommand(
+                resourcesDir = resourcesDir.toString(),
+                isWindows = false,
+            ),
+        )
+    }
+
+    @Test
+    fun `a Windows app that brings ffprobe exe uses its own`() {
+        val bundled = resourcesDir.resolve("ffmpeg").createDirectories().resolve("ffprobe.exe").createFile()
+
+        assertEquals(
+            expected = bundled.toString(),
+            actual = ffprobeCommand(
+                resourcesDir = resourcesDir.toString(),
+                isWindows = true,
+            ),
         )
     }
 
