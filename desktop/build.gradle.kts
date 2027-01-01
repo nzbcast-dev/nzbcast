@@ -33,10 +33,16 @@ val macIcon = layout.projectDirectory.file("icons/nzbcast.icns")
 val windowsIcon = layout.projectDirectory.file("icons/nzbcast.ico")
 val oldestMacOs = "12.0"
 
-// The plugin copies the folder named after the system that is building, here "macos", into the app.
+// The plugin copies the folder named after the system that is building ("macos", "windows") into the app.
 val appResources = layout.buildDirectory.dir("app-resources")
 
-val packagedApp = layout.buildDirectory.dir("compose/binaries/main/app/$appName.app")
+val packagedApp = layout.buildDirectory.dir(
+    if (operatingSystem == "macos") {
+        "compose/binaries/main/app/$appName.app"
+    } else {
+        "compose/binaries/main/app/$appName"
+    },
+)
 
 dependencies {
     implementation(project(":app"))
@@ -108,58 +114,83 @@ compose.desktop {
     }
 }
 
-if (operatingSystem == "macos") {
+if (operatingSystem == "macos" || operatingSystem == "windows") {
     // Kept in Gradle's build cache, so a clean build does not download and compile FFmpeg again.
     val buildFfprobe = tasks.register<Exec>("buildFfprobe") {
-        description = "Builds the ffprobe that comes with the Mac app from FFmpeg's source."
+        description = "Builds the ffprobe that comes with the app from FFmpeg's source."
 
-        val script = layout.projectDirectory.file("ffprobe/build-ffprobe.sh")
-        val outputFolder = appResources.get().dir("macos/ffmpeg").asFile
+        val scriptName = if (operatingSystem == "macos") "build-ffprobe.sh" else "build-ffprobe-windows.sh"
+        val script = layout.projectDirectory.file("ffprobe/$scriptName")
+        val outputFolder = appResources.get().dir("$operatingSystem/ffmpeg").asFile
 
         inputs.file(script).withPathSensitivity(PathSensitivity.NONE)
+        inputs.property("operatingSystem", operatingSystem)
         inputs.property("architecture", architecture)
+        if (operatingSystem == "macos") {
+            inputs.property("oldestMacOs", oldestMacOs)
+        }
         outputs.dir(outputFolder)
         outputs.cacheIf { true }
 
         // Relative paths, so that the cached result also fits another checkout.
-        commandLine(
-            script.asFile.relativeTo(projectDir),
-            oldestMacOs,
-            outputFolder.relativeTo(projectDir),
-        )
+        val relativeScript = script.asFile.relativeTo(projectDir).invariantSeparatorsPath
+        val relativeOutput = outputFolder.relativeTo(projectDir).invariantSeparatorsPath
+
+        if (operatingSystem == "macos") {
+            commandLine(
+                relativeScript,
+                oldestMacOs,
+                relativeOutput,
+            )
+        } else {
+            val defaultMsys2Bash = File("C:/msys64/usr/bin/bash.exe")
+            val bash = providers.gradleProperty("msys2Bash").orNull
+                ?: defaultMsys2Bash.takeIf { it.isFile }?.path
+                ?: "bash"
+
+            commandLine(
+                bash,
+                relativeScript,
+                relativeOutput,
+            )
+        }
     }
 
     // The plugin adds its tasks only after this file has been read.
     afterEvaluate {
         tasks.named("prepareAppResources") { dependsOn(buildFfprobe) }
 
-        // The step of createDistributable that copies the resources into the app.
-        tasks.named("createDistributableImpl") {
-            val ffprobe = packagedApp.map { it.file("Contents/app/resources/ffmpeg/ffprobe") }
-
-            // The plugin does not declare the resources as an input, so the app would keep an old ffprobe.
+        // The plugin does not declare the resources as an input, so the app would keep an old ffprobe.
+        tasks.matching { it.name == "createDistributableImpl" || it.name == "packageMsi" }.configureEach {
             inputs.files(buildFfprobe)
+        }
 
-            // The plugin copies resources without their permission to run.
-            doLast {
-                val madeExecutable = ffprobe.get().asFile.setExecutable(
-                    /* executable = */ true,
-                    /* ownerOnly = */ false,
-                )
-                check(madeExecutable) { "Could not make ffprobe executable" }
+        if (operatingSystem == "macos") {
+            // The step of createDistributable that copies the resources into the app.
+            tasks.named("createDistributableImpl") {
+                val ffprobe = packagedApp.map { it.file("Contents/app/resources/ffmpeg/ffprobe") }
+
+                // The plugin copies resources without their permission to run.
+                doLast {
+                    val madeExecutable = ffprobe.get().asFile.setExecutable(
+                        /* executable = */ true,
+                        /* ownerOnly = */ false,
+                    )
+                    check(madeExecutable) { "Could not make ffprobe executable" }
+                }
             }
         }
     }
 }
 
-// Tests the packaged app itself, so it is not part of check: packaging takes long and needs a Mac.
+// Tests the packaged app itself, so it is not part of check: packaging takes long and depends on the host OS.
 val packagedAppTestClass = "nzbcast.desktop.PackagedAppTest"
 
 tasks.test { filter.excludeTestsMatching(packagedAppTestClass) }
 
 val packagedTest = tasks.register<Test>("packagedTest") {
     group = "verification"
-    description = "Tests the packaged Mac app: its ffprobe reads a stream, and its signature is valid."
+    description = "Tests the packaged app: its ffprobe reads a stream, and its Mac signature is valid."
     dependsOn("createDistributable")
 
     testClassesDirs = sourceSets.test.get().output.classesDirs
