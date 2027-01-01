@@ -37,7 +37,8 @@ window of its own: everything is set up in the browser.
 - A Mac that goes to sleep stops a stream to another device, since nothing keeps it awake. The app asks macOS not to
   slow it while nobody uses it (`NSAppSleepDisabled`), but that has not been checked during a real stream.
 - The menu does not see an app turned off under Login Items in System Settings, and still shows start at login as on.
-- An installer can only be built on the system it is for.
+- An installer can only be built on the system it is for, so the release workflow builds this one on a Mac. It publishes
+  nothing if that fails.
 - The Java modules in the app are listed by hand in `desktop/build.gradle.kts`. A library that needs another one fails
   only in the packaged app, so try that and not just `:desktop:run`.
 - Updating ffprobe means changing the version and checksum in `build-ffprobe.sh`.

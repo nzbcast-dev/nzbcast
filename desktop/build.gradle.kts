@@ -60,8 +60,8 @@ compose.desktop {
 
         nativeDistributions {
             packageName = appName
-            // macOS refuses a version that starts with 0.
-            packageVersion = "1.0.0"
+            // The release workflow passes the tag's version. macOS refuses one that starts with 0.
+            packageVersion = providers.gradleProperty("releaseVersion").getOrElse("1.0.0")
 
             // What the server's libraries use of Java beyond java.base and java.desktop, from suggestRuntimeModules.
             modules(

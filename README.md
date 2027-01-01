@@ -81,6 +81,27 @@ curl -fsSL https://github.com/nzbcast-dev/nzbcast/releases/latest/download/unins
 
 Add `-s -- --purge` after `bash` to also delete `/etc/nzbcast`, `/var/lib/nzbcast`, and the `nzbcast` user.
 
+### Mac
+
+You'll need a Mac with Apple Silicon. I've only tried it on macOS 26.5; it's built for macOS 12 and later.
+
+Download [NzbCast.dmg](https://github.com/nzbcast-dev/nzbcast/releases/latest/download/NzbCast.dmg), open it, and
+drag NzbCast to Applications. Java and `ffprobe` come with the app.
+
+The app isn't signed with an Apple certificate, so macOS blocks it the first time you open it. Go to System Settings >
+Privacy & Security and choose Open Anyway.
+
+NzbCast lives in the menu bar. Choose Open settings there to set a password and fill in your TMDB, indexer, and Usenet
+settings, then connect your Jellyfin app to `http://<your Mac's IP>:8700`. Streams stop if the Mac goes to sleep.
+
+To update, quit NzbCast and drag the new version to Applications. To uninstall:
+
+```bash
+curl -fsSL https://github.com/nzbcast-dev/nzbcast/releases/latest/download/uninstall-macos.sh | bash
+```
+
+Add `-s -- --purge` after `bash` to also delete your settings, watch progress, and Favorites.
+
 ### Docker
 
 Releases publish a multi-arch image (`linux/amd64` and `linux/arm64`) to

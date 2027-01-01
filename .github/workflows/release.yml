@@ -1,15 +1,17 @@
-# Builds the server and attaches it to a GitHub release when a version tag is pushed.
+# Builds the server and the Mac app, and attaches them to a GitHub release when a version tag is pushed.
+# Started by hand from the Actions page, it builds both and publishes nothing.
 name: Release
 
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  release:
+  server:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -28,9 +30,58 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: server-dist
-          path: nzbcast-server.tar.gz
+          path: |
+            nzbcast-*.tar.gz
+            nzbcast-*.zip
+          if-no-files-found: error
           retention-days: 1
-      - run: gh release create "$GITHUB_REF_NAME" --generate-notes nzbcast-*.tar.gz nzbcast-*.zip install.sh uninstall.sh
+
+  mac:
+    # Apple Silicon, like the Macs the app is for.
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      # packageInstaller runs dmgbuild with uvx.
+      - uses: astral-sh/setup-uv@v7
+      # The app's version is the tag without its "v" and without a suffix such as "-rc1", which macOS does not accept.
+      # Without a tag, the build uses its own default.
+      - run: |
+          options=()
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            version=${GITHUB_REF_NAME#v}
+            options+=("-PreleaseVersion=${version%%-*}")
+          fi
+          ./gradlew check :desktop:packageInstaller "${options[@]}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-installer
+          path: desktop/build/installer/NzbCast.dmg
+          if-no-files-found: error
+          retention-days: 1
+
+  release:
+    if: github.event_name == 'push'
+    needs: [server, mac]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      # Every file is named, so a missing one stops the release. The "latest" links skip a pre-release, such as "-rc1".
+      - run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes \
+            --prerelease=${{ contains(github.ref_name, '-') }} \
+            dist/nzbcast-server.tar.gz dist/nzbcast-server.zip dist/nzbcast-deploy.tar.gz dist/NzbCast.dmg \
+            install.sh uninstall.sh uninstall-macos.sh
         env:
           GH_TOKEN: ${{ github.token }}
 
