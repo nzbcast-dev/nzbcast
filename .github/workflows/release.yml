@@ -1,5 +1,5 @@
-# Builds the server and the Mac app, and attaches them to a GitHub release when a version tag is pushed.
-# Started by hand from the Actions page, it builds both and publishes nothing.
+# Builds the server and desktop apps, and attaches them to a GitHub release when a version tag is pushed.
+# Started by hand from the Actions page, it builds them and publishes nothing.
 name: Release
 
 on:
@@ -64,9 +64,54 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      # build-ffprobe-windows.sh compiles static ffprobe.exe with MinGW-w64.
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          path-type: inherit
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-zlib
+            make
+            diffutils
+            xz
+            tar
+            curl
+      # The app's version is the tag without its "v" and without a suffix such as "-rc1".
+      # Without a tag, the build uses its own default.
+      - shell: msys2 {0}
+        run: |
+          options=("-Pmsys2Bash=$(cygpath -w "$(command -v bash)")")
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            version=${GITHUB_REF_NAME#v}
+            options+=("-PreleaseVersion=${version%%-*}")
+          fi
+          ./gradlew check :desktop:packagedTest :desktop:packageMsi "${options[@]}"
+          shopt -s nullglob
+          msi_files=(desktop/build/compose/binaries/main/msi/NzbCast-*.msi)
+          [ "${#msi_files[@]}" -eq 1 ]
+          mkdir -p desktop/build/installer
+          cp "${msi_files[0]}" desktop/build/installer/NzbCast.msi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: desktop/build/installer/NzbCast.msi
+          if-no-files-found: error
+          retention-days: 1
+
   release:
     if: github.event_name == 'push'
-    needs: [server, mac]
+    needs: [server, mac, windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -80,7 +125,8 @@ jobs:
       - run: |
           gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes \
             --prerelease=${{ contains(github.ref_name, '-') }} \
-            dist/nzbcast-server.tar.gz dist/nzbcast-server.zip dist/nzbcast-deploy.tar.gz dist/NzbCast.dmg \
+            dist/nzbcast-server.tar.gz dist/nzbcast-server.zip dist/nzbcast-deploy.tar.gz \
+            dist/NzbCast.dmg dist/NzbCast.msi \
             install.sh uninstall.sh uninstall-macos.sh
         env:
           GH_TOKEN: ${{ github.token }}
