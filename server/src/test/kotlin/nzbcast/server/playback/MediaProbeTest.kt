@@ -6,24 +6,33 @@ import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.future.await
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import nzbcast.api.MediaTrack
 import nzbcast.api.Outcome
 import nzbcast.api.ProbedMedia
 import org.slf4j.LoggerFactory
 import java.io.IOException
+import java.nio.file.Path
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.io.path.Path
 import kotlin.io.path.createTempFile
+import kotlin.io.path.readText
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
 import kotlin.test.assertIs
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 private const val STREAM_BASE_URL = "http://127.0.0.1:8700"
@@ -222,6 +231,57 @@ class MediaProbeTest {
     }
 
     @Test
+    fun `an ffprobe stopped from outside, as by a restart, does not blame the release`() = runTest {
+        // A process can inherit that it ignores SIGHUP and SIGINT, so the script only exits as they would end it.
+        val waysToStop = listOf("exit 129", "exit 130", "kill -TERM $$")
+
+        waysToStop.forEach { stop ->
+            val probe = probeRunning(ffprobeScript(stop))
+
+            probe.use {
+                assertIs<Outcome.Unavailable>(
+                    value = it.media("id"),
+                    message = "after $stop",
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `an ffprobe that crashes on a release leaves the blame on the release`() = runTest {
+        val probe = probeRunning(ffprobeScript("kill -SEGV $$"))
+
+        probe.use {
+            assertEquals(
+                expected = Outcome.Ok(null),
+                actual = it.media("id"),
+            )
+        }
+    }
+
+    @Test
+    fun `closing during a probe that hangs stops ffprobe`() = runBlocking {
+        val processIdFile = createTempFile("ffprobe-pid")
+        val probe = probeRunning(
+            ffprobeCommand = ffprobeScript("echo $$ > '$processIdFile'; exec sleep 30"),
+            probeTimeout = 1.minutes,
+        )
+        val caller = launch(Dispatchers.Default) { probe.media("id") }
+        val ffprobe = withTimeout(5.seconds) { awaitProcess(processIdFile) }
+
+        probe.close()
+
+        try {
+            withTimeout(5.seconds) {
+                ffprobe.onExit().await()
+                caller.join()
+            }
+        } finally {
+            ffprobe.destroyForcibly()
+        }
+    }
+
+    @Test
     fun `everyone waiting on a probe learns that ffprobe is unusable`() = runTest {
         val started = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
@@ -290,20 +350,44 @@ class MediaProbeTest {
     /** A probe whose ffprobe starts its output, then hangs. Asked for its version, it exits with [versionExitCode]. */
     private fun hangingProbe(versionExitCode: Int): MediaProbe = probeRunning(
         ffprobeCommand = ffprobeScript(
-            """
-            [ "$1" = "-version" ] && exit $versionExitCode
-            echo "{"
-            exec sleep 30
+            commands = """
+                echo "{"
+                exec sleep 30
             """.trimIndent(),
+            versionExitCode = versionExitCode,
         ),
         probeTimeout = 500.milliseconds,
     )
 
-    /** The path of a shell script with these [commands], to run in place of ffprobe. */
-    private fun ffprobeScript(commands: String): String {
+    private suspend fun awaitProcess(processIdFile: Path): ProcessHandle {
+        while (true) {
+            val processId = processIdFile.readText().trim().toLongOrNull()
+            if (processId != null) return ProcessHandle.of(processId).orElseThrow()
+
+            delay(20.milliseconds)
+        }
+    }
+
+    /**
+     * The path of a shell script to run in place of ffprobe. Asked for its version it exits with [versionExitCode];
+     * asked anything else it runs [commands].
+     */
+    private fun ffprobeScript(
+        commands: String,
+        versionExitCode: Int = 0,
+    ): String {
         val script = createTempFile("ffprobe").toFile()
         script.deleteOnExit()
-        script.writeText("#!/bin/sh\n$commands\n")
+        script.writeText(
+            listOf(
+                "#!/bin/sh",
+                "[ \"$1\" = \"-version\" ] && exit $versionExitCode",
+                commands,
+            ).joinToString(
+                separator = "\n",
+                postfix = "\n",
+            ),
+        )
         script.setExecutable(true)
 
         return script.path

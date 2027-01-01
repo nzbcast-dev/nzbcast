@@ -8,6 +8,7 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
@@ -37,6 +38,18 @@ private val PROBE_CACHE_TTL = 2.hours
 /** Far longer than printing a version takes, even on a busy machine. */
 private const val VERSION_TIMEOUT_SECONDS = 10L
 private const val VERSION_FLAG = "-version"
+
+/** A process ended by a signal exits with this plus the signal's number. */
+private const val SIGNAL_EXIT_BASE = 128
+private const val SIGHUP = 1
+private const val SIGINT = 2
+private const val SIGTERM = 15
+
+/**
+ * How ffprobe exits when something else stops it, such as a restart of the server. A crash uses other signals. SIGKILL
+ * is left out, since it is also how a probe that takes too long is ended.
+ */
+private val OUTSIDE_STOP_EXIT_CODES = setOf(SIGHUP, SIGINT, SIGTERM).map { signal -> SIGNAL_EXIT_BASE + signal }
 
 /** Reads what a registered stream holds with ffprobe, once per stream. */
 class MediaProbe internal constructor(
@@ -82,7 +95,7 @@ class MediaProbe internal constructor(
 
     /**
      * Null for an id the server never handed out, a release ffprobe finds no video in, or ffprobe failing to read it.
-     * [Outcome.Unavailable], which is never cached, when ffprobe is missing or broken.
+     * [Outcome.Unavailable], which is never cached, when ffprobe is missing, broken or stopped from outside.
      */
     suspend fun media(id: String): Outcome<ProbedMedia?> {
         val fallbackSizeBytes = streamSize(id) ?: return Outcome.Ok(null)
@@ -96,7 +109,7 @@ class MediaProbe internal constructor(
             )
         } catch (exception: FfprobeUnusableException) {
             val reason = exception.message.orEmpty()
-            logUnusable(reason)
+            logger.error { "ffprobe could not check a release: $reason" }
 
             Outcome.Unavailable(
                 service = FFPROBE,
@@ -113,11 +126,7 @@ class MediaProbe internal constructor(
         )
         if (usable) return
 
-        logUnusable("\"$ffprobeCommand $VERSION_FLAG\" failed")
-    }
-
-    private fun logUnusable(reason: String) {
-        logger.error { "Nothing can play until ffprobe runs: $reason" }
+        logger.error { "Nothing can play until ffprobe runs: \"$ffprobeCommand $VERSION_FLAG\" failed" }
     }
 
     private suspend fun probedOnce(
@@ -160,10 +169,15 @@ private suspend fun ffprobe(
         url = url,
     )
 
-    // Killing ffprobe is what ends the blocking read below; interrupting the thread would not.
-    val deadline = launch {
-        delay(probeTimeout)
-        process.destroyForcibly()
+    // Killing ffprobe is what ends the blocking read below; interrupting the thread would not. It is killed when the
+    // time is up or the probe is cancelled.
+    // UNDISPATCHED enters the try at once, so a cancellation cannot skip the finally.
+    val deadline = launch(start = CoroutineStart.UNDISPATCHED) {
+        try {
+            delay(probeTimeout)
+        } finally {
+            process.destroyForcibly()
+        }
     }
 
     try {
@@ -175,8 +189,11 @@ private suspend fun ffprobe(
             fallbackSizeBytes = fallbackSizeBytes,
         )
 
+        if (media != null || exitCode == 0) return@withContext media
+        if (exitCode in OUTSIDE_STOP_EXIT_CODES) throw FfprobeUnusableException("$command was stopped from outside")
+
         // A bad release and a broken ffprobe can exit alike, so a failure is the release's only if ffprobe works.
-        val usable = media != null || exitCode == 0 || isFfprobeUsable(
+        val usable = isFfprobeUsable(
             command = command,
             ioDispatcher = ioDispatcher,
         )
@@ -184,10 +201,9 @@ private suspend fun ffprobe(
             throw FfprobeUnusableException("$command exited with $exitCode, and cannot print its version either")
         }
 
-        media
+        null
     } finally {
         deadline.cancel()
-        process.destroyForcibly()
     }
 }
 

@@ -4,6 +4,7 @@ import io.github.carterhudson.usenet.UsenetClient
 import io.github.carterhudson.usenet.ktor.streamRoutes
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
+import io.ktor.server.application.ApplicationStopPreparing
 import io.ktor.server.application.install
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.response.header
@@ -118,7 +119,13 @@ fun Application.configureServer(
             }
 
         // Needs no settings, so it runs before setup is finished too.
-        koin.getOrNull<MediaProbe>()?.let { probe -> launch { probe.reportIfUnusable() } }
+        koin.getOrNull<MediaProbe>()?.let { probe ->
+            launch { probe.reportIfUnusable() }
+
+            // ffprobe reads its streams from this server. Cut off as the server stops, it would fail as if the release
+            // were bad, so probes are cancelled as soon as the server begins to stop.
+            application.monitor.subscribe(ApplicationStopPreparing) { probe.close() }
+        }
 
         if (settings.missing.isEmpty()) {
             if (settings.playabilityCheckEnabled) {
