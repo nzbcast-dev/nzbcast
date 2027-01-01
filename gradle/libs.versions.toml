@@ -12,6 +12,9 @@ aedile = "3.0.4"
 commons-validator = "1.11.0"
 logback = "1.5.38"
 kotlin-logging = "8.0.7"
+compose = "1.13.0"
+# Lays out the macOS installer's window. A command-line tool from PyPI, run by :desktop:packageInstaller.
+dmgbuild = "2.0.0"
 qrcodegen = "1.8.0"
 # An alpha, since the last stable detekt is built for a much older Kotlin. Each release supports one Kotlin version.
 detekt = "2.0.0-alpha.8"
@@ -35,17 +38,21 @@ exposed-jdbc = { module = "org.jetbrains.exposed:exposed-jdbc", version.ref = "e
 sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version.ref = "sqlite" }
 usenet-ktor = { module = "io.github.carterhudson:usenet-ktor", version.ref = "usenet" }
 serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
+kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
 caffeine = { module = "com.github.ben-manes.caffeine:caffeine", version.ref = "caffeine" }
 aedile-core = { module = "com.sksamuel.aedile:aedile-core", version.ref = "aedile" }
 commons-validator = { module = "commons-validator:commons-validator", version.ref = "commons-validator" }
 logback-classic = { module = "ch.qos.logback:logback-classic", version.ref = "logback" }
 kotlin-logging = { module = "io.github.oshai:kotlin-logging-jvm", version.ref = "kotlin-logging" }
+compose-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "compose" }
 qrcodegen = { module = "io.nayuki:qrcodegen", version.ref = "qrcodegen" }
 detekt-api = { module = "dev.detekt:detekt-api", version.ref = "detekt" }
 
 [plugins]
+compose = { id = "org.jetbrains.compose", version.ref = "compose" }
 detekt = { id = "dev.detekt", version.ref = "detekt" }
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }

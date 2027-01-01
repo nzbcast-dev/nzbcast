@@ -1,0 +1,5 @@
+<!-- A screen with a play mark. Black alone, since macOS supplies the color of a menu bar icon. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 22 22">
+    <rect x="2.5" y="4.5" width="17" height="13" rx="3" fill="none" stroke="#000000" stroke-width="1.6"/>
+    <path d="M9 7.8 L14.2 11 L9 14.2 Z" fill="#000000"/>
+</svg>

@@ -1,0 +1,10 @@
+<!-- The app icon: the menu bar's screen and play mark, in the teal and obsidian of DESIGN.md. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+    <!-- Apple's icon shape: 824 wide, centered, with the empty margin that other icons have. -->
+    <rect x="100" y="100" width="824" height="824" rx="185" fill="#101418"/>
+    <!-- The drawing of tray_icon.svg, 28 times larger and centered. -->
+    <g transform="translate(512 512) scale(28) translate(-11 -11)">
+        <rect x="2.5" y="4.5" width="17" height="13" rx="3" fill="none" stroke="#5ADACE" stroke-width="1.6"/>
+        <path d="M9 7.8 L14.2 11 L9 14.2 Z" fill="#5ADACE"/>
+    </g>
+</svg>

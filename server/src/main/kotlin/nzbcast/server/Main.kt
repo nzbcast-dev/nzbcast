@@ -43,10 +43,12 @@ private const val SHUTDOWN_WAIT_SECONDS = 8L
  * Runs the server with a frontend, such as Jellyfin's API, and blocks until it stops. The frontend's routes sit
  * beside the server's own (/stream, /settings, /logs, /health) and reach the server through [NzbCore]. Saving
  * settings reloads the server in place, so no external supervisor is required. [ffprobeCommand] is a path when an app
- * brings its own ffprobe; otherwise the one on `PATH` runs.
+ * brings its own ffprobe; otherwise the one on `PATH` runs. [onStarted] is called each time the server starts
+ * listening, so again after every reload.
  */
 fun runNzbcast(
     ffprobeCommand: String = FFPROBE,
+    onStarted: () -> Unit = {},
     frontendModules: List<Module> = emptyList(),
     frontend: Route.(NzbCore) -> Unit,
 ) {
@@ -75,14 +77,14 @@ fun runNzbcast(
             activeReload = activeReload,
             port = SERVER_PORT,
             ffprobeCommand = ffprobeCommand,
+            onStarted = onStarted,
             frontendModules = frontendModules,
             frontend = frontend,
         )
-    } catch (failure: Throwable) {
-        logger.error(failure) { "Server stopped unexpectedly" }
-        throw failure
-    } finally {
+
+        // A failure leaves logging open, because the caller or the handler above still has to log it.
         logging.close()
+    } finally {
         stopped.countDown()
         try {
             Runtime.getRuntime().removeShutdownHook(shutdownHook)
@@ -101,6 +103,7 @@ internal fun runServerLoop(
     ffprobeCommand: String,
     reloadSettings: () -> Settings = Settings::fromEnvironment,
     reloadDelay: Duration = RELOAD_DELAY,
+    onStarted: () -> Unit = {},
     frontendModules: List<Module> = emptyList(),
     frontend: Route.(NzbCore) -> Unit,
 ) {
@@ -141,22 +144,33 @@ internal fun runServerLoop(
                 },
                 frontend = frontend,
             )
-        }.start(wait = false)
-        runBlocking { reload.await() }
-        server.stop(
-            gracePeriodMillis = 1_000,
-            timeoutMillis = 5_000,
-        )
-        closeables.forEach { closeable ->
-            try {
-                closeable.close()
-            } catch (_: Exception) {
-                // Best-effort cleanup on reload or shutdown.
-            }
         }
+
+        // A failed start is cleaned up too, since an app that shows the failure keeps running.
+        try {
+            server.start(wait = false)
+            onStarted()
+            runBlocking { reload.await() }
+        } finally {
+            server.stop(
+                gracePeriodMillis = 1_000,
+                timeoutMillis = 5_000,
+            )
+            closeables.forEach { it.closeQuietly() }
+        }
+
         if (!stopping.get()) {
             logger.info { "Reloading settings" }
             settings = reloadSettings()
         }
+    }
+}
+
+/** Closes this and ignores a failure, so that whatever else is open still gets closed. */
+private fun Closeable.closeQuietly() {
+    try {
+        close()
+    } catch (_: Exception) {
+        // Best-effort cleanup.
     }
 }

@@ -1,0 +1,63 @@
+package nzbcast.desktop
+
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.window.application
+import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import nzbcast.app.runJellyfinServer
+import nzbcast.desktop.macos.LaunchAgent
+import nzbcast.desktop.macos.installedExecutable
+import org.jetbrains.skiko.hostOs
+import java.awt.Desktop
+import java.io.IOException
+import java.net.URI
+import kotlin.system.exitProcess
+
+private val logger = KotlinLogging.logger {}
+
+/** Set by the launcher of an installed app, and missing when Gradle runs it. */
+private const val PROP_APP_PATH = "jpackage.app-path"
+
+/** The desktop app: the server, with a tray menu in place of a terminal. */
+fun main() {
+    val server = ServerRunner { onStarted -> runJellyfinServer(onStarted = onStarted) }
+    val controller = TrayController(
+        server = server,
+        loginItem = loginItem(),
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+        openInBrowser = ::openInBrowser,
+        // The server's shutdown hook stops it cleanly.
+        quit = { exitProcess(0) },
+    )
+
+    server.start()
+
+    application {
+        // Not collectAsStateWithLifecycle: a menu bar app has no window, so no lifecycle to follow.
+        val state by controller.state.collectAsState()
+
+        TrayMenu(
+            state = state,
+            controller = controller,
+        )
+    }
+}
+
+/** The [LoginItem] for the running system, or null when this system or this copy of the app has none. */
+private fun loginItem(): LoginItem? {
+    if (!hostOs.isMacOS) return null
+    val executable = installedExecutable(appPath = System.getProperty(PROP_APP_PATH)) ?: return null
+
+    return LaunchAgent(executable = executable)
+}
+
+private fun openInBrowser(url: String) {
+    try {
+        Desktop.getDesktop().browse(URI(url))
+    } catch (exception: IOException) {
+        logger.error(exception) { "Could not open $url" }
+    }
+}

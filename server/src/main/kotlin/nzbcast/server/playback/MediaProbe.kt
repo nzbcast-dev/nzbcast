@@ -30,7 +30,7 @@ import kotlin.time.Duration.Companion.hours
 private val logger = KotlinLogging.logger {}
 
 /** The tool's name, which is also the command that finds it on `PATH`. */
-internal const val FFPROBE = "ffprobe"
+const val FFPROBE = "ffprobe"
 
 private const val MAX_PROBED_STREAMS = 256L
 private val PROBE_CACHE_TTL = 2.hours

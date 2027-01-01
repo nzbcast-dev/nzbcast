@@ -65,13 +65,13 @@ import kotlin.system.exitProcess
 import kotlin.time.Duration.Companion.seconds
 
 private val INDEXER_CHECK_TIMEOUT = 10.seconds
-internal const val ROUTE_SETTINGS = "/settings"
+const val ROUTE_SETTINGS = "/settings"
 internal const val ROUTE_RESET_FAILED = "/settings/reset-failed"
 internal const val ROUTE_CLEAR_RELEASE_GROUPS = "/settings/release-groups/clear"
 internal const val ROUTE_CLEAR_TRACK_SELECTIONS = "/settings/track-selections/clear"
 internal const val ROUTE_RESET_BLOCK_USAGE = "/settings/block-usage/reset"
 internal const val ROUTE_BACKUP = "/settings/backup"
-internal const val ROUTE_LOGS = "/logs"
+const val ROUTE_LOGS = "/logs"
 internal const val ROUTE_HEALTH = "/health"
 internal const val PARAM_TMDB_ID = "tmdbId"
 internal const val PARAM_SLOT = "slot"

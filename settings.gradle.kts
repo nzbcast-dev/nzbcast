@@ -15,7 +15,7 @@ dependencyResolutionManagement {
     }
 }
 
-include(":api", ":server", ":jellyfin", ":app", ":lint-rules")
+include(":api", ":server", ":jellyfin", ":app", ":desktop", ":lint-rules")
 
 // The streaming library comes from Maven Central at its version in libs.versions.toml. A checkout beside this repo
 // (../usenet-kotlin) replaces the published version, so library changes can be tried here before release.
