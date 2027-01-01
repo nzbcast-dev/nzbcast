@@ -28,6 +28,12 @@ val composeVersion = libs.versions.compose.get()
 
 val appName = "NzbCast"
 val macIcon = layout.projectDirectory.file("icons/nzbcast.icns")
+val oldestMacOs = "12.0"
+
+// The plugin copies the folder named after the system that is building, here "macos", into the app.
+val appResources = layout.buildDirectory.dir("app-resources")
+
+val packagedApp = layout.buildDirectory.dir("compose/binaries/main/app/$appName.app")
 
 dependencies {
     implementation(project(":app"))
@@ -67,7 +73,10 @@ compose.desktop {
                 "jdk.unsupported",
             )
 
+            appResourcesRootDir = appResources
+
             macOS {
+                minimumSystemVersion = oldestMacOs
                 bundleID = "nzbcast.desktop"
                 iconFile = macIcon
                 // A menu bar app: no Dock icon and no window. macOS slows such apps down when nobody uses them
@@ -83,18 +92,79 @@ compose.desktop {
     }
 }
 
+if (operatingSystem == "macos") {
+    // Kept in Gradle's build cache, so a clean build does not download and compile FFmpeg again.
+    val buildFfprobe = tasks.register<Exec>("buildFfprobe") {
+        description = "Builds the ffprobe that comes with the Mac app from FFmpeg's source."
+
+        val script = layout.projectDirectory.file("ffprobe/build-ffprobe.sh")
+        val outputFolder = appResources.get().dir("macos/ffmpeg").asFile
+
+        inputs.file(script).withPathSensitivity(PathSensitivity.NONE)
+        inputs.property("architecture", architecture)
+        outputs.dir(outputFolder)
+        outputs.cacheIf { true }
+
+        // Relative paths, so that the cached result also fits another checkout.
+        commandLine(
+            script.asFile.relativeTo(projectDir),
+            oldestMacOs,
+            outputFolder.relativeTo(projectDir),
+        )
+    }
+
+    // The plugin adds its tasks only after this file has been read.
+    afterEvaluate {
+        tasks.named("prepareAppResources") { dependsOn(buildFfprobe) }
+
+        // The step of createDistributable that copies the resources into the app.
+        tasks.named("createDistributableImpl") {
+            val ffprobe = packagedApp.map { it.file("Contents/app/resources/ffmpeg/ffprobe") }
+
+            // The plugin does not declare the resources as an input, so the app would keep an old ffprobe.
+            inputs.files(buildFfprobe)
+
+            // The plugin copies resources without their permission to run.
+            doLast {
+                val madeExecutable = ffprobe.get().asFile.setExecutable(
+                    /* executable = */ true,
+                    /* ownerOnly = */ false,
+                )
+                check(madeExecutable) { "Could not make ffprobe executable" }
+            }
+        }
+    }
+}
+
+// Tests the packaged app itself, so it is not part of check: packaging takes long and needs a Mac.
+val packagedAppTestClass = "nzbcast.desktop.PackagedAppTest"
+
+tasks.test { filter.excludeTestsMatching(packagedAppTestClass) }
+
+val packagedTest = tasks.register<Test>("packagedTest") {
+    group = "verification"
+    description = "Tests the packaged Mac app: its ffprobe reads a stream, and its signature is valid."
+    dependsOn("createDistributable")
+
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    filter.includeTestsMatching(packagedAppTestClass)
+
+    doNotTrackState("Gradle would skip this after a change to a file's permissions, which it does not see.")
+    systemProperty("nzbcast.packaged-app", packagedApp.get().asFile.path)
+}
+
 // In place of the plugin's packageDmg, whose window comes out without the Applications folder: it scripts Finder, which
 // fails on macOS 26. dmgbuild writes the same layout without Finder.
 tasks.register<Exec>("packageInstaller") {
     group = "distribution"
     description = "Builds the macOS installer: a disk image with the app to drag to Applications. Needs a Mac and uv."
-    dependsOn("createDistributable")
+    dependsOn(packagedTest)
 
-    val app = layout.buildDirectory.dir("compose/binaries/main/app/$appName.app")
     val settings = layout.projectDirectory.file("dmg-settings.py")
     val installer = layout.buildDirectory.file("installer/$appName.dmg")
 
-    inputs.dir(app)
+    inputs.dir(packagedApp)
     inputs.files(settings, macIcon)
     outputs.file(installer)
 
@@ -104,7 +174,7 @@ tasks.register<Exec>("packageInstaller") {
         "--settings",
         settings,
         "-D",
-        "app=${app.get()}",
+        "app=${packagedApp.get()}",
         "-D",
         "icon=$macIcon",
         appName,

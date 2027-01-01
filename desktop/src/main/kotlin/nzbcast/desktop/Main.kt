@@ -23,7 +23,12 @@ private const val PROP_APP_PATH = "jpackage.app-path"
 
 /** The desktop app: the server, with a tray menu in place of a terminal. */
 fun main() {
-    val server = ServerRunner { onStarted -> runJellyfinServer(onStarted = onStarted) }
+    val server = ServerRunner { onStarted ->
+        runJellyfinServer(
+            ffprobeCommand = ffprobeCommand(resourcesDir = System.getProperty(PROP_RESOURCES_DIR)),
+            onStarted = onStarted,
+        )
+    }
     val controller = TrayController(
         server = server,
         loginItem = loginItem(),

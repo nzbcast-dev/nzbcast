@@ -23,6 +23,12 @@ window of its own: everything is set up in the browser.
 - Start at login is a shared interface, `LoginItem`. On a Mac it is a launch agent: a file in `~/Library/LaunchAgents`
   that names the app. It counts as on only while it names the app's current path, so an app that has moved shows as
   off. A copy opened from the disk image is not offered it.
+- The app brings its own ffprobe, since apps opened from Finder do not see the terminal's `PATH`.
+  `desktop/ffprobe/build-ffprobe.sh` builds it from a pinned FFmpeg release rather than taking someone else's binary:
+  that keeps it small, under the GNU Lesser General Public License, and linked only to libraries that come with macOS.
+- Gradle keeps the built ffprobe in its build cache, so a clean build does not compile FFmpeg again.
+- `packageInstaller` first tests the packaged app: its ffprobe has to read a sample over `http`, and its signature has
+  to be valid.
 
 ## Consequences
 
@@ -34,5 +40,7 @@ window of its own: everything is set up in the browser.
 - An installer can only be built on the system it is for.
 - The Java modules in the app are listed by hand in `desktop/build.gradle.kts`. A library that needs another one fails
   only in the packaged app, so try that and not just `:desktop:run`.
-- The app does not bring ffprobe yet. Apps opened from Finder do not see the terminal's `PATH`, so nothing plays in an
-  installed copy until it does.
+- Updating ffprobe means changing the version and checksum in `build-ffprobe.sh`.
+- The app and its ffprobe are not signed with an Apple certificate. Whether macOS lets a downloaded copy run its ffprobe
+  has not been tried, and has to be before a release offers the installer.
+- The app needs macOS 12 or later and, for now, a Mac with Apple Silicon.
