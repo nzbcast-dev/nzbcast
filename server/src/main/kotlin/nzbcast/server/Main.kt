@@ -15,6 +15,7 @@ import nzbcast.server.access.Access
 import nzbcast.server.access.readOrCreateSecret
 import nzbcast.server.logs.LogBuffer
 import nzbcast.server.logs.configureLogging
+import nzbcast.server.playback.FFPROBE
 import org.koin.core.module.Module
 import org.koin.dsl.module
 import java.io.Closeable
@@ -41,9 +42,11 @@ private const val SHUTDOWN_WAIT_SECONDS = 8L
 /**
  * Runs the server with a frontend, such as Jellyfin's API, and blocks until it stops. The frontend's routes sit
  * beside the server's own (/stream, /settings, /logs, /health) and reach the server through [NzbCore]. Saving
- * settings reloads the server in place, so no external supervisor is required.
+ * settings reloads the server in place, so no external supervisor is required. [ffprobeCommand] is a path when an app
+ * brings its own ffprobe; otherwise the one on `PATH` runs.
  */
 fun runNzbcast(
+    ffprobeCommand: String = FFPROBE,
     frontendModules: List<Module> = emptyList(),
     frontend: Route.(NzbCore) -> Unit,
 ) {
@@ -71,6 +74,7 @@ fun runNzbcast(
             stopping = stopping,
             activeReload = activeReload,
             port = SERVER_PORT,
+            ffprobeCommand = ffprobeCommand,
             frontendModules = frontendModules,
             frontend = frontend,
         )
@@ -94,6 +98,7 @@ internal fun runServerLoop(
     stopping: AtomicBoolean,
     activeReload: AtomicReference<CompletableDeferred<Unit>?>,
     port: Int,
+    ffprobeCommand: String,
     reloadSettings: () -> Settings = Settings::fromEnvironment,
     reloadDelay: Duration = RELOAD_DELAY,
     frontendModules: List<Module> = emptyList(),
@@ -119,6 +124,7 @@ internal fun runServerLoop(
                             settings = settings,
                             access = access,
                             port = port,
+                            ffprobeCommand = ffprobeCommand,
                             onCreateCloseable = { closeables += it },
                         ),
                     )

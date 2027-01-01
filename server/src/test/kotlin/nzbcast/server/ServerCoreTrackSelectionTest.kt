@@ -18,6 +18,7 @@ import nzbcast.server.library.SeriesReleaseGroupStore
 import nzbcast.server.library.SeriesTrackSelection
 import nzbcast.server.library.SeriesTrackSelectionStore
 import nzbcast.server.library.UnavailableStore
+import nzbcast.server.playback.FFPROBE
 import nzbcast.server.playback.MediaProbe
 import nzbcast.server.playback.PlaybackService
 import nzbcast.server.sources.Language
@@ -276,6 +277,7 @@ class ServerCoreTrackSelectionTest {
             mediaProbe = MediaProbe(
                 streams = streams,
                 streamBaseUrl = STREAM_BASE_URL,
+                ffprobeCommand = FFPROBE,
             ),
             access = Access(
                 password = null,

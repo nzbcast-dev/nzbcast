@@ -10,6 +10,7 @@ import nzbcast.api.TrackSelection
 import nzbcast.jellyfin.FakeCore
 import nzbcast.jellyfin.ItemRef
 import nzbcast.jellyfin.id
+import nzbcast.jellyfin.playback.segments.MediaSegmentPage
 import nzbcast.shared.catalog.MediaType
 import nzbcast.shared.library.ResumePoint
 import nzbcast.shared.playback.PlayTarget
@@ -164,6 +165,76 @@ class PlaybackCoordinatorTest {
         assertNull(coordinator.playable(movie))
 
         assertEquals(6, core.plays.size)
+    }
+
+    @Test
+    fun `playable marks no release failed when ffprobe is unusable`() = runTest {
+        core.ffprobeWorks = false
+
+        assertNull(coordinator.playable(movie))
+
+        assertEquals(listOf(null), core.plays.map { it.failedSourceId })
+    }
+
+    @Test
+    fun `playable keeps the same release once ffprobe works again`() = runTest {
+        val wanted = media(durationSeconds = 200.0)
+        core.probes["stream1"] = wanted
+        core.trackChoices[wanted] = tracks
+        core.ffprobeWorks = false
+        coordinator.playable(movie)
+
+        core.ffprobeWorks = true
+
+        assertEquals("stream1", coordinator.playable(movie)?.streamId)
+        assertEquals(1, core.plays.size)
+    }
+
+    @Test
+    fun `a chosen source neither plays nor is replaced when ffprobe is unusable`() = runTest {
+        core.sourcesByTarget[movie] = listOf(
+            source(
+                id = "source1",
+                name = "Sample.Movie.1080p.GroupA",
+                sizeBytes = 4_000_000_000L,
+                releaseGroup = "GroupA",
+            ),
+        )
+        val chosen = assertNotNull(
+            coordinator.availableSources(
+                itemId = movieItemId,
+                target = movie,
+                runTimeTicks = null,
+            ),
+        ).single()
+        core.ffprobeWorks = false
+
+        assertNull(
+            coordinator.playbackInfo(
+                itemId = movieItemId,
+                target = movie,
+                requestedMediaSourceId = chosen.id,
+            ),
+        )
+
+        assertEquals(listOf<String?>("source1"), core.plays.map { it.sourceId })
+        assertEquals(listOf(null), core.plays.map { it.failedSourceId })
+    }
+
+    @Test
+    fun `progress and skip segments are left alone when ffprobe is unusable`() = runTest {
+        coordinator.ensureStream(episode)
+        core.ffprobeWorks = false
+
+        coordinator.recordProgress(
+            PlaybackProgressInfo(
+                itemId = episodeItemId,
+                positionTicks = 10_000_000L,
+            ),
+        )
+
+        assertTrue(core.progressReports.isEmpty())
+        assertEquals(MediaSegmentPage.EMPTY, coordinator.mediaSegments(episodeItemId))
     }
 
     @Test

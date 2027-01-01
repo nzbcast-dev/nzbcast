@@ -12,6 +12,7 @@ import nzbcast.server.library.MyListStore
 import nzbcast.server.library.ProgressStore
 import nzbcast.server.library.SeriesReleaseGroupStore
 import nzbcast.server.library.UnavailableStore
+import nzbcast.server.playback.FFPROBE
 import nzbcast.server.playback.MediaProbe
 import nzbcast.server.playback.PlaybackService
 import nzbcast.server.sources.Language
@@ -117,6 +118,7 @@ class ServerCoreReleaseGroupTest {
             mediaProbe = MediaProbe(
                 streams = streams,
                 streamBaseUrl = "http://127.0.0.1:8700",
+                ffprobeCommand = FFPROBE,
             ),
             access = Access(
                 password = null,
@@ -264,6 +266,7 @@ class ServerCoreReleaseGroupTest {
             mediaProbe = MediaProbe(
                 streams = streams,
                 streamBaseUrl = "http://127.0.0.1:8700",
+                ffprobeCommand = FFPROBE,
             ),
             access = Access(
                 password = null,

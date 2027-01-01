@@ -29,6 +29,7 @@ import java.io.Closeable
 fun serverModule(
     settings: Settings,
     access: Access,
+    ffprobeCommand: String,
     port: Int = SERVER_PORT,
     onCreateCloseable: (Closeable) -> Unit = {},
 ): Module = module {
@@ -42,6 +43,7 @@ fun serverModule(
         playbackModule(
             settings = settings,
             streamBaseUrl = "http://127.0.0.1:$port",
+            ffprobeCommand = ffprobeCommand,
             onCreateCloseable = onCreateCloseable,
         ),
     )

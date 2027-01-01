@@ -53,6 +53,9 @@ internal class FakeCore : NzbCore {
     /** What ffprobe reads from a stream, by its id; a stream not here cannot be read. */
     val probes = mutableMapOf<String, ProbedMedia>()
 
+    /** False when ffprobe is missing or broken, so no stream can be read. */
+    var ffprobeWorks = true
+
     /** External segments returned by [segments], by episode. */
     val segmentsByEpisode = mutableMapOf<PlayTarget.Episode, List<MediaSegment>>()
 
@@ -259,7 +262,14 @@ internal class FakeCore : NzbCore {
         saved = saved.filterNot { it.type == type && it.tmdbId == tmdbId }
     }
 
-    override suspend fun probe(streamId: String): ProbedMedia? = probes[streamId]
+    override suspend fun probe(streamId: String): Outcome<ProbedMedia?> {
+        if (ffprobeWorks) return Outcome.Ok(probes[streamId])
+
+        return Outcome.Unavailable(
+            service = "ffprobe",
+            reason = "not installed",
+        )
+    }
 
     override suspend fun segments(
         episode: PlayTarget.Episode,

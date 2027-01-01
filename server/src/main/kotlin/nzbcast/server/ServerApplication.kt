@@ -27,6 +27,7 @@ import nzbcast.server.logs.RequestTraceToggle
 import nzbcast.server.logs.reportFailures
 import nzbcast.server.logs.traceRequests
 import nzbcast.server.playback.BlockUsageTracker
+import nzbcast.server.playback.MediaProbe
 import nzbcast.server.playback.PlayabilityCheck
 import nzbcast.server.settings.PasswordSetupRoutes
 import nzbcast.server.settings.ROUTE_HEALTH
@@ -115,6 +116,10 @@ fun Application.configureServer(
                     koin.getOrNull<BlockUsageTracker>()?.let { tracker -> launch { tracker.runFlushLoop() } }
                 }
             }
+
+        // Needs no settings, so it runs before setup is finished too.
+        koin.getOrNull<MediaProbe>()?.let { probe -> launch { probe.reportIfUnusable() } }
+
         if (settings.missing.isEmpty()) {
             if (settings.playabilityCheckEnabled) {
                 koin.getOrNull<PlayabilityCheck>()?.let { check -> launch { check.run() } }

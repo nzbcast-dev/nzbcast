@@ -1,5 +1,9 @@
 package nzbcast.server.playback
 
+import ch.qos.logback.classic.Level
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
@@ -7,13 +11,23 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.test.runTest
 import nzbcast.api.MediaTrack
+import nzbcast.api.Outcome
 import nzbcast.api.ProbedMedia
+import org.slf4j.LoggerFactory
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.io.path.Path
+import kotlin.io.path.createTempFile
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
-import kotlin.test.assertNull
+import kotlin.test.assertIs
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+
+private const val STREAM_BASE_URL = "http://127.0.0.1:8700"
+private const val MISSING_FFPROBE = "/no/such/ffprobe"
 
 class MediaProbeTest {
     private val sampleMedia = ProbedMedia(
@@ -31,10 +45,10 @@ class MediaProbeTest {
         val attempts = AtomicInteger(0)
         val probe = MediaProbe(
             streamSize = { 1024L },
-            streamBaseUrl = "http://127.0.0.1:8700",
+            streamBaseUrl = STREAM_BASE_URL,
             runProbe = { _, _ ->
                 when (attempts.incrementAndGet()) {
-                    1 -> throw IOException("ffprobe missing")
+                    1 -> throw IOException("stream closed")
                     2 -> throw IllegalStateException("bad output")
                     3 -> null
                     else -> sampleMedia
@@ -43,15 +57,21 @@ class MediaProbeTest {
         )
 
         probe.use {
-            assertNull(it.media("id"))
-            assertFails { it.media("id") }
-            assertNull(it.media("id"))
             assertEquals(
-                expected = sampleMedia,
+                expected = Outcome.Ok(null),
+                actual = it.media("id"),
+            )
+            assertFails { it.media("id") }
+            assertEquals(
+                expected = Outcome.Ok(null),
                 actual = it.media("id"),
             )
             assertEquals(
-                expected = sampleMedia,
+                expected = Outcome.Ok(sampleMedia),
+                actual = it.media("id"),
+            )
+            assertEquals(
+                expected = Outcome.Ok(sampleMedia),
                 actual = it.media("id"),
             )
         }
@@ -68,7 +88,7 @@ class MediaProbeTest {
         val release = CompletableDeferred<Unit>()
         val probe = MediaProbe(
             streamSize = { 1024L },
-            streamBaseUrl = "http://127.0.0.1:8700",
+            streamBaseUrl = STREAM_BASE_URL,
             runProbe = { _, _ ->
                 attempts.incrementAndGet()
                 started.complete(Unit)
@@ -86,7 +106,7 @@ class MediaProbeTest {
                 listOf(first, second).awaitAll()
             }
             assertEquals(
-                expected = listOf(sampleMedia, sampleMedia),
+                expected = listOf(Outcome.Ok(sampleMedia), Outcome.Ok(sampleMedia)),
                 actual = results,
             )
         }
@@ -103,7 +123,7 @@ class MediaProbeTest {
         val release = CompletableDeferred<Unit>()
         val probe = MediaProbe(
             streamSize = { 1024L },
-            streamBaseUrl = "http://127.0.0.1:8700",
+            streamBaseUrl = STREAM_BASE_URL,
             runProbe = { _, _ ->
                 attempts.incrementAndGet()
                 started.complete(Unit)
@@ -122,7 +142,7 @@ class MediaProbeTest {
                 second.await()
             }
             assertEquals(
-                expected = sampleMedia,
+                expected = Outcome.Ok(sampleMedia),
                 actual = secondResult,
             )
         }
@@ -130,5 +150,162 @@ class MediaProbeTest {
             expected = 1,
             actual = attempts.get(),
         )
+    }
+
+    @Test
+    fun `what ffprobe prints is read into the tracks and length, even when it then exits with an error`() = runTest {
+        val output = """
+            {"format": {"format_name": "matroska", "duration": "120.0"},
+            "streams": [{"index": 0, "codec_type": "video", "codec_name": "h264"}]}
+        """.trimIndent()
+        val probe = probeRunning(ffprobeScript("echo '$output'; exit 1"))
+
+        probe.use {
+            assertEquals(
+                expected = Outcome.Ok(sampleMedia.copy(sizeBytes = 1024L)),
+                actual = it.media("id"),
+            )
+        }
+    }
+
+    @Test
+    fun `a missing ffprobe is unavailable every time, not an unreadable release`() = runTest {
+        val probe = probeRunning(MISSING_FFPROBE)
+
+        probe.use { mediaProbe ->
+            repeat(2) { assertIs<Outcome.Unavailable>(mediaProbe.media("id")) }
+        }
+    }
+
+    @Test
+    fun `an ffprobe that starts but always fails is unavailable, not an unreadable release`() = runTest {
+        val probe = probeRunning("false")
+
+        probe.use { assertIs<Outcome.Unavailable>(it.media("id")) }
+    }
+
+    @Test
+    fun `a working ffprobe that fails on a release leaves the blame on the release`() = runTest {
+        // Java stands in for ffprobe: it prints its version, and refuses the probe's other arguments.
+        val javaCommand = Path(
+            System.getProperty("java.home"),
+            "bin",
+            "java",
+        )
+        val probe = probeRunning(javaCommand.toString())
+
+        probe.use {
+            assertEquals(
+                expected = Outcome.Ok(null),
+                actual = it.media("id"),
+            )
+        }
+    }
+
+    @Test
+    fun `a probe killed for taking too long leaves the blame on the release when ffprobe works`() = runTest {
+        val probe = hangingProbe(versionExitCode = 0)
+
+        probe.use {
+            assertEquals(
+                expected = Outcome.Ok(null),
+                actual = it.media("id"),
+            )
+        }
+    }
+
+    @Test
+    fun `a probe killed for taking too long is unavailable when ffprobe is broken`() = runTest {
+        val probe = hangingProbe(versionExitCode = 1)
+
+        probe.use { assertIs<Outcome.Unavailable>(it.media("id")) }
+    }
+
+    @Test
+    fun `everyone waiting on a probe learns that ffprobe is unusable`() = runTest {
+        val started = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val probe = MediaProbe(
+            streamSize = { 1024L },
+            streamBaseUrl = STREAM_BASE_URL,
+            runProbe = { _, _ ->
+                started.complete(Unit)
+                release.await()
+                throw FfprobeUnusableException(
+                    message = "not installed",
+                    cause = IOException("error=2"),
+                )
+            },
+        )
+
+        probe.use {
+            val results = coroutineScope {
+                val first = async { it.media("id") }
+                started.await()
+                val second = async(start = CoroutineStart.UNDISPATCHED) { it.media("id") }
+                release.complete(Unit)
+                listOf(first, second).awaitAll()
+            }
+            results.forEach { result -> assertIs<Outcome.Unavailable>(result) }
+        }
+    }
+
+    @Test
+    fun `an unusable ffprobe is reported at startup, a working one is not`() = runTest {
+        assertEquals(
+            expected = listOf(Level.ERROR),
+            actual = levelsLoggedAtStartup(MISSING_FFPROBE),
+        )
+        assertEquals(
+            expected = emptyList(),
+            actual = levelsLoggedAtStartup("true"),
+        )
+    }
+
+    private fun probeRunning(
+        ffprobeCommand: String,
+        probeTimeout: Duration = 10.seconds,
+    ): MediaProbe = MediaProbe(
+        streamSize = { 1024L },
+        streamBaseUrl = STREAM_BASE_URL,
+        ffprobeCommand = ffprobeCommand,
+        probeTimeout = probeTimeout,
+    )
+
+    private suspend fun levelsLoggedAtStartup(ffprobeCommand: String): List<Level> {
+        val logger = LoggerFactory.getLogger(MediaProbe::class.java) as Logger
+        val appender = ListAppender<ILoggingEvent>().apply { start() }
+        logger.addAppender(appender)
+
+        try {
+            probeRunning(ffprobeCommand).use { it.reportIfUnusable() }
+        } finally {
+            logger.detachAppender(appender)
+            appender.stop()
+        }
+
+        return appender.list.map { it.level }
+    }
+
+    /** A probe whose ffprobe starts its output, then hangs. Asked for its version, it exits with [versionExitCode]. */
+    private fun hangingProbe(versionExitCode: Int): MediaProbe = probeRunning(
+        ffprobeCommand = ffprobeScript(
+            """
+            [ "$1" = "-version" ] && exit $versionExitCode
+            echo "{"
+            exec sleep 30
+            """.trimIndent(),
+        ),
+        probeTimeout = 500.milliseconds,
+    )
+
+    /** The path of a shell script with these [commands], to run in place of ffprobe. */
+    private fun ffprobeScript(commands: String): String {
+        val script = createTempFile("ffprobe").toFile()
+        script.deleteOnExit()
+        script.writeText("#!/bin/sh\n$commands\n")
+        script.setExecutable(true)
+
+        return script.path
     }
 }

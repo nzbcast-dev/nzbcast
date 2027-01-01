@@ -108,8 +108,11 @@ interface NzbCore {
     /** Whether the stream [play] handed out under [streamId] is still registered. */
     fun isStreaming(streamId: String): Boolean
 
-    /** The tracks and length of a stream, read with ffprobe once per stream; null when it holds no video. */
-    suspend fun probe(streamId: String): ProbedMedia?
+    /**
+     * The tracks and length of a stream, read with ffprobe once per stream; null when it cannot be read or holds no
+     * video. [Outcome.Unavailable] when ffprobe itself is missing or broken, which says nothing about the release.
+     */
+    suspend fun probe(streamId: String): Outcome<ProbedMedia?>
 
     /** External intro/outro/recap timestamps for [episode], or empty when unavailable. */
     suspend fun segments(

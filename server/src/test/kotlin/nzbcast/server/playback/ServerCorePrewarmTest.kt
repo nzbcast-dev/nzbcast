@@ -125,6 +125,7 @@ class ServerCorePrewarmTest {
             mediaProbe = MediaProbe(
                 streams = streams,
                 streamBaseUrl = "http://127.0.0.1:8700",
+                ffprobeCommand = FFPROBE,
             ),
             access = Access(
                 password = null,

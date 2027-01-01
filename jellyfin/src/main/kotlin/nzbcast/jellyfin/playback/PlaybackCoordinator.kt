@@ -182,7 +182,7 @@ internal class PlaybackCoordinator(
     ): MediaSegmentPage {
         val episode = itemRef(itemId)?.playTarget() as? PlayTarget.Episode ?: return MediaSegmentPage.EMPTY
         val active = sessions.active(episode) ?: return MediaSegmentPage.EMPTY
-        (val durationSeconds, val chapters) = core.probe(active.streamId) ?: return MediaSegmentPage.EMPTY
+        (val durationSeconds, val chapters) = probedMedia(active.streamId) ?: return MediaSegmentPage.EMPTY
         val externalSegments = core.segments(
             episode = episode,
             durationSeconds = durationSeconds,
@@ -207,7 +207,7 @@ internal class PlaybackCoordinator(
     ) {
         val target = itemRef(report.itemId)?.playTarget() ?: return
         val active = sessions.active(target) ?: return
-        val media = core.probe(active.streamId) ?: return
+        val media = probedMedia(active.streamId) ?: return
         val title = active.title ?: core.title(target.titleKey())?.summary
 
         val positionTicks = report.positionTicks
@@ -295,6 +295,7 @@ internal class PlaybackCoordinator(
     /**
      * A release of [target] that plays with the audio and subtitles the settings ask for; null when none does. One that
      * ffprobe cannot read, or that lacks those tracks, is marked failed and the next one tried, a few times at most.
+     * When ffprobe is missing or broken, gives up at once and marks nothing: every release would fail the same way.
      */
     internal suspend fun playable(
         target: PlayTarget,
@@ -306,7 +307,11 @@ internal class PlaybackCoordinator(
         ) ?: return null
 
         for (rejected in 0..MAX_REJECTED_RELEASES) {
-            val media = core.probe(active.streamId)
+            val media = when (val probe = core.probe(active.streamId)) {
+                is Outcome.Ok -> probe.value
+                is Outcome.Unavailable -> return null
+            }
+
             val tracks = media?.let {
                 core.chooseTracks(
                     target = target,
@@ -342,6 +347,10 @@ internal class PlaybackCoordinator(
         return null
     }
 
+    /** What the stream holds; null when it cannot be read, for whatever reason. */
+    private suspend fun probedMedia(streamId: String): ProbedMedia? =
+        (core.probe(streamId) as? Outcome.Ok)?.value
+
     /**
      * Starts (or reuses) the exact [sourceId] chosen by the user and probes it. Fails cleanly with null if it cannot
      * open or probe rather than silently switching to a different release.
@@ -354,7 +363,7 @@ internal class PlaybackCoordinator(
             target = target,
             sourceId = sourceId,
         ) ?: return null
-        val media = core.probe(active.streamId) ?: return null
+        val media = probedMedia(active.streamId) ?: return null
         val tracks = core.chooseTracks(
             target = target,
             media = media,

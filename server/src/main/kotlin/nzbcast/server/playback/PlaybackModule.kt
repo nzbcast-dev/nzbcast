@@ -19,6 +19,7 @@ import java.io.Closeable
 internal fun playbackModule(
     settings: Settings,
     streamBaseUrl: String,
+    ffprobeCommand: String,
     onCreateCloseable: (Closeable) -> Unit,
 ): Module = module {
     single {
@@ -65,6 +66,7 @@ internal fun playbackModule(
         MediaProbe(
             streams = get(),
             streamBaseUrl = streamBaseUrl,
+            ffprobeCommand = ffprobeCommand,
             probeTimeout = settings.tuning.probeTimeout,
             stats = getOrNull(),
         ).also(onCreateCloseable)

@@ -198,7 +198,7 @@ class ServerCore(
 
     override fun isStreaming(streamId: String): Boolean = streams.get(streamId) != null
 
-    override suspend fun probe(streamId: String): ProbedMedia? = mediaProbe.media(streamId)
+    override suspend fun probe(streamId: String): Outcome<ProbedMedia?> = mediaProbe.media(streamId)
 
     override suspend fun segments(
         episode: PlayTarget.Episode,

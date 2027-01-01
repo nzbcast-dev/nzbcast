@@ -2,6 +2,7 @@ package nzbcast.server
 
 import kotlinx.coroutines.CompletableDeferred
 import nzbcast.server.logs.LogBuffer
+import nzbcast.server.playback.FFPROBE
 import java.net.HttpURLConnection
 import java.net.ServerSocket
 import java.net.URI
@@ -37,6 +38,7 @@ class ServerReloadTest {
                 stopping = stopping,
                 activeReload = activeReload,
                 port = port,
+                ffprobeCommand = FFPROBE,
                 reloadSettings = {
                     Settings.fromEnvironment(env).also { reloaded.complete(Unit) }
                 },
