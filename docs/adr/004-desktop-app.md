@@ -41,6 +41,7 @@ window of its own: everything is set up in the browser.
 - The Java modules in the app are listed by hand in `desktop/build.gradle.kts`. A library that needs another one fails
   only in the packaged app, so try that and not just `:desktop:run`.
 - Updating ffprobe means changing the version and checksum in `build-ffprobe.sh`.
-- The app and its ffprobe are not signed with an Apple certificate. Whether macOS lets a downloaded copy run its ffprobe
-  has not been tried, and has to be before a release offers the installer.
+- The app and its ffprobe are not signed with an Apple certificate. On macOS 26.5, a copy downloaded in a browser is
+  blocked until the user chooses Open Anyway under Privacy & Security in System Settings. After that, its ffprobe runs
+  too. Older versions have not been tried.
 - The app needs macOS 12 or later and, for now, a Mac with Apple Silicon.
