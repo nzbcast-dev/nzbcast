@@ -1,5 +1,6 @@
 package nzbcast.desktop.macos
 
+import org.jetbrains.skiko.hostOs
 import org.w3c.dom.Element
 import java.io.IOException
 import java.nio.file.Path
@@ -66,6 +67,8 @@ class LaunchAgentTest {
 
     @Test
     fun `a path with XML characters survives`() {
+        if (hostOs.isWindows) return
+
         val executable = Path("/Applications/Film & <TV>/NzbCast")
 
         launchAgent(executable).setEnabled(true)

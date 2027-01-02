@@ -37,6 +37,17 @@ import kotlin.time.Duration.Companion.seconds
 
 private const val STREAM_BASE_URL = "http://127.0.0.1:8700"
 private const val MISSING_FFPROBE = "/no/such/ffprobe"
+private const val PROP_OS_NAME = "os.name"
+private const val OS_WINDOWS_PREFIX = "Windows"
+private const val PROP_JAVA_HOME = "java.home"
+private const val BIN_DIR = "bin"
+private const val JAVA_COMMAND = "java"
+private const val WINDOWS_JAVA_COMMAND = "java.exe"
+
+private val isWindows: Boolean = System.getProperty(PROP_OS_NAME).startsWith(
+    prefix = OS_WINDOWS_PREFIX,
+    ignoreCase = true,
+)
 
 class MediaProbeTest {
     private val sampleMedia = ProbedMedia(
@@ -163,6 +174,8 @@ class MediaProbeTest {
 
     @Test
     fun `what ffprobe prints is read into the tracks and length, even when it then exits with an error`() = runTest {
+        if (isWindows) return@runTest
+
         val output = """
             {"format": {"format_name": "matroska", "duration": "120.0"},
             "streams": [{"index": 0, "codec_type": "video", "codec_name": "h264"}]}
@@ -188,6 +201,8 @@ class MediaProbeTest {
 
     @Test
     fun `an ffprobe that starts but always fails is unavailable, not an unreadable release`() = runTest {
+        if (isWindows) return@runTest
+
         val probe = probeRunning("false")
 
         probe.use { assertIs<Outcome.Unavailable>(it.media("id")) }
@@ -196,12 +211,7 @@ class MediaProbeTest {
     @Test
     fun `a working ffprobe that fails on a release leaves the blame on the release`() = runTest {
         // Java stands in for ffprobe: it prints its version, and refuses the probe's other arguments.
-        val javaCommand = Path(
-            System.getProperty("java.home"),
-            "bin",
-            "java",
-        )
-        val probe = probeRunning(javaCommand.toString())
+        val probe = probeRunning(javaCommand())
 
         probe.use {
             assertEquals(
@@ -213,6 +223,8 @@ class MediaProbeTest {
 
     @Test
     fun `a probe killed for taking too long leaves the blame on the release when ffprobe works`() = runTest {
+        if (isWindows) return@runTest
+
         val probe = hangingProbe(versionExitCode = 0)
 
         probe.use {
@@ -225,6 +237,8 @@ class MediaProbeTest {
 
     @Test
     fun `a probe killed for taking too long is unavailable when ffprobe is broken`() = runTest {
+        if (isWindows) return@runTest
+
         val probe = hangingProbe(versionExitCode = 1)
 
         probe.use { assertIs<Outcome.Unavailable>(it.media("id")) }
@@ -232,6 +246,8 @@ class MediaProbeTest {
 
     @Test
     fun `an ffprobe stopped from outside, as by a restart, does not blame the release`() = runTest {
+        if (isWindows) return@runTest
+
         // A process can inherit that it ignores SIGHUP and SIGINT, so the script only exits as they would end it.
         val waysToStop = listOf("exit 129", "exit 130", "kill -TERM $$")
 
@@ -249,6 +265,8 @@ class MediaProbeTest {
 
     @Test
     fun `an ffprobe that crashes on a release leaves the blame on the release`() = runTest {
+        if (isWindows) return@runTest
+
         val probe = probeRunning(ffprobeScript("kill -SEGV $$"))
 
         probe.use {
@@ -261,6 +279,8 @@ class MediaProbeTest {
 
     @Test
     fun `closing during a probe that hangs stops ffprobe`() = runBlocking {
+        if (isWindows) return@runBlocking
+
         val processIdFile = createTempFile("ffprobe-pid")
         val probe = probeRunning(
             ffprobeCommand = ffprobeScript("echo $$ > '$processIdFile'; exec sleep 30"),
@@ -318,9 +338,15 @@ class MediaProbeTest {
         )
         assertEquals(
             expected = emptyList(),
-            actual = levelsLoggedAtStartup("true"),
+            actual = levelsLoggedAtStartup(javaCommand()),
         )
     }
+
+    private fun javaCommand(): String = Path(
+        System.getProperty(PROP_JAVA_HOME),
+        BIN_DIR,
+        if (isWindows) WINDOWS_JAVA_COMMAND else JAVA_COMMAND,
+    ).toString()
 
     private fun probeRunning(
         ffprobeCommand: String,

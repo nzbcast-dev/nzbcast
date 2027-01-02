@@ -37,7 +37,7 @@ class FirstRunTest {
         mapOf(
             "HOME" to "/nonexistent",
             "NZBCAST_DATA_DIR" to data.toString(),
-            "XDG_CONFIG_HOME" to data.resolve("config").toString(),
+            "NZBCAST_CONFIG_DIR" to data.resolve("config").toString(),
         ),
     )
     private val access = Access(

@@ -31,7 +31,7 @@ class PasswordSetupTest {
         val settings = Settings.fromEnvironment(
             mapOf(
                 "HOME" to "/nonexistent",
-                "XDG_CONFIG_HOME" to config.toString(),
+                "NZBCAST_CONFIG_DIR" to config.resolve("nzbcast").toString(),
             ),
         )
         application {

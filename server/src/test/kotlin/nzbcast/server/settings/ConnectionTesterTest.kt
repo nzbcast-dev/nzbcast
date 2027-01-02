@@ -596,14 +596,14 @@ class ConnectionTesterTest {
 
     @Test
     fun `settings test routes enforce auth, same-origin, validation, and return json test results`() = testApplication {
-        val config = createTempDirectory()
-        config.resolve("nzbcast").createDirectories().resolve("server.env").writeText(
+        val configDir = createTempDirectory().resolve("nzbcast").createDirectories()
+        configDir.resolve("server.env").writeText(
             "NZBCAST_PASSWORD=hunter2\nTMDB_READ_TOKEN=saved-tmdb\n",
         )
         val settings = Settings.fromEnvironment(
             mapOf(
                 "HOME" to "/nonexistent",
-                "XDG_CONFIG_HOME" to config.toString(),
+                "NZBCAST_CONFIG_DIR" to configDir.toString(),
                 "NZBCAST_PASSWORD" to "hunter2",
             ),
         )

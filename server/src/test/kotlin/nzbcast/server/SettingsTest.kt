@@ -18,14 +18,14 @@ import kotlin.test.assertTrue
 class SettingsTest {
     @Test
     fun `server env is read as written, and the environment wins over it`() {
-        val config = createTempDirectory()
-        config.resolve("nzbcast").createDirectories().resolve("server.env").writeText(
+        val configDir = createTempDirectory().resolve("nzbcast").createDirectories()
+        configDir.resolve("server.env").writeText(
             "NZBCAST_PASSWORD=\"quoted\\back\"\nUSENET_HOST=file.example.com\n",
         )
         val settings = Settings.fromEnvironment(
             mapOf(
                 "HOME" to "/nonexistent",
-                "XDG_CONFIG_HOME" to config.toString(),
+                "NZBCAST_CONFIG_DIR" to configDir.toString(),
                 "USENET_HOST" to "environment.example.com",
             ),
         )

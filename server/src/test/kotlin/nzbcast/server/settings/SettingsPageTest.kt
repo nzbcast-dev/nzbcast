@@ -1768,12 +1768,13 @@ class SettingsPageTest {
         block: suspend ApplicationTestBuilder.(environmentFile: Path) -> Unit,
     ) = testApplication {
         val config = createTempDirectory()
-        val environmentFile = config.resolve("nzbcast").createDirectories().resolve("server.env")
+        val configDir = config.resolve("nzbcast").createDirectories()
+        val environmentFile = configDir.resolve("server.env")
         environmentFile.writeText(environmentContent)
         val settings = Settings.fromEnvironment(
             mapOf(
                 "HOME" to "/nonexistent",
-                "XDG_CONFIG_HOME" to config.toString(),
+                "NZBCAST_CONFIG_DIR" to configDir.toString(),
                 "NZBCAST_PASSWORD" to "hunter2",
             ),
         )
